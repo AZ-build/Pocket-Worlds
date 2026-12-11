@@ -269,8 +269,26 @@ export class JungleWorld extends RoomWorld {
     const walls = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 1.25, 10, 1, true), new THREE.MeshStandardMaterial({ map: planks.map, normalMap: planks.normal, color: '#c9a27a', roughness: 0.85, side: THREE.DoubleSide }));
     walls.position.y = 0.62;
     const floorDisk = new THREE.Mesh(new THREE.CircleGeometry(0.75, 10), darkWood); floorDisk.rotation.x = -Math.PI / 2; floorDisk.position.y = 0.02;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.08, 1.0, 14, 4, true), new THREE.MeshStandardMaterial({ map: thatchTexture(), color: '#d9b878', roughness: 1, side: THREE.DoubleSide }));
-    roof.position.y = 1.65; roof.rotation.y = 0.2;
+    // thatch in three overlapping tiers, each with a ragged, drooping hem, and a bound top knot
+    const thatchMat = new THREE.MeshStandardMaterial({ map: thatchTexture(), color: '#d9b878', roughness: 1, side: THREE.DoubleSide });
+    const roof = new THREE.Group(); roof.position.y = 1.65; roof.rotation.y = 0.2;
+    const trnd = mulberry32(77);
+    [[1.14, 0.62, -0.22], [0.86, 0.55, 0.1], [0.55, 0.48, 0.38]].forEach(([r, h, y], tier) => {
+      const g = new THREE.ConeGeometry(r, h, 28, 3, true);
+      const pp = g.attributes.position;
+      for (let i = 0; i < pp.count; i++) {
+        if (pp.getY(i) < -h / 2 + 0.01) { // hem ring: tufts of straw of uneven length
+          const a = Math.atan2(pp.getZ(i), pp.getX(i));
+          const ragged = 0.05 + 0.07 * Math.abs(Math.sin(a * 9 + tier)) + trnd() * 0.06;
+          pp.setY(i, pp.getY(i) - ragged); pp.setX(i, pp.getX(i) * 1.04); pp.setZ(i, pp.getZ(i) * 1.04);
+        }
+      }
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, thatchMat); m.position.y = y; m.rotation.y = tier * 0.7;
+      roof.add(m);
+    });
+    const knot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 0.22, 8), darkWood); knot.position.y = 0.72; roof.add(knot);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 6, 30), darkWood); band.rotation.x = Math.PI / 2; band.position.y = 1.2;
     // round window facing the viewer
     this.windowMat = new THREE.MeshStandardMaterial({ color: '#2a1a10', emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.4 });
     const win = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), this.windowMat);
@@ -278,7 +296,7 @@ export class JungleWorld extends RoomWorld {
     const frame = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 6, 20), darkWood); frame.position.copy(win.position); frame.rotation.y = -0.38;
     const door = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.8), new THREE.MeshStandardMaterial({ color: '#160d07', roughness: 1 }));
     door.position.set(0.34, 0.41, 0.66); door.rotation.y = 0.5;
-    hut.add(walls, floorDisk, roof, win, frame, door);
+    hut.add(walls, floorDisk, roof, win, frame, door, band);
     hut.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     group.add(hut);
     // lantern hanging off the roof edge
