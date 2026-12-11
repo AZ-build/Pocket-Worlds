@@ -149,12 +149,15 @@ const TRAIT_WORDS = { curiosity: ['Cautious', 'Curious'], playfulness: ['Calm', 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 export class Dragon {
-  constructor(world, nav, s) {
+  /** opts lets another companion reuse this brain with its own body: { spec, poses, species, moods, voices, tip } */
+  constructor(world, nav, s, opts = {}) {
     this.world = world; this.nav = nav;
-    this.id = s.id; this.name = s.name; this.speciesId = 'dragon';
+    this.opts = opts;
+    this.spec = opts.spec || DRAGON_SPEC; this.poses = opts.poses || DRAGON_POSES;
+    this.id = s.id; this.name = s.name; this.speciesId = opts.speciesId || 'dragon';
     this.traits = s.traits || { curiosity: 0.5 + Math.random() * 0.5, playfulness: 0.4 + Math.random() * 0.6, boldness: 0.4 + Math.random() * 0.6, greed: 0.5 + Math.random() * 0.5 };
     this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
-    this.rig = new Rig(DRAGON_SPEC);
+    this.rig = new Rig(this.spec);
     this.pickRadius = 1.0;
     this.pos = new THREE.Vector3(nav.cushion.x + 0.8, nav.f, nav.cushion.z + 0.5);
     this.yaw = 0.4; this.alt = 0; // height above the floor (perched / flying)
@@ -164,11 +167,14 @@ export class Dragon {
     this.speed = 0; this.carry = null;
     this.lookAt = null; this.lookUntil = 0;
     // spade at the tail tip
-    this.spade = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 4), DRAGON_SPEC.tail.material.clone());
-    this.spade.material.vertexColors = false; this.spade.material.color.set('#1f6a5a');
-    this.spade.scale.set(1.3, 1, 0.35); this.spade.castShadow = true;
+    if (opts.tip) this.spade = opts.tip();
+    else {
+      this.spade = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 4), DRAGON_SPEC.tail.material.clone());
+      this.spade.material.vertexColors = false; this.spade.material.color.set('#1f6a5a');
+      this.spade.scale.set(1.3, 1, 0.35); this.spade.castShadow = true;
+    }
     this.rig.group.add(new THREE.Object3D());
-    this.rig.cur = { ...DRAGON_POSES.sit };
+    this.rig.cur = { ...this.poses.sit };
     this._place();
   }
 
@@ -182,6 +188,7 @@ export class Dragon {
   _headDir() { const q = new THREE.Quaternion(); this.rig.head.getWorldQuaternion(q); return new THREE.Vector3(0, 0, 1).applyQuaternion(q); }
   _voice(kind) {
     const a = this.world.audio;
+    if (this.opts.voices?.[kind]) { a?.voice(this.opts.voices[kind]); return; }
     if (kind === 'chirp') a?.voice({ base: 620, slide: 1.5, dur: 0.14, count: 2, gain: 0.04 });
     else if (kind === 'rumble') a?.voice({ base: 110, slide: 0.8, dur: 0.6, gain: 0.06, type: 'sawtooth' });
     else if (kind === 'hic') a?.voice({ base: 900, slide: 2, dur: 0.08, gain: 0.05 });
@@ -206,8 +213,8 @@ export class Dragon {
   _choose() {
     const w = this.world, T = this.traits, t = this.t, cd = (k) => (this.cool[k] || 0) < t;
     const opts = [];
-    const shiny = w.items.find((i) => i.landed && !i.held && i.kind !== 'chili');
-    const chili = w.items.find((i) => i.landed && !i.held && i.kind === 'chili');
+    const shiny = w.items.find((i) => i.landed && !i.held && !i.food);
+    const chili = w.items.find((i) => i.landed && !i.held && i.food);
     if (shiny) opts.push(['collect', 1.2 + T.greed]);
     if (chili) opts.push(['eat', 0.8 + this.hunger * 1.4]);
     if (w.fire < 0.35) opts.push(['relight', 1.5]);
@@ -250,12 +257,12 @@ export class Dragon {
       this.cool.hoard = t + 80;
       Pn.push(...this._down(n.hoardEdge.clone()), { type: 'walk', to: n.hoardEdge.clone() }, { type: 'fly', to: new THREE.Vector3(n.hoardTop.x, n.f, n.hoardTop.z), alt: n.hoardTop.y - n.f, short: true }, { type: 'face', yaw: -0.3 }, { type: 'pose', pose: 'proud', dur: 5, look: 'eye' });
     } else if (kind === 'collect') {
-      const it = w.items.find((i) => i.landed && !i.held && i.kind !== 'chili');
+      const it = w.items.find((i) => i.landed && !i.held && !i.food);
       if (!it) return this.start('explore');
       this.target = it;
       Pn.push(...this._down(it.pos.clone()), { type: 'walk', to: it.pos.clone(), speed: 2.2 }, { type: 'pickup' }, { type: 'walk', to: n.hoardEdge.clone() }, { type: 'fly', to: new THREE.Vector3(n.hoardTop.x, n.f, n.hoardTop.z), alt: n.hoardTop.y - n.f, short: true }, { type: 'stash' }, { type: 'pose', pose: 'proud', dur: 3, look: 'eye' });
     } else if (kind === 'eat') {
-      const it = w.items.find((i) => i.landed && !i.held && i.kind === 'chili');
+      const it = w.items.find((i) => i.landed && !i.held && i.food);
       if (!it) return this.start('explore');
       this.target = it;
       Pn.push(...this._down(it.pos.clone()), { type: 'walk', to: it.pos.clone(), speed: 2.2 }, { type: 'pickup' }, { type: 'eat' }, { type: 'hiccup', n: 2 + Math.floor(Math.random() * 3) });
@@ -347,7 +354,7 @@ export class Dragon {
         this.speed = sp;
         this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt;
         this._clamp();
-        this.rig.setPose(DRAGON_POSES.stand);
+        this.rig.setPose(this.poses.stand);
         gait = 'trot'; amp = Math.min(1, sp / 1.1);
         this._lookIdle();
         break;
@@ -358,18 +365,18 @@ export class Dragon {
         this.yaw += THREE.MathUtils.clamp(dy, -dt * 3.5, dt * 3.5);
         if (Math.abs(dy) < 0.05) done = true;
         if (this.alt < 0.05) { gait = 'trot'; amp = Math.min(0.4, Math.abs(dy)); }
-        this.rig.setPose(this.alt > 0.05 ? DRAGON_POSES.sit : DRAGON_POSES.stand);
+        this.rig.setPose(this.alt > 0.05 ? this.poses.sit : this.poses.stand);
         break;
       }
       case 'pose': {
         s.el = (s.el || 0) + dt;
-        this.rig.setPose(DRAGON_POSES[s.pose]);
+        this.rig.setPose(this.poses[s.pose]);
         if (s.look === 'eye') this._glanceSoft(this.eye);
         else if (s.look === 'fire') this._glanceSoft(w.firePos);
         else if (s.look === 'around') { if (!s.lt || s.lt < s.el) { s.lt = s.el + 1.5 + Math.random() * 2; s.lp = this.pos.clone().add(_v.set((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6)); } this._glanceSoft(s.lp); }
         else this._lookIdle();
         if (s.glass) {
-          this.rig.target = { ...DRAGON_POSES.glass, headRoll: Math.sin(s.el * 0.6) * 0.2, jaw: s.fogT > s.el - 0.6 ? 0.5 : 0 };
+          this.rig.target = { ...this.poses.glass, headRoll: Math.sin(s.el * 0.6) * 0.2, jaw: s.fogT > s.el - 0.6 ? 0.5 : 0 };
           // breathe on the glass: a fog patch you can wipe away
           if (!s.fogT || s.el - s.fogT > 2.4) {
             s.fogT = s.el;
@@ -390,7 +397,7 @@ export class Dragon {
         if (s.from === undefined) s.from = this.alt;
         const k = Math.min(1, s.el / dur);
         this.alt = s.from + (s.alt - s.from) * k + Math.sin(k * P) * (s.h || 0.4);
-        this.rig.setPose(k < 0.5 ? DRAGON_POSES.pounce : DRAGON_POSES.land);
+        this.rig.setPose(k < 0.5 ? this.poses.pounce : this.poses.land);
         this.rig.flap = 0.6; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 18;
         if (k >= 1) { done = true; this.alt = s.alt; }
         break;
@@ -410,7 +417,7 @@ export class Dragon {
         this.alt = s.from.y + (s.alt - s.from.y) * e + arc;
         let dy = s.yawTo - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
-        this.rig.setPose(k > 0.85 ? DRAGON_POSES.land : DRAGON_POSES.fly);
+        this.rig.setPose(k > 0.85 ? this.poses.land : this.poses.fly);
         this.rig.flap = 1; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 15;
         if (Math.random() < dt * 4) w.audio?.whoosh({ freq: 300, dur: 0.25, gain: 0.04 });
         this._lookIdle();
@@ -419,7 +426,7 @@ export class Dragon {
       }
       case 'breathe': {
         s.el = (s.el || 0) + dt;
-        this.rig.setPose(DRAGON_POSES.breathe);
+        this.rig.setPose(this.poses.breathe);
         if (s.target) this._glanceSoft(s.target);
         if (s.el > 0.35 && s.el < 1.6 && Math.random() < dt * 14) w.breathe(this._mouth(), this._headDir(), 0.35);
         if (s.el > 1.6) { done = true; if (s.relight) w.relight(); this._voice('rumble'); }
@@ -428,7 +435,7 @@ export class Dragon {
       case 'puff': {
         // a happy little smoke ring + spark
         s.el = (s.el || 0) + dt;
-        this.rig.setPose({ ...DRAGON_POSES[this.alt > 0.05 ? 'sit' : 'stand'], jaw: 0.6, wing: 0.6 });
+        this.rig.setPose({ ...this.poses[this.alt > 0.05 ? 'sit' : 'stand'], jaw: 0.6, wing: 0.6 });
         if (!s.did && s.el > 0.3) { s.did = true; w.smoke(this._mouth(), 4); w.sparks.spawn(this._mouth(), this._headDir().multiplyScalar(1.5), { life: 0.6, size: 0.2, color: '#ffb040', alpha: 0.8, drag: 2 }); }
         if (s.el > 0.9) done = true;
         break;
@@ -436,19 +443,19 @@ export class Dragon {
       case 'pickup': {
         const it = this.target;
         s.el = (s.el || 0) + dt;
-        this.rig.setPose({ ...DRAGON_POSES.stand, neckPitch: -0.2, headPitch: -0.7, jaw: s.el < 0.4 ? 0.8 : 0.2 });
+        this.rig.setPose({ ...this.poses.stand, neckPitch: -0.2, headPitch: -0.7, jaw: s.el < 0.4 ? 0.8 : 0.2 });
         if (!it || !w.items.includes(it) || it.held) { done = true; this.plan = []; break; }
         if (s.el > 0.45) {
           it.held = true; this.carry = it;
           this.rig.mouth.add(it.mesh); it.mesh.position.set(0, 0, 0.02); it.mesh.rotation.set(0, 0, 0);
-          it.mesh.scale.setScalar(1 / DRAGON_SPEC.scale);
+          it.mesh.scale.setScalar(1 / this.spec.scale);
           done = true; this._voice('chirp');
         }
         break;
       }
       case 'stash': {
         s.el = (s.el || 0) + dt;
-        this.rig.setPose({ ...DRAGON_POSES.stand, neckPitch: -0.1, headPitch: -0.6, jaw: s.el > 0.4 ? 0.7 : 0.2 });
+        this.rig.setPose({ ...this.poses.stand, neckPitch: -0.1, headPitch: -0.6, jaw: s.el > 0.4 ? 0.7 : 0.2 });
         if (s.el > 0.6) {
           done = true;
           if (this.carry) { w.removeItem(this.carry); this.carry = null; w.addToHoard(); this.trust = Math.min(1, this.trust + 0.03); }
@@ -459,14 +466,14 @@ export class Dragon {
       }
       case 'eat': {
         s.el = (s.el || 0) + dt;
-        this.rig.setPose({ ...DRAGON_POSES.eat, jaw: Math.max(0, Math.sin(s.el * 9)) * 0.7 });
-        if (this.carry) this.carry.mesh.scale.setScalar(Math.max(0.2, 1 - s.el / 4) / DRAGON_SPEC.scale);
+        this.rig.setPose({ ...this.poses.eat, jaw: Math.max(0, Math.sin(s.el * 9)) * 0.7 });
+        if (this.carry) this.carry.mesh.scale.setScalar(Math.max(0.2, 1 - s.el / 4) / this.spec.scale);
         if (s.el > 4) { done = true; if (this.carry) { w.removeItem(this.carry); this.carry = null; } this.hunger = Math.max(0, this.hunger - 0.4); this.trust = Math.min(1, this.trust + 0.04); }
         break;
       }
       case 'hiccup': {
         s.el = (s.el || 0) + dt;
-        this.rig.setPose(DRAGON_POSES.sit);
+        this.rig.setPose(this.poses.sit);
         this._glanceSoft(this.eye);
         if (!s.next) s.next = 0.6;
         if (s.el > s.next) {
@@ -488,11 +495,11 @@ export class Dragon {
           if (Math.hypot(dx, dz) > 1.4) { this.plan.unshift({ type: 'walk', to: this._yarnApproach(), speed: 2.0 }); break; }
           let dy = Math.atan2(dx, dz) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
           this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
-          this.rig.setPose({ ...DRAGON_POSES.crouch, tailSide: Math.sin(s.el * 12) * 0.6 });
+          this.rig.setPose({ ...this.poses.crouch, tailSide: Math.sin(s.el * 12) * 0.6 });
           this._glanceSoft(Y.pos);
           if (Math.abs(dy) < 0.15 && s.el > 0.6) { s.phase = 'pounce'; s.el = 0; }
         } else if (s.phase === 'pounce') {
-          this.rig.setPose(DRAGON_POSES.pounce); this.rig.flap = 0.5; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 16;
+          this.rig.setPose(this.poses.pounce); this.rig.flap = 0.5; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 16;
           const k = Math.min(1, s.el / 0.32);
           this.pos.x += Math.sin(this.yaw) * dt * 1.8; this.pos.z += Math.cos(this.yaw) * dt * 1.8; this._clamp();
           this.alt = Math.sin(k * P) * 0.3;
@@ -502,16 +509,16 @@ export class Dragon {
             s.n--; s.phase = 'watch'; s.el = 0;
           }
         } else {
-          this.rig.setPose(DRAGON_POSES.stand); this._glanceSoft(Y.pos);
+          this.rig.setPose(this.poses.stand); this._glanceSoft(Y.pos);
           if (s.el > 0.8) { if (s.n <= 0) done = true; else { s.phase = 'aim'; s.el = 0; } }
         }
         break;
       }
       case 'sleep': {
         s.el = (s.el || 0) + dt;
-        this.rig.setPose(DRAGON_POSES.sleep);
+        this.rig.setPose(this.poses.sleep);
         this.energy = Math.min(1, this.energy + dt / (s.nap ? 120 : 240));
-        if (s.stir > 0) { s.stir -= dt; this.rig.target = { ...DRAGON_POSES.sleep, headPitch: 0.1, headYaw: 0.5, eyesOpen: 0.35 }; this._glanceSoft(this.eye); }
+        if (s.stir > 0) { s.stir -= dt; this.rig.target = { ...this.poses.sleep, headPitch: 0.1, headYaw: 0.5, eyesOpen: 0.35 }; this._glanceSoft(this.eye); }
         else this.lookAt = null;
         if (Math.random() < dt * 0.35) w.smoke(this._mouth(), 1);
         const wake = s.nap ? this.energy > 0.9 || this.night > 0.6 : (this.night < 0.35 && this.energy > 0.5);
@@ -531,10 +538,10 @@ export class Dragon {
           this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
           const sp = 2.0 * Math.max(0, Math.cos(dy)) * Math.min(1, (dist - keep) / 0.6);
           this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt; this._clamp();
-          this.speed = sp; this.rig.setPose(DRAGON_POSES.stand); gait = 'trot'; amp = Math.min(1, sp / 1.1);
+          this.speed = sp; this.rig.setPose(this.poses.stand); gait = 'trot'; amp = Math.min(1, sp / 1.1);
         } else {
           const high = fp.y > n.f + 1.8;
-          this.rig.setPose(high ? { ...DRAGON_POSES.glass, wing: 0.7 } : DRAGON_POSES.sit);
+          this.rig.setPose(high ? { ...this.poses.glass, wing: 0.7 } : this.poses.sit);
           let dy = Math.atan2(fp.x - this.pos.x, fp.z - this.pos.z) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
           this.yaw += THREE.MathUtils.clamp(dy, -dt * 3, dt * 3);
         }
@@ -574,10 +581,11 @@ export class Dragon {
       glass: 'Fogging up the glass to say hello. Wipe it with a finger.', perch: 'Watching everything from the beam.', yarn: 'Pouncing on the yarn.', warm: 'Warming up by the fire.',
       relight: 'Relighting the fire.', admire: 'Admiring the hoard.', follow: 'Following your finger.',
     };
-    let mood = moods[this.activity] || 'Pottering around the den.';
-    if (this.hunger > 0.7 && this.activity !== 'eat') mood = 'Peckish. The treat button drops a chili.';
+    Object.assign(moods, this.opts.moods || {});
+    let mood = moods[this.activity] || moods.default || 'Pottering around the den.';
+    if (this.hunger > 0.7 && this.activity !== 'eat') mood = moods.hungry || 'Peckish. The treat button drops a chili.';
     return {
-      id: this.id, name: this.name, species: `Hearth dragon · hoard of ${this.world.hoardCount}`, traits: words.slice(0, 4),
+      id: this.id, name: this.name, species: this.opts.species ? this.opts.species(this.world) : `Hearth dragon · hoard of ${this.world.hoardCount}`, traits: words.slice(0, 4),
       meters: [{ label: 'Full', value: 1 - this.hunger }, { label: 'Energy', value: this.energy }, { label: 'Trust', value: Math.max(0.03, this.trust) }],
       mood,
     };

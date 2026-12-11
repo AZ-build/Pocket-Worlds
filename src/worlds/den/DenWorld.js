@@ -466,7 +466,7 @@ export class DenWorld extends RoomWorld {
       mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), Math.random() < 0.4 ? this.goldMat : m);
     }
     mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    const it = { kind, mesh, pos: new THREE.Vector3(x, this.H / 2 - 0.6, z), vel: new THREE.Vector3(0, 0, 0), landed: false, held: false, spin: (Math.random() - 0.5) * 8 };
+    const it = { kind, food: kind === 'chili', mesh, pos: new THREE.Vector3(x, this.H / 2 - 0.6, z), vel: new THREE.Vector3(0, 0, 0), landed: false, held: false, spin: (Math.random() - 0.5) * 8 };
     mesh.position.copy(it.pos);
     this.root.add(mesh);
     this.items.push(it);
