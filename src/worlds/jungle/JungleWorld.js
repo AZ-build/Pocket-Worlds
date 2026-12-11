@@ -174,7 +174,8 @@ export class JungleWorld extends RoomWorld {
     });
     // side walls: mossy rock
     const stone = stoneTextures({ key: 'jungleRock2', lo: '#5a5a48', hi: '#a8a68c', moss: '#6a9a34' });
-    const wallMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.95, color: '#d8d8c0' });
+    const wallMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.95, color: '#d8d8c0', emissiveMap: stone.map, emissive: '#000000' });
+    this.wallRockMat = wallMat;
     for (const s of [-1, 1]) {
       const g = new THREE.PlaneGeometry(D, H, 30, 40);
       const p = g.attributes.position;
@@ -699,6 +700,7 @@ export class JungleWorld extends RoomWorld {
     if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
     if (this.fallUniforms) this.fallUniforms.uLight.value = 0.2 + (1 - L.night) * 0.8;
     if (this.poolMat) this.poolMat.color.copy(L.water);
+    if (this.wallRockMat && this.rockMats && !this.rockMats.includes(this.wallRockMat)) this.rockMats.push(this.wallRockMat);
     this.rockMats?.forEach((m) => m.emissive.setRGB(0.55, 0.7, 0.45).multiplyScalar(0.06 + (1 - L.night) * 0.32));
   }
 
