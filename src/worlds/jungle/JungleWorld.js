@@ -9,6 +9,7 @@ import { Ambience } from '../common/Ambience.js';
 import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Lemur } from './Lemur.js';
+import { grassField, leafLitter } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
@@ -384,12 +385,30 @@ export class JungleWorld extends RoomWorld {
           return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
         void main(){
           float v = 1.0 - vUv.y;
-          float s = n(vec2(vUv.x * 14.0, v * 3.0 - uTime * 2.6)) * 0.6 + n(vec2(vUv.x * 33.0, v * 7.0 - uTime * 4.1)) * 0.4;
-          float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-          float a = edge * (0.35 + 0.65 * smoothstep(0.35, 0.8, s)) * smoothstep(0.0, 0.04, v);
-          a = max(a, smoothstep(0.82, 1.0, v) * edge * 0.8 * (0.5 + 0.5 * s));
-          vec3 col = mix(uTint * 0.75, vec3(1.0), smoothstep(0.5, 0.9, s)) * uLight;
-          gl_FragColor = vec4(col * a, a * 0.85);
+          float x = vUv.x;
+          // streaks: long stretched noise columns falling at slightly different speeds
+          float c1 = n(vec2(x * 18.0, v * 1.6 - uTime * 2.2));
+          float c2 = n(vec2(x * 41.0 + 3.0, v * 2.8 - uTime * 3.4));
+          float c3 = n(vec2(x * 90.0 + 7.0, v * 5.0 - uTime * 5.2));
+          float s = c1 * 0.45 + c2 * 0.35 + c3 * 0.2;
+          // water accelerates, so the sheet thins and breaks up lower down
+          float breakup = mix(0.25, 0.6, v);
+          float edgeW = mix(0.12, 0.26, v);
+          float edge = smoothstep(0.0, edgeW, x + (c2 - 0.5) * 0.1 * v) * smoothstep(1.0, 1.0 - edgeW, x - (c1 - 0.5) * 0.1 * v);
+          float body = smoothstep(breakup, breakup + 0.35, s);
+          float a = edge * (0.22 + 0.78 * body) * smoothstep(0.0, 0.03, v);
+          // the lip: a smooth glassy roll before it breaks into streaks
+          float lip = smoothstep(0.0, 0.03, v) * smoothstep(0.12, 0.02, v);
+          a = max(a, lip * edge * 0.9);
+          // foam churn at the bottom
+          float foam = smoothstep(0.78, 1.0, v) * (0.55 + 0.45 * n(vec2(x * 22.0, v * 10.0 - uTime * 6.0)));
+          a = max(a, foam * edge * 0.95);
+          vec3 deep = uTint * vec3(0.55, 0.72, 0.78);
+          vec3 col = mix(deep, vec3(1.0), smoothstep(0.45, 0.85, s) * 0.85 + lip * 0.4 + foam * 0.6);
+          // sparkle where sunlight catches falling streaks
+          col += vec3(1.0) * pow(c3, 8.0) * 1.6 * (1.0 - foam);
+          col *= uLight;
+          gl_FragColor = vec4(col * a, a * 0.82);
         }`,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
@@ -398,6 +417,62 @@ export class JungleWorld extends RoomWorld {
     group.add(fall);
     this.fallBottom = bottom;
     this.fallTop = top;
+
+    // ripples spreading from where the water lands, plus a churned bright patch
+    const rip = new THREE.Mesh(new THREE.CircleGeometry(pr + 0.02, 48), new THREE.ShaderMaterial({
+      uniforms: { uTime: this.fallUniforms.uTime, uLight: this.fallUniforms.uLight, uHit: { value: new THREE.Vector2(bottom.x - P.pool.x, -(bottom.z + 0.2 - P.pool.z)) }, uR: { value: pr } },
+      transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uLight, uR; uniform vec2 uHit; varying vec2 vP;
+        void main(){
+          float d = length(vP - uHit);
+          float rings = 0.0;
+          for (int i = 0; i < 4; i++) {
+            float ph = fract(uTime * 0.45 + float(i) * 0.25);
+            float r = ph * uR * 1.6;
+            rings += smoothstep(0.06, 0.0, abs(d - r)) * (1.0 - ph) * (1.0 - ph);
+          }
+          float churn = smoothstep(0.75, 0.0, d);
+          float edgeFade = smoothstep(uR, uR - 0.25, length(vP));
+          float a = (rings * 0.35 + churn * 0.45) * edgeFade;
+          gl_FragColor = vec4(vec3(0.92, 0.98, 1.0) * uLight * a, a * 0.6);
+        }`,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    }));
+    rip.rotation.x = -Math.PI / 2; rip.position.set(P.pool.x, f - 0.03, P.pool.z); rip.renderOrder = 2;
+    group.add(rip);
+    // soft standing mist at the base, two crossed billows that drift
+    const mistMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: this.fallUniforms.uTime, uLight: this.fallUniforms.uLight },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uLight; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){
+          vec2 q = vUv;
+          float b = n(q * vec2(4.0, 3.0) + vec2(uTime * 0.15, -uTime * 0.35)) * 0.6 + n(q * vec2(9.0, 6.0) + vec2(-uTime * 0.2, -uTime * 0.6)) * 0.4;
+          float shape = smoothstep(0.5, 0.15, abs(q.x - 0.5)) * smoothstep(1.0, 0.25, q.y) * smoothstep(0.0, 0.12, q.y);
+          float a = shape * smoothstep(0.25, 0.85, b) * 0.38;
+          gl_FragColor = vec4(vec3(0.93, 0.98, 1.0) * uLight * a, a);
+        }`,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    for (let i = 0; i < 2; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.9), mistMat);
+      m.position.set(bottom.x, f + 0.85, bottom.z + 0.35);
+      m.rotation.y = i ? 0.9 : -0.5;
+      m.renderOrder = 4;
+      group.add(m);
+    }
+    // wet, glistening rock right behind the curtain
+    const sheen = new THREE.Mesh(rockGeometry(31, { lumpy: 0.15, flat: 0.6 }), new THREE.MeshPhysicalMaterial({ map: stone.map, normalMap: stone.normal, color: '#6f7a72', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }));
+    sheen.position.set((top.x + bottom.x) / 2 + 0.05, (top.y + bottom.y) / 2, top.z - 0.45);
+    sheen.scale.set(0.9, fallH * 0.55, 0.45);
+    group.add(sheen);
   }
 
   _buildPlants(group, P, W, H, D, rnd) {
@@ -430,13 +505,27 @@ export class JungleWorld extends RoomWorld {
       const n = 2 + Math.floor(rnd() * 3);
       for (let j = 0; j < n; j++) fo.leaf(k, new THREE.Vector3(side * (W / 2 + 0.05), y + (rnd() - 0.5) * 0.4, z + (rnd() - 0.5) * 0.6), -side * Math.PI / 2 + (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.6, (k === 'heart' ? 0.5 : 0.9) + rnd() * 0.7, new THREE.Color('#a8cc80').offsetHSL(0, 0, (rnd() - 0.5) * 0.15));
     }
-    // grass tufts scattered on the floor
-    for (let i = 0; i < 70; i++) {
-      const x = (rnd() - 0.5) * (W - 0.6), z = -0.6 - rnd() * (D - 1.5);
-      if (Math.hypot(x - P.pool.x, z - P.pool.z) < P.poolR + 0.2) continue;
-      if (Math.hypot(x - P.trunk.x, z - P.trunk.z) < 1.0) continue;
-      fo.leaf('grass', new THREE.Vector3(x, this.floorAt(x, z) - 0.02, z), rnd() * 6.3, (rnd() - 0.5) * 0.4, 0.45 + rnd() * 0.5, new THREE.Color('#ffffff').offsetHSL(0, 0, (rnd() - 0.5) * 0.2));
-    }
+    // dense swaying grass and fallen leaves over the floor
+    const detail = this.engine?.quality?.detail ?? 1;
+    const clear = (x, z) => Math.hypot(x - P.pool.x, z - P.pool.z) < P.poolR + 0.15 || Math.hypot(x - P.trunk.x, z - P.trunk.z) < 0.9;
+    grassField(group, this.sway, {
+      count: [400, 950, 1500][detail], seed: 11, size: [0.22, 0.5], root: '#1d3315', tip: '#93bb52',
+      place: (r) => {
+        const x = (r() - 0.5) * (W - 0.3), z = -0.35 - Math.pow(r(), 0.8) * (D - 1.2);
+        if (clear(x, z)) return null;
+        // clumpy: thin out in patches so the soil shows through
+        if (Math.sin(x * 1.3 + z * 0.7) * Math.sin(z * 1.1 - x * 0.4) > 0.1 && r() < 0.85) return null;
+        return { x, y: this.floorAt(x, z), z, dry: r() < 0.12 };
+      },
+    });
+    leafLitter(group, {
+      count: [200, 500, 800][detail], seed: 12,
+      place: (r) => {
+        const x = (r() - 0.5) * (W - 0.2), z = -0.3 - r() * (D - 1.0);
+        if (clear(x, z)) return null;
+        return { x, y: this.floorAt(x, z), z };
+      },
+    });
     // red heliconia-ish flowers near the ferns
     const flowerSpots = [[W / 2 - 0.9, -6.4], [-W / 2 + 1.1, -8.2], [P.pool.x - 1.2, P.pool.z + 1.6]];
     for (const [x, z] of flowerSpots) fo.clump('heart', new THREE.Vector3(x, this.floorAt(x, z) + 0.6, z), { count: 5, size: [0.35, 0.5], tilt: [0.6, 1.3], color: '#ff5a3a', colorVar: 0.06 });

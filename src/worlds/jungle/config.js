@@ -3,7 +3,7 @@
  * a ladder, a rope swing, a waterfall pool, a toy ball and fruit. Home of a
  * ring-tailed lemur. Pure data; behaviour lives in JungleWorld.js / Lemur.js.
  */
-const night = { sun: '#6f8fd8', sunI: 0.35, sky: '#2a3f66', ground: '#0a0f0c', hemiI: 0.6, fill: 0.16, bg: '#0a1612', fog: '#0b1a1a', exposure: 1.35, env: 0.25, bloom: 0.55, night: 1, backdrop: '#26385a', shafts: 0.0, lantern: 1.0, fireflies: 1, motes: 0.0, water: '#24496a' };
+const night = { sun: '#8aa8f0', sunI: 0.95, sky: '#34507f', ground: '#0c1410', hemiI: 0.95, fill: 0.22, bg: '#0a1612', fog: '#0b1a1a', exposure: 1.35, env: 0.25, bloom: 0.55, night: 1, backdrop: '#26385a', shafts: 0.0, lantern: 1.0, fireflies: 1, motes: 0.0, water: '#24496a' };
 const day = { sun: '#fff1d0', sunI: 3.6, sky: '#e4f6d4', ground: '#5a4a30', hemiI: 1.5, fill: 0.6, bg: '#7fa86b', fog: '#a8c896', exposure: 1.12, env: 0.6, bloom: 0.18, night: 0, backdrop: '#ffffff', shafts: 0.55, lantern: 0.0, fireflies: 0, motes: 1, water: '#5fb7b0' };
 
 export const jungleConfig = {
