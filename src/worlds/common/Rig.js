@@ -64,12 +64,17 @@ export class Rig {
     this.look = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, weight: 0, targetWeight: 0 };
     this.blink = 0; this._blinkT = 2;
     this.breath = Math.random() * 10;
+    this._seed = Math.random() * 100; this._tilt = 0; this._tiltTimer = 2; this._earT = 2; this._earFlick = null;
     this.eyes = [];      // { group } rotated toward look target
     this.lids = [];      // meshes scaled by eyesOpen
     this.ears = [];      // groups rotated by ears value
     this.wings = [];     // { group, side }
     this.jaw = null;
     this.gait = { kind: 'none', phase: 0, amp: 0 };
+    // foot planting: feet stick to the ground while they carry weight and step in arcs
+    this.feet = {};
+    for (const k of ['fl', 'fr', 'bl', 'br']) this.feet[k] = { pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), stance: true, init: false };
+    this.walkPhase = 0; this._lastPos = new THREE.Vector3(); this._vel = new THREE.Vector3(); this._hasLast = false;
     spec.build(this);
 
     // tail
@@ -143,19 +148,35 @@ export class Rig {
     this.breath += dt * (this.spec.breathRate || 1.6) * (T === this.spec.poses?.sleep ? 0.6 : 1);
     const br = Math.sin(this.breath) * 0.025;
 
+    const ikW = ground !== null && ground !== undefined && (G.kind === 'bound' || G.kind === 'trot') ? Math.min(1, a * 1.4) : 0;
+    if (ikW > 0) { const k = 1 - ikW; fsl *= k; fsr *= k; fel *= k; fer *= k; bsl *= k; bsr *= k; bkl *= k; bkr *= k; bob *= k; }
     this.hips.position.y = c.hipH + bob;
     this.body.rotation.x = -(c.pitch + pitchOff);
     if (G.kind !== 'trot') this.body.rotation.z = c.roll;
     this.body.scale.set(1 + br, (1 + br) * c.squash, 1);
     this.neck.rotation.x = -c.neckPitch;
     // the pose's head angle when idle; when looking, aim straight at the target
-    this.head.rotation.set(-(c.headPitch * (1 - lw) + this.look.pitch * lw), c.headYaw * (1 - lw) + this.look.yaw * lw, c.headRoll, 'YXZ');
+    // idle life: small head drifts, curious tilts and weight shifts, quieter while moving or asleep
+    const idle = (1 - Math.min(1, a * 2)) * c.eyesOpen;
+    const tt = this.breath * 0.7 + this._seed;
+    const nYaw = (Math.sin(tt * 0.53) * 0.6 + Math.sin(tt * 1.37 + 2) * 0.4) * 0.12 * idle;
+    const nPitch = Math.sin(tt * 0.71 + 1) * 0.05 * idle;
+    this._tilt += ((this._tiltT || 0) - this._tilt) * Math.min(1, dt * 4);
+    this._tiltTimer -= dt;
+    if (this._tiltTimer < 0) { this._tiltTimer = 3 + Math.random() * 6; this._tiltT = Math.random() < 0.35 ? (Math.random() - 0.5) * 0.7 : 0; }
+    this.head.rotation.set(-(c.headPitch * (1 - lw) + this.look.pitch * lw) + nPitch, c.headYaw * (1 - lw) + this.look.yaw * lw + nYaw * (1 - lw * 0.7), c.headRoll + this._tilt * idle, 'YXZ');
+    this.body.rotation.z += Math.sin(tt * 0.37) * 0.03 * idle;
     const L = this.limbs;
     L.fl.root.rotation.set(c.fSL + fsl, 0, -c.fZL); L.fl.joint.rotation.x = c.fEL + fel;
     L.fr.root.rotation.set(c.fSR + fsr, 0, c.fZR); L.fr.joint.rotation.x = c.fER + fer;
     L.bl.root.rotation.set(c.bSL + bsl, 0, -c.bZL); L.bl.joint.rotation.x = c.bKL + bkl;
     L.br.root.rotation.set(c.bSR + bsr, 0, c.bZR); L.br.joint.rotation.x = c.bKR + bkr;
-    for (const e of this.ears) e.group.rotation.z = e.base + e.side * c.ears;
+    if (ground !== null && ground !== undefined && (G.kind === 'bound' || G.kind === 'trot')) this._plantFeet(dt, ground, Math.min(1, a * 1.4));
+    else this._resetFeet();
+    this._earT -= dt;
+    if (this._earT < 0) { this._earT = 1.5 + Math.random() * 5; this._earFlick = { i: Math.floor(Math.random() * 2), t: 0.25 }; }
+    if (this._earFlick) this._earFlick.t -= dt;
+    this.ears.forEach((e, i) => { const f = this._earFlick && this._earFlick.i === i && this._earFlick.t > 0 ? Math.sin(this._earFlick.t / 0.25 * Math.PI) * 0.35 : 0; e.group.rotation.z = e.base + e.side * (c.ears + f); });
     for (const w of this.wings) w.update(c.wing, t);
     if (this.jaw) this.jaw.rotation.x = c.jaw * 0.6;
 
@@ -170,6 +191,66 @@ export class Rig {
     this.group.updateMatrixWorld(true);
     if (this.tail) this._updateTail(dt, ground);
     if (this.skinned) this.skinned.update();
+  }
+
+  _resetFeet() { for (const k in this.feet) this.feet[k].init = false; this._hasLast = false; }
+
+  /**
+   * Procedural stepping: each foot is either planted (fixed in the world) or
+   * swinging in an arc toward where it should land next. The pattern (which
+   * feet move together) comes from the gait; the stride from the legs' length.
+   * A two-bone IK then bends each leg to reach its foot, blended over the pose.
+   */
+  _plantFeet(dt, ground, w) {
+    const G = this.gait, spec = this.spec, sc = spec.scale || 1;
+    this.group.updateMatrixWorld(true);
+    const gp = this.group.getWorldPosition(_v2);
+    if (this._hasLast && dt > 0) this._vel.subVectors(gp, this._lastPos).divideScalar(dt).setY(0);
+    else this._vel.set(0, 0, 0);
+    this._lastPos.copy(gp); this._hasLast = true;
+    const speed = this._vel.length();
+    const front = spec.front, back = spec.back;
+    const stride = (spec.stride || (back[0] + back[1]) * 1.5) * sc;
+    const pat = G.kind === 'trot' ? { fl: 0, br: 0, fr: 0.5, bl: 0.5, duty: 0.58 } : { fl: 0, fr: 0.1, bl: 0.5, br: 0.6, duty: 0.42 };
+    this.walkPhase += speed * dt / stride + (speed < 0.05 ? dt * 0.9 * w : 0);
+    const gy = (x, z) => (typeof ground === 'function' ? ground(x, z) : ground);
+    const footR = (spec.footR ?? 0.035) * sc;
+    for (const k of ['fl', 'fr', 'bl', 'br']) {
+      const L = this.limbs[k], F = this.feet[k];
+      // neutral: where the pose puts this foot, dropped onto the ground
+      const nP = L.end.getWorldPosition(_v);
+      nP.y = gy(nP.x, nP.z) + footR;
+      if (!F.init || F.pos.distanceTo(nP) > stride * 1.2) { F.pos.copy(nP); F.from.copy(nP); F.stance = true; F.init = true; }
+      const ph = (this.walkPhase + pat[k]) % 1;
+      const stance = ph < pat.duty;
+      if (!stance) {
+        const sw = (ph - pat.duty) / (1 - pat.duty);
+        if (F.stance) { F.from.copy(F.pos); F.stance = false; }
+        // land ahead of neutral by half the distance covered while planted
+        const lead = speed > 0.05 ? stride * pat.duty * 0.5 / Math.max(speed, 1e-3) : 0;
+        F.to.copy(nP).addScaledVector(this._vel, Math.min(lead, 0.6));
+        F.to.y = gy(F.to.x, F.to.z) + footR;
+        const e = sw * sw * (3 - 2 * sw);
+        F.pos.lerpVectors(F.from, F.to, e);
+        F.pos.y += Math.sin(sw * Math.PI) * stride * (G.kind === 'trot' ? 0.12 : 0.18);
+      } else if (!F.stance) { F.stance = true; F.pos.copy(F.to); }
+      this._solveLeg(L, F.pos, k[0] === 'b' ? 1 : -1, w);
+    }
+    // body bobs as weight shifts
+    this.hips.position.y += -Math.abs(Math.sin(this.walkPhase * Math.PI * 2)) * 0.03 * w;
+  }
+
+  _solveLeg(L, target, s, w) {
+    const parent = L.root.parent;
+    const tl = parent.worldToLocal(_v.copy(target)).sub(L.root.position);
+    const l1 = L.l1, l2 = L.l2;
+    const d = THREE.MathUtils.clamp(Math.hypot(tl.y, tl.z), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+    const aT = Math.atan2(-tl.z, -tl.y);
+    const gam = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+    const alp = Math.acos(THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+    const b = s * (Math.PI - gam), a = aT - s * alp;
+    L.root.rotation.x += (a - L.root.rotation.x) * w;
+    L.joint.rotation.x += (b - L.joint.rotation.x) * w;
   }
 
   _updateTail(dt, ground) {
