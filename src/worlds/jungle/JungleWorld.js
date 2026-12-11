@@ -14,6 +14,7 @@ import { Flutterers, FallingLeaves } from '../common/Flutter.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
+const _moonTint = new THREE.Color('#7fa4e0');
 export class JungleWorld extends RoomWorld {
   setup() {
     this.audio = new Ambience({
@@ -432,9 +433,9 @@ export class JungleWorld extends RoomWorld {
           float foam = smoothstep(0.78, 1.0, v) * (0.55 + 0.45 * n(vec2(x * 22.0, v * 10.0 - uTime * 6.0)));
           a = max(a, foam * edge * 0.95);
           vec3 deep = uTint * vec3(0.55, 0.72, 0.78);
-          vec3 col = mix(deep, vec3(1.0), smoothstep(0.45, 0.85, s) * 0.85 + lip * 0.4 + foam * 0.6);
+          vec3 col = mix(deep, uTint, smoothstep(0.45, 0.85, s) * 0.85 + lip * 0.4 + foam * 0.6);
           // sparkle where sunlight catches falling streaks
-          col += vec3(1.0) * pow(c3, 8.0) * 1.6 * (1.0 - foam);
+          col += uTint * pow(c3, 8.0) * 1.6 * (1.0 - foam);
           col *= uLight;
           gl_FragColor = vec4(col * a, a * 0.82);
         }`,
@@ -698,7 +699,7 @@ export class JungleWorld extends RoomWorld {
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
     if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
     if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
-    if (this.fallUniforms) this.fallUniforms.uLight.value = 0.2 + (1 - L.night) * 0.8;
+    if (this.fallUniforms) { this.fallUniforms.uLight.value = 0.14 + (1 - L.night) * 0.86; this.fallUniforms.uTint.value.set('#e8fbff').lerp(_moonTint, L.night * 0.7); }
     if (this.poolMat) this.poolMat.color.copy(L.water);
     if (this.wallRockMat && this.rockMats && !this.rockMats.includes(this.wallRockMat)) this.rockMats.push(this.wallRockMat);
     this.rockMats?.forEach((m) => m.emissive.setRGB(0.55, 0.7, 0.45).multiplyScalar(0.06 + (1 - L.night) * 0.32));
