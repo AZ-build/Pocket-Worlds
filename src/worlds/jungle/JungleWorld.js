@@ -697,7 +697,7 @@ export class JungleWorld extends RoomWorld {
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
     if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
     if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
-    if (this.fallUniforms) this.fallUniforms.uLight.value = 0.35 + (1 - L.night) * 0.65;
+    if (this.fallUniforms) this.fallUniforms.uLight.value = 0.2 + (1 - L.night) * 0.8;
     if (this.poolMat) this.poolMat.color.copy(L.water);
     this.rockMats?.forEach((m) => m.emissive.setRGB(0.55, 0.7, 0.45).multiplyScalar(0.06 + (1 - L.night) * 0.32));
   }
