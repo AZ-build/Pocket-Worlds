@@ -65,7 +65,10 @@ export class GlowmoonWorld extends RoomWorld {
     this.restSpots = [];
     this.bulbPerchList = [];
 
+    this.pool = { x: 0.04 * W, z: -3.6, r: 1.6 };
+    this._inPool = (x, z, pad = 0.15) => Math.hypot(x - this.pool.x, (z - this.pool.z) * 1.15) < this.pool.r + pad;
     this._buildShell(W, H, D, group, f);
+    this._buildPool(group, f, rnd);
     this._buildIslands(group, W, H, D, f, rnd);
     this._buildPlants(group, W, H, D, f, rnd);
     this._buildCrystal(group, W, D, f);
@@ -197,6 +200,61 @@ export class GlowmoonWorld extends RoomWorld {
     }
   }
 
+  /** a small still moon-pool: dark water that mirrors the moon, rings from drips, a rim of glowing pebbles */
+  _buildPool(group, f, rnd) {
+    const P = this.pool;
+    this.poolU = { uTime: { value: 0 }, uGlow: { value: 1 }, uDrip: { value: new THREE.Vector3(0, 0, -10) } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.poolU, transparent: true, depthWrite: false,
+      vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `
+        uniform float uTime, uGlow; uniform vec3 uDrip; varying vec2 vUv; varying vec3 vW;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+        void main(){
+          vec2 p = vUv * 2. - 1.; float r = length(p);
+          if (r > 1.) discard;
+          // gentle surface wobble + rings spreading from the last drip
+          float wob = sin(p.x * 9. + uTime * 0.9) * sin(p.y * 7. - uTime * 0.7) * 0.02;
+          float dr = length(p - uDrip.xy), age = uTime - uDrip.z;
+          float ring = age > 0. && age < 4. ? sin((dr - age * 0.45) * 40.) * smoothstep(0.12, 0., abs(dr - age * 0.45)) * (1. - age / 4.) : 0.;
+          vec2 q = p + vec2(wob + ring * 0.05);
+          // dark violet depth, lighter toward the far edge where it reflects the sky
+          vec3 col = mix(vec3(0.02, 0.01, 0.07), vec3(0.16, 0.10, 0.38), smoothstep(-0.3, 1., q.y));
+          // the moon, smeared into a soft vertical streak
+          float moon = exp(-pow((q.x - 0.15) * 5., 2.) - pow((q.y - 0.4) * 2.2, 2.));
+          col += vec3(0.75, 0.8, 1.0) * moon * 0.9 * (0.4 + 0.6 * uGlow);
+          // cyan glints that come and go
+          vec2 g = floor(q * 22.); float tw = h(g); tw = smoothstep(0.985, 1., tw) * (0.5 + 0.5 * sin(uTime * 3. + tw * 50.));
+          col += vec3(0.4, 0.9, 1.) * tw * 1.4;
+          col += vec3(0.5, 0.8, 1.) * abs(ring) * 0.5;
+          // shoreline glow
+          col += vec3(0.25, 0.55, 1.) * smoothstep(0.8, 1., r) * 0.6 * uGlow;
+          gl_FragColor = vec4(col, smoothstep(1., 0.94, r) * 0.96);
+        }`,
+    });
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat);
+    water.rotation.x = -Math.PI / 2; water.scale.set(P.r, P.r / 1.15, 1); water.position.set(P.x, f + 0.03, P.z);
+    water.renderOrder = 1; water.userData.noShadow = true;
+    group.add(water);
+    // pebbles around the rim: dark stones, with every third one glowing (unlit, so it reads as light)
+    const n = 44, geo = new THREE.SphereGeometry(1, 10, 6);
+    const dull = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#3a2e5a', roughness: 0.35 }), n);
+    const glow = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), n);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
+    let nd = 0, ng = 0;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd() * 0.15, rr = P.r + 0.02 + rnd() * 0.1, s = 0.045 + rnd() * 0.06;
+      v.set(P.x + Math.cos(a) * rr, f + s * 0.25, P.z + Math.sin(a) * rr / 1.15);
+      q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)); sc.set(s * 1.3, s * 0.45, s);
+      m.compose(v, q, sc);
+      if (rnd() < 0.33) { glow.setMatrixAt(ng, m); glow.setColorAt(ng, c.set(['#5ad8ff', '#a07aff', '#ff7ad8'][ng % 3]).multiplyScalar(1.4)); ng++; }
+      else dull.setMatrixAt(nd++, m);
+    }
+    dull.count = nd; glow.count = ng;
+    group.add(dull, glow);
+    this._nextDrip = 2;
+  }
+
   _buildPlants(group, W, H, D, f, rnd) {
     // lantern stalks: tall curved stems with a pulsing glowing bulb
     const stemMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#3a2a6a', roughness: 0.6, emissive: '#2a1a6a', emissiveIntensity: 0.5 }), this.sway, { amount: 0.8, freq: 0.6, useAttr: true });
@@ -232,6 +290,7 @@ export class GlowmoonWorld extends RoomWorld {
     for (let i = 0; i < 6; i++) {
       const cx = (rnd() - 0.5) * W * 0.85, cz = -1.8 - rnd() * (D - 3);
       if (Math.abs(cx) < 1.0 && cz < -7 && cz > -10) continue;
+      if (this._inPool(cx, cz, 0.6)) continue;
       const n = 3 + Math.floor(rnd() * 3);
       for (let k = 0; k < n; k++) {
         const x = cx + (rnd() - 0.5) * 0.5, z = cz + (rnd() - 0.5) * 0.5;
@@ -267,12 +326,14 @@ export class GlowmoonWorld extends RoomWorld {
         const drift = Math.sin(x * 0.9 + z * 0.35 + seed) * Math.cos(z * 0.5 - x * 0.3);
         if ((seed === 41 ? drift : -drift) < -0.1 && r() < 0.85) return null;
         if (Math.hypot(x + 0.02 * W, z + 8.6) < 1.2) return null;
+        if (this._inPool(x, z, 0.05)) return null;
         return { x, y: f, z };
       },
     }));
     const fo = new Foliage(this.sway, { seed: 51, emissive: '#7a6aff' });
     for (let i = 0; i < 80; i++) {
       const x = (rnd() - 0.5) * (W - 0.4), z = -0.6 - rnd() * (D - 1.2);
+      if (this._inPool(x, z)) continue;
       fo.leaf('grass', new THREE.Vector3(x, f - 0.02, z), rnd() * 6.3, (rnd() - 0.5) * 0.3, 0.4 + rnd() * 0.5, new THREE.Color().setHSL(0.5 + rnd() * 0.25, 0.8, 0.55));
     }
     for (const [x, z, c] of [[-W / 2 + 0.6, -2.0, '#8a5aff'], [W / 2 - 0.5, -2.4, '#3ad8ff'], [-W / 2 + 0.8, -9, '#ff5ad8'], [W / 2 - 0.7, -7, '#8a5aff']]) {
@@ -285,6 +346,7 @@ export class GlowmoonWorld extends RoomWorld {
     const crysCols = ['#7a5aff', '#3ad8ff', '#ff5ad8'];
     for (let i = 0; i < 6; i++) {
       const x = (rnd() - 0.5) * W * 0.85, z = -2 - rnd() * (D - 3);
+      if (this._inPool(x, z, 0.5)) continue;
       const col = new THREE.Color(crysCols[i % 3]);
       const cm = facetGlow(new THREE.MeshPhysicalMaterial({ color: col.clone().multiplyScalar(0.5), emissive: col, emissiveIntensity: 1.1, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.9 }));
       for (let k = 0; k < 5; k++) {
@@ -350,6 +412,10 @@ export class GlowmoonWorld extends RoomWorld {
       b.core.color.copy(b.col).lerp(_white, 0.5).multiplyScalar(0.6 + k * 1.1);
     }
     this.veinMat.emissiveIntensity = (0.6 + Math.sin(t * 0.6) * 0.25) * L.veins;
+    if (this.poolU) {
+      this.poolU.uTime.value = t; this.poolU.uGlow.value = L.glow ?? 1;
+      if (t > this._nextDrip) { this.poolU.uDrip.value.set(Math.random() * 1.2 - 0.6, Math.random() * 1.2 - 0.6, t); this._nextDrip = t + 4 + Math.random() * 5; }
+    }
     // crystal hums; rings orbit
     this.crystalHum = Math.max(0, this.crystalHum - dt * 0.8);
     if (this.crystal) {
