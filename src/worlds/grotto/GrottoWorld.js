@@ -449,6 +449,17 @@ export class GrottoWorld extends RoomWorld {
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
     const lean = (rnd() - 0.5) * 0.12; stem.rotation.z = lean;
     g.add(stem);
+    if (h > 2.2) {
+      // tall ones get a drooping skirt (annulus) under the cap and a bulb at the foot
+      const r0 = capR * 0.22 * 1.06, sk = [];
+      for (let i = 0; i <= 8; i++) { const u = i / 8; sk.push(new THREE.Vector2(r0 + u * capR * 0.2, -u * u * capR * 0.22 + Math.sin(u * 9) * 0.01)); }
+      const skirt = new THREE.Mesh(new THREE.LatheGeometry(sk, 28), new THREE.MeshStandardMaterial({ color: '#f6eee2', map: mushroomTextures().stem, roughness: 0.75, side: THREE.DoubleSide, emissive: glow, emissiveIntensity: 0 }));
+      skirt.position.y = h * 0.8; skirt.rotation.z = lean; skirt.position.x = -Math.sin(lean) * h * 0.8;
+      this.glowMats.push({ mat: skirt.material, base: 0.12 });
+      g.add(skirt);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(capR * 0.36, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), stemMat);
+      bulb.scale.y = 0.55; bulb.position.y = 0.02; g.add(bulb);
+    }
     const { cap: capTex, gills: gillTex } = mushroomTextures();
     const capMat = new THREE.MeshPhysicalMaterial({ color, map: capTex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, emissive: glow, emissiveMap: capTex, emissiveIntensity: 0.4, sheen: 0.6, sheenColor: new THREE.Color(glow) });
     const cp = [];
