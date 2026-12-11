@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { canvasTexture } from '../../../core/textures.js';
 import { underwater, waterUniforms } from '../caustics.js';
-import { getScaleNormal } from './species.js';
+import { getScaleNormal, setFinRayStrength } from './species.js';
+import { loadSculpt, loadedSculpt, sculptsEnabled } from './sculpts.js';
 
 /**
  * Procedural fish built from a species description:
@@ -62,6 +63,13 @@ function buildBody(sp) {
   g.setAttribute('aFin', new THREE.Float32BufferAttribute(part, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
+  return withWhite(g);
+}
+
+// Materials always read vertex colours (baked AO on sculpted fish), so the
+// procedural fallback carries plain white ones and swapping never recompiles.
+function withWhite(g) {
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
   return g;
 }
 
@@ -261,10 +269,14 @@ function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '
 }
 
 const texCache = new Map();
+// sculpted fins have real pleated rays, so their painted rays are kept faint
+function finTexture(sp, sculpted) {
+  return canvasTexture(512, 256, (g, w, h) => { setFinRayStrength(sculpted ? 0.35 : 1); sp.paintFin(g, w, h); setFinRayStrength(1); });
+}
 function speciesTextures(sp) {
   if (texCache.has(sp.id)) return texCache.get(sp.id);
   const body = canvasTexture(1024, 512, (g, w, h) => { sp.paintBody(g, w, h); paintAnatomy(g, w, h, sp); });
-  const fin = canvasTexture(512, 256, (g, w, h) => sp.paintFin(g, w, h));
+  const fin = sculpts.get(sp.id)?.finTex || finTexture(sp, false);
   const eye = eyeTexture(sp.eye.iris, sp.eye.ring);
   const rough = sp.paintRough ? canvasTexture(512, 256, (g, w, h) => sp.paintRough(g, w, h), { srgb: false }) : null;
   const t = { body, fin, eye, rough };
@@ -286,6 +298,7 @@ export class FishModel {
       uInflate: { value: 0 }, uFinFlow: { value: sp.finFlow ?? 0.02 }, uTime: waterUniforms.uTime, uPitchBend: { value: 0 },
       uFinPhase: { value: Math.random() * 6 },
     };
+    const sculpt = sculptState(sp);   // Blender meshes, when they've arrived
     const tex = speciesTextures(sp);
     const scaleN = getScaleNormal().clone();
 
@@ -295,25 +308,25 @@ export class FishModel {
       clearcoat: sp.clearcoat ?? 0.5, clearcoatRoughness: 0.28,
       iridescence: sp.iridescence ?? 0.2, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520,
       normalMap: scaleN, normalScale: new THREE.Vector2(sp.scaleDepth ?? 0.55, sp.scaleDepth ?? 0.55),
-      sheen: sp.sheen ?? 0.0, sheenColor: new THREE.Color(sp.sheenColor || '#ffffff'),
+      sheen: sp.sheen ?? 0.0, sheenColor: new THREE.Color(sp.sheenColor || '#ffffff'), vertexColors: true,
     });
     scaleN.repeat.set(sp.scaleRepeat?.[0] ?? 22, sp.scaleRepeat?.[1] ?? 9);
     underwater(bodyMat, { causticAmount: 0.6, sideCaustics: 0.5 });
     patchSkin(bodyMat, { rim: sp.rim ?? 0.45, wrap: 0.3, trans: 0.06, transColor: sp.glowColor || '#ffb080' });
     patchSwim(bodyMat, this.uniforms, 'body');
-    this.body = new THREE.Mesh(buildBodyCached(sp), bodyMat);
+    this.body = new THREE.Mesh(sculpt.ready ? sculpt.body : buildBodyCached(sp), bodyMat);
     this.body.castShadow = true;
     this.body.receiveShadow = false;
     this.pivot.add(this.body);
 
     const finMat = new THREE.MeshPhysicalMaterial({
       map: tex.fin, transparent: true, side: THREE.DoubleSide, roughness: 0.35, depthWrite: false,
-      alphaTest: 0.02, iridescence: sp.finIridescence ?? 0.15, iridescenceIOR: 1.5, clearcoat: 0.2,
+      alphaTest: 0.02, iridescence: sp.finIridescence ?? 0.15, iridescenceIOR: 1.5, clearcoat: 0.2, vertexColors: true,
     });
     underwater(finMat, { causticAmount: 0.5, sideCaustics: 0.6 });
     patchSkin(finMat, { rim: 0.3, wrap: 0.5, trans: sp.finGlow ?? 0.9 });
     patchSwim(finMat, this.uniforms, 'fin');
-    this.fins = new THREE.Mesh(buildFinsCached(sp), finMat);
+    this.fins = new THREE.Mesh(sculpt.ready ? sculpt.fins : buildFinsCached(sp), finMat);
     this.fins.castShadow = true;
     this.fins.renderOrder = 2;
     this.pivot.add(this.fins);
@@ -330,6 +343,14 @@ export class FishModel {
       e.rotation.y += s * (sp.eye.forward ?? 0.25);
       this.pivot.add(e);
     }
+    // or swap them in when they land
+    if (!sculpt.ready) sculpt.waiting.add(this);
+  }
+
+  _useSculpt(s) {
+    this.body.geometry = s.body;
+    this.fins.geometry = s.fins;
+    this.fins.material.map = s.finTex;
   }
 
   /** speed in body lengths / s drives tail beat; turn in rad/s drives bend */
@@ -346,6 +367,7 @@ export class FishModel {
   }
 
   dispose() {
+    sculptState(this.sp).waiting.delete(this);
     this.body.material.dispose(); this.fins.material.dispose();
   }
 }
@@ -368,7 +390,33 @@ function buildFinsCached(sp) {
     g.setAttribute('aFin', new THREE.Float32BufferAttribute(fin, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    finCache.set(sp.id, g);
+    finCache.set(sp.id, withWhite(g));
   }
   return finCache.get(sp.id);
+}
+
+/* ---------------------------------------------------------------- sculpted meshes */
+const sculpts = new Map();
+function sculptState(sp) {
+  if (sculpts.has(sp.id)) return sculpts.get(sp.id);
+  const st = { ready: false, waiting: new Set() };
+  sculpts.set(sp.id, st);
+  const arrive = (geo) => {
+    if (!geo || st.ready) return;
+    Object.assign(st, geo, { ready: true, finTex: finTexture(sp, true) });
+    for (const m of st.waiting) m._useSculpt(st);
+    st.waiting.clear();
+    // the procedural versions are no longer needed: free their GPU memory
+    bodyCache.get(sp.id)?.dispose(); finCache.get(sp.id)?.dispose();
+    bodyCache.set(sp.id, st.body); finCache.set(sp.id, st.fins);
+    const t = texCache.get(sp.id);
+    if (t) { t.fin.dispose(); t.fin = st.finTex; }
+  };
+  if (sculptsEnabled()) {
+    // usually already here (the world preloads them); otherwise swap in when they land
+    const now = loadedSculpt(sp.id);
+    if (now !== undefined) arrive(now);
+    else loadSculpt(sp.id).then(arrive);
+  }
+  return st;
 }

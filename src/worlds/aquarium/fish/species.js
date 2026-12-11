@@ -69,17 +69,21 @@ function scaleShade(g, w, H, alpha = 0.08) {
   }
   g.restore();
 }
+let rayStrength = 1;
+/** sculpted fins carry real rays in their geometry, so painted ones fade back */
+export function setFinRayStrength(k) { rayStrength = k; }
 function finBase(g, w, h, { base, mid, edge, alphaBase = 0.85, alphaEdge = 0.35, rays = 22, rayColor = 'rgba(0,0,0,0.25)', margin = null, marginW = 0.06 }) {
   // x: 0 = base (body) → w = outer edge · y: along the fin
   const gr = g.createLinearGradient(0, 0, w, 0);
   gr.addColorStop(0, base); gr.addColorStop(0.55, mid); gr.addColorStop(1, edge);
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   // rays
-  g.strokeStyle = rayColor; g.lineWidth = 2;
+  g.strokeStyle = rayColor; g.lineWidth = 2; g.globalAlpha = rayStrength;
   for (let i = 0; i <= rays; i++) {
     const y = (i / rays) * h;
     g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.4, y, w * 0.7, y + (i % 2 ? 3 : -3), w, y); g.stroke();
   }
+  g.globalAlpha = 1;
   if (margin) { g.fillStyle = margin; g.fillRect(w * (1 - marginW - 0.03), 0, w * marginW, h); }
   // alpha ramp
   const a = g.createLinearGradient(0, 0, w, 0);
