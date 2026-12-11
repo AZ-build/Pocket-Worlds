@@ -149,7 +149,18 @@ export class GlowmoonWorld extends RoomWorld {
       const g = new THREE.Group();
       const geo = rockGeometry(seed + 40, { detail: 3, lumpy: 0.25, flat: 0.15 });
       const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) { let yy = p.getY(i); if (yy > 0.15) yy = 0.15 + (yy - 0.15) * 0.15; else yy = yy * 1.9 - Math.max(0, -yy) * 0.8; p.setY(i, yy); }
+      for (let i = 0; i < p.count; i++) {
+        let yy = p.getY(i), k = 1;
+        if (yy > 0.15) yy = 0.15 + (yy - 0.15) * 0.15;
+        else {
+          // the underside hangs like an uprooted cone of rock, narrowing to a craggy point
+          const d = Math.max(0, 0.15 - yy);
+          yy = 0.15 - d * 2.3 - d * d * 0.8;
+          k = Math.max(0.12, 1 - d * 0.75);
+          yy += Math.sin(p.getX(i) * 9 + p.getZ(i) * 7) * 0.06 * d;
+        }
+        p.setXYZ(i, p.getX(i) * k, yy, p.getZ(i) * k);
+      }
       geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, [mat, under]); m.scale.set(s, s * 0.8, s * 0.85); m.castShadow = true; m.receiveShadow = true;
       // two material groups: the top half gets veins, the underside gets the soft violet bounce
@@ -173,6 +184,11 @@ export class GlowmoonWorld extends RoomWorld {
         const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.045 + rnd() * 0.03, 8, 6), pearlMat);
         pearl.position.copy(pts[6]); g.add(pearl);
       }
+      // a tuft-garden of glowing grass on top, leaving the drifters' landing spot clear
+      grassField(g, this.sway, {
+        count: 46, seed: seed + 60, size: [0.15, 0.32], root: '#0a0620', tip: seed % 2 ? '#7affd8' : '#c08aff', unlit: true,
+        place: (r) => { const a = r() * 6.3, d = Math.sqrt(r()) * s * 0.72; const x = Math.cos(a) * d, zz = Math.sin(a) * d * 0.8; if (Math.hypot(x - 0.3, zz) < 0.45) return null; return { x, y: 0.12 * s, z: zz }; },
+      });
       g.position.set(fx * W, y, z);
       group.add(g);
       const isl = { group: g, base: y, ph: rnd() * 6, top: 0.15 * s };
