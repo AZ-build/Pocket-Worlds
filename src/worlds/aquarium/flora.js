@@ -184,7 +184,7 @@ export function buildStemPlant(o) {
     // the stem itself: a thin ribbon pair is enough at this scale
     leafBlade(buf, {
       frame: (s) => { const p = at(s); const T = at(Math.min(1, s + 0.01)).sub(at(Math.max(0, s - 0.01))).normalize(); return { p, T, S: new THREE.Vector3(1, 0, 0) }; },
-      width: () => 0.045, segS: 8, segU: 1, fold: 0, color: cLow.clone().multiplyScalar(0.7), tipColor: cHigh.clone().multiplyScalar(0.6),
+      width: (s) => 0.06 * (1 - s * 0.4), segS: 10, segU: 2, fold: 0.9, color: cLow.clone().multiplyScalar(0.7), tipColor: cHigh.clone().multiplyScalar(0.6),
       sway: (s) => s, phase: ph,
     });
     for (let n = 1; n <= nodes; n++) {
@@ -192,24 +192,27 @@ export function buildStemPlant(o) {
       const P = at(s);
       const Tstem = at(Math.min(1, s + 0.01)).sub(at(Math.max(0, s - 0.01))).normalize();
       const rot = n * (Math.PI / 2) + rnd() * 0.3;        // decussate pairs
-      const L = 0.62 * (1 - s * 0.4) * (0.85 + rnd() * 0.3);
-      const W = 0.2 * (1 - s * 0.3);
+      const L = 0.7 * (1 - s * 0.4) * (0.85 + rnd() * 0.3);
+      const W = 0.24 * (1 - s * 0.3) * (0.85 + rnd() * 0.3);
       const leafCol = cLow.clone().lerp(cHigh, Math.pow(s, 1.4));
       const leafTip = leafCol.clone().lerp(cTip, Math.pow(s, 2));
       for (const sgn of [1, -1]) {
         const out = new THREE.Vector3(Math.cos(rot) * sgn, 0, Math.sin(rot) * sgn);
-        const rise = 0.35 + s * 0.7;                          // upper leaves point upward
+        const rise = 0.3 + s * 0.6 + (rnd() - 0.5) * 0.2;   // lower leaves spread, upper ones cup the tip
+        const twist = (rnd() - 0.5) * 0.8;
         const T0 = out.clone().multiplyScalar(Math.cos(rise)).addScaledVector(up, Math.sin(rise)).normalize();
-        const S = new THREE.Vector3().crossVectors(T0, up).normalize();
+        const S0 = new THREE.Vector3().crossVectors(T0, up).normalize();
         leafBlade(buf, {
           frame: (t) => {
-            const droop = t * t * 0.35 * (1 - s);
+            const droop = t * t * 0.55 * (1 - s * 0.7);
             const T = T0.clone().addScaledVector(up, -droop).normalize();
+            const S = S0.clone().applyAxisAngle(T, twist * t);
             return { p: P.clone().addScaledVector(T0, t * L).addScaledVector(up, -droop * L * 0.4), T, S };
           },
-          width: (t) => W * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.8),
-          segS: 4, segU: 2, fold: 0.3, color: leafCol, tipColor: leafTip,
-          sway: () => s, phase: ph, colorJitter: 0.15,
+          // lanceolate: narrow stalk, widest a third of the way out, long pointed tip
+          width: (t) => W * Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.85))), 0.65) * Math.min(1, t * 6 + 0.2),
+          segS: 6, segU: 2, fold: 0.45, color: leafCol, tipColor: leafTip,
+          sway: () => s, phase: ph + n * 0.37, colorJitter: 0.3,
         });
       }
     }
@@ -229,15 +232,16 @@ function getTuftGeometry() {
   // a little fuzzy ball of short blades
   const rnd = mulberry32(5);
   const parts = [];
-  for (let i = 0; i < 18; i++) {
-    const g = new THREE.ConeGeometry(0.03, 0.14 + rnd() * 0.08, 3, 1, true);
-    g.translate(0, 0.07, 0);
-    const a = rnd() * 6.28, tilt = 0.3 + rnd() * 1.1;
+  for (let i = 0; i < 34; i++) {
+    const len = 0.1 + rnd() * 0.1;
+    const g = new THREE.ConeGeometry(0.012 + rnd() * 0.008, len, 3, 1, true);
+    g.translate((rnd() - 0.5) * 0.08, len / 2, (rnd() - 0.5) * 0.08);
+    const a = rnd() * 6.28, tilt = 0.2 + rnd() * 1.2;
     g.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.cos(a) * tilt, 0, Math.sin(a) * tilt)));
     g.deleteAttribute('uv');
     parts.push(g.toNonIndexed());
   }
-  const s = new THREE.IcosahedronGeometry(0.1, 1); s.scale(1, 0.75, 1); s.deleteAttribute('uv'); s.translate(0, 0.03, 0);
+  const s = new THREE.IcosahedronGeometry(0.075, 1); s.scale(1, 0.6, 1); s.deleteAttribute('uv'); s.translate(0, 0.03, 0);
   parts.push(s.toNonIndexed());
   tuftGeo = mergeGeometries(parts);
   tuftGeo.computeVertexNormals();

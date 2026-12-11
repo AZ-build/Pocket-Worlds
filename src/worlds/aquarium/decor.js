@@ -70,7 +70,7 @@ export function getRockMaterial() {
   for (let i = 0; i < h.length; i++) h[i] = Math.pow(h[i], 1.4) + (Math.random() < 0.02 ? 0.15 : 0);
   rockDetail = normalMapFromHeight(h, size, 6);
   rockDetail.colorSpace = THREE.NoColorSpace;
-  rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+  rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
   rockMat.userData.variant = 'rock';
   rockMat.onBeforeCompile = (shader) => {
     shader.uniforms.uDetail = { value: rockDetail };
@@ -85,10 +85,19 @@ export function getRockMaterial() {
           vec3 ty = texture2D(uDetail, vWPos.xz * sc).xyz * 2.0 - 1.0;
           vec3 tz = texture2D(uDetail, vWPos.xy * sc).xyz * 2.0 - 1.0;
           vec3 pert = vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z;
-          vec3 nw = normalize(wn + pert * 0.9);
+          // a second, finer octave: grit and pores up close
+          float sc2 = 2.3;
+          vec3 fx = texture2D(uDetail, vWPos.zy * sc2 + 0.37).xyz * 2.0 - 1.0;
+          vec3 fy = texture2D(uDetail, vWPos.xz * sc2 + 0.71).xyz * 2.0 - 1.0;
+          vec3 fz = texture2D(uDetail, vWPos.xy * sc2 + 0.13).xyz * 2.0 - 1.0;
+          pert += (vec3(0.0, fx.y, fx.x) * bw.x + vec3(fy.x, 0.0, fy.y) * bw.y + vec3(fz.x, fz.y, 0.0) * bw.z) * 0.55;
+          vec3 nw = normalize(wn + pert * 1.05);
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
-          // cavities: darker where the detail dips
-          diffuseColor.rgb *= 0.78 + 0.3 * (tz.z * bw.z + ty.z * bw.y + tx.z * bw.x);
+          // cavities: darker where the detail dips; ridges catch a little sheen
+          float cav = (tz.z * bw.z + ty.z * bw.y + tx.z * bw.x);
+          float cav2 = (fz.z * bw.z + fy.z * bw.y + fx.z * bw.x);
+          diffuseColor.rgb *= 0.7 + 0.32 * cav + 0.12 * cav2;
+          roughnessFactor = clamp(roughnessFactor - 0.25 * max(0.0, cav - 0.6), 0.45, 1.0);
         }`);
   };
   underwater(rockMat, { causticAmount: 1.0 });

@@ -210,7 +210,7 @@ export const SPECIES = {
     id: 'puffer', size: 1.45,
     profile: [[0, 0.04, 0.04, -0.02], [0.05, 0.15, 0.14, -0.01], [0.18, 0.27, 0.26, 0.0], [0.38, 0.31, 0.29, -0.01], [0.58, 0.26, 0.23, 0.0], [0.8, 0.14, 0.11, 0.02], [1.0, 0.075, 0.045, 0.02]],
     belly: 1.12,
-    eye: { t: 0.15, y: 0.1, r: 0.085, iris: '#2fa36a', ring: '#06301b', forward: 0.35 },
+    eye: { t: 0.15, y: 0.1, r: 0.085, iris: '#2fa36a', ring: '#06301b', forward: 0.35, scale: 1.12 },
     pectoralHz: 14, finFlow: 0.03, roughness: 0.5, clearcoat: 0.4, iridescence: 0.05,
     fins: [
       { base: [[-0.28, 0.2], [-0.42, 0.12]], edge: [[-0.27, 0.22], [-0.34, 0.34], [-0.46, 0.3], [-0.45, 0.14]], ns: 5, nu: 8 },
@@ -243,7 +243,7 @@ export const SPECIES = {
   neon: {
     id: 'neon', size: 0.7,
     profile: [[0, 0.015, 0.015], [0.05, 0.09, 0.06], [0.22, 0.16, 0.08], [0.5, 0.155, 0.075], [0.75, 0.1, 0.05], [1.0, 0.065, 0.025]],
-    eye: { t: 0.1, y: 0.03, r: 0.06, iris: '#9ab8c8', ring: '#1a2a33' },
+    eye: { t: 0.1, y: 0.03, r: 0.06, iris: '#9ab8c8', ring: '#1a2a33', scale: 1.18 },
     pectoralHz: 12, finFlow: 0.02, roughness: 0.3, clearcoat: 0.5, iridescence: 0.6, scaleRepeat: [14, 6],
     paintRough: (g, w, h) => {
       // metal + smooth along the electric stripe so it flashes in the light
