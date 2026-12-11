@@ -10,6 +10,7 @@ import { haptic } from '../../core/haptics.js';
 import { Drifter } from './Drifter.js';
 import { grassField } from '../common/groundcover.js';
 import { Flutterers } from '../common/Flutter.js';
+import { bakeGroup } from '../common/bake.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
@@ -256,6 +257,7 @@ export class GlowmoonWorld extends RoomWorld {
   }
 
   _buildPlants(group, W, H, D, f, rnd) {
+    const statics = new THREE.Group(); // fiddleheads and crystal clusters, merged into a few draws at the end
     // lantern stalks: tall curved stems with a pulsing glowing bulb
     const stemMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#3a2a6a', roughness: 0.6, emissive: '#2a1a6a', emissiveIntensity: 0.5 }), this.sway, { amount: 0.8, freq: 0.6, useAttr: true });
     const bulbCols = ['#4af0ff', '#ff6ad8', '#a8ff5a', '#ffd84a'];
@@ -314,7 +316,7 @@ export class GlowmoonWorld extends RoomWorld {
           P.setXYZ(v, c.x + N.getX(v) * r, c.y + N.getY(v) * r, c.z + N.getZ(v) * r);
         }
         g.computeVertexNormals();
-        group.add(new THREE.Mesh(g, coilMat));
+        statics.add(new THREE.Mesh(g, coilMat));
       }
     }
     // bioluminescent grass: dark roots, glowing tips, in drifts of cyan and violet
@@ -353,10 +355,11 @@ export class GlowmoonWorld extends RoomWorld {
         const h = 0.3 + rnd() * 0.8, r = 0.06 + rnd() * 0.06;
         const c = new THREE.Mesh(crystalGeometry(r, h), cm);
         c.position.set(x + (rnd() - 0.5) * 0.4, f - 0.05, z + (rnd() - 0.5) * 0.4); c.rotation.set((rnd() - 0.5) * 0.9, rnd() * 3, (rnd() - 0.5) * 0.9);
-        group.add(c);
+        statics.add(c);
       }
       const halo = new THREE.Sprite(this.haloMat(col)); halo.material.opacity = 0.35; halo.scale.setScalar(1.6); halo.position.set(x, f + 0.35, z); group.add(halo);
     }
+    group.add(bakeGroup(statics));
   }
 
   _buildCrystal(group, W, D, f) {
