@@ -210,16 +210,37 @@ export class GlowmoonWorld extends RoomWorld {
       this.bulbs.push({ mat: bm, halo: halo.material, core: core.material, col, ph: rnd() * 6, base: 1.6 + rnd() });
       if (h > 4.5) this.restSpots.push({ pos: top.clone().add(new THREE.Vector3(0, 0.25, 0)) });
     });
-    // spiral coil ferns
-    const coilMat = new THREE.MeshStandardMaterial({ color: '#2affc8', emissive: '#16a888', emissiveIntensity: 0.8, roughness: 0.5 });
-    for (let i = 0; i < 7; i++) {
-      const x = (rnd() - 0.5) * W * 0.85, z = -1.8 - rnd() * (D - 3);
-      if (Math.abs(x) < 1.0 && z < -7 && z > -10) continue;
-      const pts = [];
-      const hgt = 0.8 + rnd() * 1.4;
-      for (let k = 0; k <= 24; k++) { const u = k / 24; const a = u * Math.PI * 3.5; const r = 0.35 * (1 - u) * u * 3; pts.push(new THREE.Vector3(x + Math.cos(a) * r, f + u * hgt + (u > 0.7 ? -Math.sin((u - 0.7) * 6) * 0.15 : 0), z + Math.sin(a) * r)); }
-      const { geo } = vineGeometry(pts, 0.035, { segments: 40 });
-      group.add(new THREE.Mesh(geo, coilMat));
+    // glowing fiddleheads: tapered stems that rise and curl into a tight spiral, in little clumps
+    const coilMat = new THREE.MeshStandardMaterial({ color: '#1a6a5a', emissive: '#2affc8', emissiveIntensity: 0.55, roughness: 0.5 });
+    this.pulseMats.push(coilMat);
+    for (let i = 0; i < 6; i++) {
+      const cx = (rnd() - 0.5) * W * 0.85, cz = -1.8 - rnd() * (D - 3);
+      if (Math.abs(cx) < 1.0 && cz < -7 && cz > -10) continue;
+      const n = 3 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const x = cx + (rnd() - 0.5) * 0.5, z = cz + (rnd() - 0.5) * 0.5;
+        const hgt = 0.6 + rnd() * 1.1, yaw = rnd() * 6.3, lean = 0.15 + rnd() * 0.25, R = 0.12 + rnd() * 0.08;
+        const dir = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+        const pts = [];
+        for (let q = 0; q <= 8; q++) { const u = q / 8; pts.push(new THREE.Vector3(x, f + u * hgt, z).addScaledVector(dir, lean * u * u)); }
+        // the crozier: a shrinking spiral curling forward and down from the top
+        const top = pts[8].clone();
+        for (let q = 1; q <= 14; q++) {
+          const a = q * 0.42, r = R * Math.exp(-q * 0.09);
+          pts.push(top.clone().addScaledVector(dir, Math.sin(a) * r).add(new THREE.Vector3(0, (Math.cos(a) - 1) * r + r * 0.0, 0)));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const g = new THREE.TubeGeometry(curve, 48, 1, 6, false);
+        const P = g.attributes.position, N = g.attributes.normal;
+        // taper: thick at the base, fine at the curl's centre
+        for (let v = 0; v < P.count; v++) {
+          const seg = Math.floor(v / 7), u = seg / 48;
+          const c = curve.getPointAt(Math.min(1, u)), r = 0.035 * (1 - u * 0.8);
+          P.setXYZ(v, c.x + N.getX(v) * r, c.y + N.getY(v) * r, c.z + N.getZ(v) * r);
+        }
+        g.computeVertexNormals();
+        group.add(new THREE.Mesh(g, coilMat));
+      }
     }
     // bioluminescent grass: dark roots, glowing tips, in drifts of cyan and violet
     const detail = this.engine?.quality?.detail ?? 1;
