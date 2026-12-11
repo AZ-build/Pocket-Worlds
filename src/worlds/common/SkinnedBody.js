@@ -30,7 +30,7 @@ export function rigDrivers(rig) {
 const TRUNK = /^(hips|body|chest|neck|head|fl[0-2]|fr[0-2]|bl[0-2]|br[0-2])$/;
 
 function driverOf(obj, map) {
-  for (let o = obj.parent; o; o = o.parent) { const n = map.get(o); if (n) return n; }
+  for (let o = obj.parent; o; o = o.parent) { if (o.userData.rigidPart) return null; const n = map.get(o); if (n) return n; }
   return null;
 }
 
@@ -39,8 +39,8 @@ export function isSkinPart(mesh, driver) {
   if (!driver || !TRUNK.test(driver)) return false;
   const m = mesh.material;
   if (!m || Array.isArray(m) || m.isMeshBasicMaterial || m.transparent || m.userData?.keepRigid) return false;
-  if (m.clearcoat > 0.3 || m.roughness < 0.45) return false; // eyes, noses, claws: keep crisp
-  if (mesh.geometry.type === 'ConeGeometry' || mesh.geometry.type === 'TubeGeometry') return false; // ears, antennae, horns
+  if (!m.userData?.skin && (m.clearcoat > 0.3 || m.roughness < 0.45)) return false; // eyes, noses, claws: keep crisp
+  if (/^(Cone|Tube|Shape|Plane|Extrude|Ring|Circle)Geometry$/.test(mesh.geometry.type)) return false; // ears, antennae, horns, wings
   mesh.geometry.computeBoundingSphere();
   const s = mesh.geometry.boundingSphere.radius * Math.max(mesh.scale.x, mesh.scale.y, mesh.scale.z);
   return s > 0.025;
@@ -65,7 +65,10 @@ function sampleMap(map, uv) {
 }
 
 /** dev tool: describe the rig's body parts in its current pose (call after rig.update) */
+function markRigid(rig) { for (const w of rig.wings) w.group.userData.rigidPart = true; }
+
 export function dumpRig(rig) {
+  markRigid(rig);
   rig.group.updateMatrixWorld(true);
   const invG = _inv.copy(rig.group.matrixWorld).invert();
   const drivers = rigDrivers(rig);
@@ -158,6 +161,7 @@ function parse(buf) {
  */
 export function attachBody(rig, buf, material) {
   const d = parse(buf);
+  markRigid(rig);
   const drivers = rigDrivers(rig);
   const names = drivers.map(([k]) => k);
   if (d.head.names.join() !== names.join()) throw new Error('skinned body does not match this rig');
@@ -280,4 +284,45 @@ export function addFur(body, { layers = 8, length = 0.035, density = 140, droop 
   // the base skin reads as the dense undercoat
   body.mesh.material.color?.setScalar(1 - rootDark * 0.6);
   return out;
+}
+
+/**
+ * Scales: a bump pattern of rounded cells in the body's rest space (so they
+ * stay put as it moves), with darker crevices. For dragons and reptiles.
+ */
+export function addScales(body, { density = 38, depth = 0.9, crevice = 0.45, belly = null } = {}) {
+  if (!body) return;
+  const mat = body.mesh.material;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSD = { value: density }; sh.uniforms.uSDepth = { value: depth }; sh.uniforms.uCrev = { value: crevice };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uSD, uSDepth, uCrev; varying vec3 vRest;
+        vec3 h33(vec3 p){ p = vec3(dot(p,vec3(127.1,311.7,74.7)), dot(p,vec3(269.5,183.3,246.1)), dot(p,vec3(113.5,271.9,124.6))); return fract(sin(p)*43758.5453123); }
+        float scaleH(vec3 p){ vec3 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+          for (int z=-1; z<=1; z++) for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) { vec3 g = vec3(x,y,z); vec3 o = h33(i+g); vec3 r = g + o - f; float d = dot(r,r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+          return clamp((sqrt(d2) - sqrt(d1)) * 2.2, 0.0, 1.0); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float sh_h = scaleH(vRest * uSD);
+        float sh_fade = 1.0 - smoothstep(0.12, 0.45, length(fwidth(vRest * uSD)));
+        sh_h = mix(0.6, sh_h, sh_fade);
+        {
+          vec3 dpdx = dFdx(-vViewPosition), dpdy = dFdy(-vViewPosition);
+          float hx = dFdx(sh_h), hy = dFdy(sh_h);
+          vec3 r1 = cross(dpdy, normal), r2 = cross(normal, dpdx);
+          float det = dot(dpdx, r1);
+          vec3 grad = sign(det) * (hx * r1 + hy * r2);
+          normal = normalize(abs(det) * normal - grad * uSDepth * 0.02);
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor + 0.25, roughnessFactor, smoothstep(0.0, 0.6, scaleH(vRest * uSD)));`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float sh_f2 = 1.0 - smoothstep(0.12, 0.45, length(fwidth(vRest * uSD)));
+        diffuseColor.rgb *= mix(1.0 - uCrev * sh_f2, 1.0, smoothstep(0.0, 0.5, scaleH(vRest * uSD)));`);
+  };
+  mat.customProgramCacheKey = () => 'scales';
+  mat.needsUpdate = true;
 }

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { pose, ellipsoid, limbMesh } from '../common/Rig.js';
 import { furNormal, gradientTex } from '../common/tex.js';
 import { Dragon, DRAGON_POSES } from '../den/Dragon.js';
+import { addFur } from '../common/SkinnedBody.js';
+
+export const PIP_BODY = './assets/creatures/pip.bin';
 
 /**
  * Pip: an original magical companion, part fox, part moth. Peach-and-cream
@@ -25,6 +28,7 @@ export const PIP_POSES = {
   pounce: tweak(DRAGON_POSES.pounce, { tailLift: 0.8, tailCurl: 0.4 }),
   eat: tweak(DRAGON_POSES.eat, { tailSide: 1.8, tailLift: -0.2 }),
   land: tweak(DRAGON_POSES.land, { tailLift: 0.7 }),
+  bind: tweak(DRAGON_POSES.bind, { hipH: 0.44, tailLift: 0.25, tailCurl: 0, tailDroop: 0, neckPitch: 0.3, headPitch: -0.25 }),
 };
 
 function buildPip(rig) {
@@ -138,6 +142,9 @@ export const PIP_SPEC = {
 export function makePip(world, nav, saved) {
   return new Dragon(world, nav, saved, {
     spec: PIP_SPEC, poses: PIP_POSES, speciesId: 'pip',
+    body: PIP_BODY,
+    skinMaterial: () => new THREE.MeshPhysicalMaterial({ roughness: 0.9, sheen: 0.5, sheenColor: new THREE.Color('#fff0e0'), sheenRoughness: 0.5 }),
+    coat: (b, detail) => addFur(b, { layers: [0, 8, 12][detail], length: 0.045, density: 150, droop: 0.5, tipLight: 0.45, lengths: { '^(head|jaw)$': 0.55, '2$': 0.35, '^tail': 2.2, '^(neck|chest)$': 1.5 } }),
     species: (w) => `Lantern fox-moth · ${w.hoardCount} treasures`,
     tip: () => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe8a0').multiplyScalar(2.2) }));

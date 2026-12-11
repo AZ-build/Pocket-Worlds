@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { Rig, pose, ellipsoid, limbMesh } from '../common/Rig.js';
 import { scaleNormal, gradientTex } from '../common/tex.js';
 import { haptic } from '../../core/haptics.js';
+import { skinCreature, addScales } from '../common/SkinnedBody.js';
+
+export const DRAGON_BODY = './assets/creatures/dragon.bin';
 
 /**
  * Cinder: an original, pocket-sized dragon. Teal scales, a golden belly,
@@ -22,12 +25,13 @@ export const DRAGON_POSES = {
   pounce: pose({ hipH: 0.38, pitch: 0.3, fS: -1.1, fE: 0.2, bS: -0.5, bK: 1.0, neckPitch: 0.3, tailLift: 0.4, wing: 0.6 }),
   eat: pose({ hipH: 0.24, pitch: 0.8, fSL: 0.2, fSR: 0.25, fEL: -1.7, fER: -1.6, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.0, headPitch: -0.5, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7 }),
   land: pose({ hipH: 0.3, pitch: 0.05, fS: -0.2, fE: 0.5, bS: -1.0, bK: 1.8, wing: 0.7, squash: 0.9, tailLift: 0.2 }),
+  bind: pose({ hipH: 0.46, pitch: 0.06, fS: 0.1, fE: -0.2, bS: -0.3, bK: 0.55, neckPitch: 0.35, headPitch: -0.3, tailLift: 0.15, tailCurl: 0, tailDroop: 0, wing: 0.05 }),
 };
 
 function buildDragon(rig) {
   const bodyMap = gradientTex([[0, '#226a5e'], [0.45, '#2f9a82'], [0.62, '#e8b85a'], [1, '#f6d58a']]);
   const scales = scaleNormal();
-  const skin = (map, color = '#ffffff') => new THREE.MeshPhysicalMaterial({ color, map, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.5, normalMap: scales, normalScale: new THREE.Vector2(0.45, 0.45), sheen: 0.4, sheenColor: new THREE.Color('#9affe0') });
+  const skin = (map, color = '#ffffff') => { const m = new THREE.MeshPhysicalMaterial({ color, map, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.5, normalMap: scales, normalScale: new THREE.Vector2(0.45, 0.45), sheen: 0.4, sheenColor: new THREE.Color('#9affe0') }); m.userData.skin = true; return m; };
   const body = skin(bodyMap);
   const teal = skin(null, '#2f9a82');
   const belly = skin(null, '#f2c870');
@@ -158,6 +162,12 @@ export class Dragon {
     this.traits = s.traits || { curiosity: 0.5 + Math.random() * 0.5, playfulness: 0.4 + Math.random() * 0.6, boldness: 0.4 + Math.random() * 0.6, greed: 0.5 + Math.random() * 0.5 };
     this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
     this.rig = new Rig(this.spec);
+    const detail = world.engine?.quality?.detail ?? 1;
+    const bodyUrl = opts.body === undefined ? DRAGON_BODY : opts.body;
+    if (bodyUrl) {
+      const mat = opts.skinMaterial ? opts.skinMaterial() : new THREE.MeshPhysicalMaterial({ roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.6, sheen: 0.35, sheenColor: new THREE.Color('#9affe0'), sheenRoughness: 0.5 });
+      skinCreature(this.rig, bodyUrl, mat).then((b) => (opts.coat ? opts.coat(b, detail) : addScales(b, { density: 15, depth: 0.7, crevice: 0.35 })));
+    }
     this.pickRadius = 1.0;
     this.pos = new THREE.Vector3(nav.cushion.x + 0.8, nav.f, nav.cushion.z + 0.5);
     this.yaw = 0.4; this.alt = 0; // height above the floor (perched / flying)

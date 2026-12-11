@@ -9,6 +9,7 @@ const day = { sun: '#ffe2b0', sunI: 2.0, sky: '#eef4dc', ground: '#5a4a30', hemi
 
 export const grottoConfig = {
   id: 'grotto',
+  bodies: ['./assets/creatures/pip.bin'],
   name: 'Mossglow Hollow',
   saveVersion: 1,
   depth: 12,

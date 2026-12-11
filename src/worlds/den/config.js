@@ -8,6 +8,7 @@ const day = { sun: '#ffb070', sunI: 1.4, sky: '#b8c4d8', ground: '#3a2a1c', hemi
 
 export const denConfig = {
   id: 'den',
+  bodies: ['./assets/creatures/dragon.bin'],
   name: "Dragon's Den",
   saveVersion: 1,
   depth: 13,
