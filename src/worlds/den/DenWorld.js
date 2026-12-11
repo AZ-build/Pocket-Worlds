@@ -7,6 +7,7 @@ import { Ambience } from '../common/Ambience.js';
 import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Dragon } from './Dragon.js';
+import { bakeGroup } from '../common/bake.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 
@@ -327,6 +328,8 @@ export class DenWorld extends RoomWorld {
     // shelves on the left wall: books and glowing potions
     const wood = new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 });
     const bookCols = ['#7a2a2a', '#2a4a7a', '#3a6a3a', '#8a6a2a', '#5a2a5a', '#2a2a2a', '#9a4a2a'];
+    const bookMats = bookCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 }));
+    const shelfGroup = new THREE.Group(); const outer = group; group = shelfGroup;
     this.potionMats = [];
     for (const [y, z0, z1] of [[f + 4.2, -2.8, -6.2], [f + 5.9, -3.2, -6.8], [f + 2.4, -8.2, -10.8]]) {
       const len = z0 - z1;
@@ -346,13 +349,14 @@ export class DenWorld extends RoomWorld {
           z -= 0.36;
         } else {
           const th = 0.08 + rnd() * 0.08, bh = 0.4 + rnd() * 0.25;
-          const bk = new THREE.Mesh(new THREE.BoxGeometry(0.42 + rnd() * 0.1, bh, th), new THREE.MeshStandardMaterial({ color: bookCols[Math.floor(rnd() * bookCols.length)], roughness: 0.75 }));
+          const bk = new THREE.Mesh(new THREE.BoxGeometry(0.42 + rnd() * 0.1, bh, th), bookMats[Math.floor(rnd() * bookCols.length)]);
           bk.position.set(-W / 2 + 0.36, y + 0.05 + bh / 2, z); bk.rotation.x = rnd() < 0.15 ? 0.25 : 0; bk.castShadow = true;
           group.add(bk);
           z -= th + 0.015;
         }
       }
     }
+    group = outer; group.add(bakeGroup(shelfGroup));
     // candles: mantel, shelves, a cluster by the hoard
     const waxMat = new THREE.MeshStandardMaterial({ color: '#f2e6cc', roughness: 0.6, emissive: '#ff9a4a', emissiveIntensity: 0.15 });
     const cmat = flameMaterial(this.candleU, { boost: 2.6 });

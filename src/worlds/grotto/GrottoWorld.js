@@ -8,6 +8,7 @@ import { Ambience } from '../common/Ambience.js';
 import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { makePip } from './Pip.js';
+import { bakeGroup } from '../common/bake.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
@@ -218,7 +219,7 @@ export class GrottoWorld extends RoomWorld {
       const z = -D + a * D, y = f + b * (H / 2 - f);
       return [new THREE.Vector3(side * (W / 2 + Math.sin(a * Math.PI) * 0.5 - 0.06), y, z), new THREE.Vector3(-side, 0, 0)];
     };
-    const blob = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    const blob = new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
     const mossMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, normalMap: soilTextures().normal });
     const dotMat = (this.lichenMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
     const mossN = 480, dotN = 560;
@@ -370,7 +371,7 @@ export class GrottoWorld extends RoomWorld {
     }
     this.glowMats.push({ mat: capMat, base: 0.4 }, { mat: stemMat, base: 0.15 }, { mat: gillMat, gill: new THREE.Color(glow) });
     g.userData.capY = h;
-    return g;
+    return bakeGroup(g);
   }
 
   _buildMushrooms(group, P, W, D, f, rnd) {
