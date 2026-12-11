@@ -318,10 +318,10 @@ function branchCoral({ seed, scale, color, depth = 4, spread = 0.55, branches = 
     const tilt = base > 1 ? 0.5 : 0.15;
     grow(new THREE.Vector3(Math.cos(a) * 0.2 * (base > 1 ? 1 : 0), 0, Math.sin(a) * 0.2 * (base > 1 ? 1 : 0)), new THREE.Vector3(Math.cos(a) * tilt, 1, Math.sin(a) * tilt).normalize(), len, radius, depth);
   }
-  // strip uv/normal so all parts merge
+  // strip uvs so all parts merge; keep each part's own smooth normals
+  // (recomputing after toNonIndexed would make every branch faceted)
   const clean = parts.map((g) => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; });
   const geo = mergeGeometries(clean);
-  geo.computeVertexNormals();
   const tip = geo.attributes.aTip;
   const col = new Float32Array(tip.count * 3);
   for (let i = 0; i < tip.count; i++) {
@@ -449,15 +449,15 @@ export function buildAnemone(o) {
   const parts = [];
   // tentacle profile with a bubble tip
   const prof = [];
-  for (let i = 0; i <= 9; i++) {
-    const t = i / 9;
-    let r = 0.06 * (1 - 0.35 * t);
-    if (t > 0.72) r += Math.sin(((t - 0.72) / 0.28) * Math.PI) * 0.035;
-    if (i === 9) r = 0.001;
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    let r = 0.048 * (1 - 0.4 * t);
+    if (t > 0.7) r += Math.sin(((t - 0.7) / 0.3) * Math.PI) * 0.03;   // bulb tip
+    if (i === 12) r = 0.001;
     prof.push(new THREE.Vector2(r, t * 0.9));
   }
-  const tentacle = new THREE.LatheGeometry(prof, 8);
-  const N = 300;
+  const tentacle = new THREE.LatheGeometry(prof, 9);
+  const N = 340;
   const up = new THREE.Vector3(0, 1, 0);
   for (let k = 0; k < N; k++) {
     const g = tentacle.clone();
@@ -476,8 +476,12 @@ export function buildAnemone(o) {
         p.setX(i, p.getX(i) + out.x * t * t * 0.35 * (0.4 + ring));
         p.setZ(i, p.getZ(i) + out.z * t * t * 0.35 * (0.4 + ring));
         p.setY(i, p.getY(i) - t * t * 0.12 * ring);
+        // a lazy S-bend so no two tentacles are straight
+        const wob = Math.sin(t * 3.4 + a * 5.0) * 0.07 * t;
+        p.setX(i, p.getX(i) - out.z * wob); p.setZ(i, p.getZ(i) + out.x * wob);
       }
     }
+    g.computeVertexNormals();          // smooth, round tentacles (merging later must not facet them)
     g.translate(Math.cos(a) * ring, 0.35 + (1 - ring) * 0.08, Math.sin(a) * ring);
     const pos = g.attributes.position;
     const aT = new Float32Array(pos.count), aP = new Float32Array(pos.count), col = new Float32Array(pos.count * 3);
@@ -485,7 +489,8 @@ export function buildAnemone(o) {
     for (let i = 0; i < pos.count; i++) {
       const t = THREE.MathUtils.clamp((pos.getY(i) - 0.3) / (len * 0.9), 0, 1);
       aT[i] = t; aP[i] = ph;
-      _c.copy(c0).lerp(c1, Math.pow(t, 2.2));
+      _c.copy(c0).lerp(c1, Math.pow(t, 1.8));
+      if (t > 0.82) _c.lerp(c1.clone().offsetHSL(0, -0.1, 0.18), (t - 0.82) / 0.18);   // pale glowing tips
       col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
     }
     g.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
@@ -508,8 +513,7 @@ export function buildAnemone(o) {
   col.deleteAttribute('uv');
   parts.push(col.toNonIndexed());
   const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, swayMaterial({ vertexColors: true, roughness: 0.32, metalness: 0 }, 'anemone', 0.7, 0.7));
+  const mesh = new THREE.Mesh(geo, swayMaterial({ vertexColors: true, roughness: 0.28, metalness: 0 }, 'anemone', 0.7, 0.9));
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.scale.setScalar(o.scale * 1.15);
   return { object: mesh, colliders: [], spots: { home: [new THREE.Vector3(0, 0.95 * o.scale, 0)] } };
