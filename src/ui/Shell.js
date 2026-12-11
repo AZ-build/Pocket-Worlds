@@ -14,6 +14,7 @@ const ICONS = {
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
   center: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M12 9v6M9 12h6"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  worlds: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>',
   hide: '<svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20L20 4"/></svg>',
 };
 
@@ -59,6 +60,7 @@ export class Shell {
     this.el.hint = this._h('<div class="hint" aria-live="polite"></div>');
     this.el.dock = this._h(`<nav class="dock collapsed" aria-label="Controls">
       <button class="handle" aria-label="Show controls"></button>
+      <button class="dbtn" data-a="worlds" aria-label="Worlds">${ICONS.worlds}</button>
       <button class="dbtn" data-a="feed" aria-label="Feed">${ICONS.feed}</button>
       <button class="dbtn" data-a="light" aria-label="Lighting">${ICONS.auto}</button>
       <button class="dbtn" data-a="sound" aria-label="Sound">${ICONS.mute}</button>
@@ -76,9 +78,9 @@ export class Shell {
       <div class="row"><label>Sound</label><button class="toggle" data-k="sound" aria-label="Sound"></button></div>
       <div class="row"><label>Keep screen awake<span class="sub">For leaving it running on a stand. Uses more battery.</span></label><button class="toggle" data-k="keepAwake" aria-label="Keep screen awake"></button></div>
       <div class="row"><label>Recenter view<span class="sub">Or hold the phone how you like and tap here</span></label><button class="btn-ghost" data-act="center">Recenter</button></div>
-      <div class="row"><label>Start the tank over</label><button class="btn-ghost danger" data-act="reset">Reset…</button></div>
-      <div class="confirm" data-confirm><button class="btn-ghost danger" data-act="reset-yes">Yes, new fish</button><button class="btn-ghost" data-act="reset-no">Keep my fish</button></div>
-      <div class="foot">Pocket Worlds · Aquarium prototype v0.1</div>
+      <div class="row"><label>Start this world over</label><button class="btn-ghost danger" data-act="reset">Reset…</button></div>
+      <div class="confirm" data-confirm><button class="btn-ghost danger" data-act="reset-yes">Yes, start fresh</button><button class="btn-ghost" data-act="reset-no">Keep everyone</button></div>
+      <div class="foot">Pocket Worlds · v0.2</div>
     </section>`);
     this.el.card = this._h(`<section class="sheet" aria-label="Creature">
       <h2><input class="card-name" maxlength="18" aria-label="Name"><button class="close" aria-label="Close">✕</button></h2>
@@ -146,7 +148,7 @@ export class Shell {
   // ---------------------------------------------------------------- hints
   _runHints() {
     const mode = this.engine.motion.mode;
-    const list = HINTS.filter((h) => !h.when || h.when === mode || (h.when === 'pointer' && mode !== 'sensor' && !('ontouchstart' in window)));
+    const list = (this.world?.config?.hints || HINTS).filter((h) => !h.when || h.when === mode || (h.when === 'pointer' && mode !== 'sensor' && !('ontouchstart' in window)));
     let i = 0;
     const next = () => {
       if (i >= list.length) return;
@@ -194,6 +196,7 @@ export class Shell {
   _dockAction(a) {
     const s = this.settings;
     if (a === 'feed') { this.world.feed?.(); }
+    if (a === 'worlds') { this.onWorlds?.(); }
     if (a === 'light') {
       s.lighting = { auto: 'day', day: 'night', night: 'auto' }[s.lighting];
       this.world.setLighting?.(s.lighting);
@@ -225,6 +228,7 @@ export class Shell {
   _closeSheets() {
     this.el.settings.classList.remove('open');
     this.el.card.classList.remove('open');
+    (this.extraSheets || []).forEach((el) => el.classList.remove('open'));
     this.el.settings.querySelector('[data-confirm]').classList.remove('show');
     this._sheetOpen = null; this._cardId = null;
     this.world?.onCardClosed?.();
@@ -255,7 +259,7 @@ export class Shell {
     } else if (b.dataset.act === 'center') { this.engine.motion.recalibrate(); this.toast('View recentered'); }
     else if (b.dataset.act === 'reset') this.el.settings.querySelector('[data-confirm]').classList.add('show');
     else if (b.dataset.act === 'reset-no') this.el.settings.querySelector('[data-confirm]').classList.remove('show');
-    else if (b.dataset.act === 'reset-yes') { this.world.resetWorld?.(); this._closeSheets(); this.toast('A fresh tank'); }
+    else if (b.dataset.act === 'reset-yes') { this.world.resetWorld?.(); this._closeSheets(); this.toast('A fresh start'); }
     this.save(); this._syncDock();
   }
 

@@ -1,0 +1,760 @@
+import * as THREE from 'three';
+import { RoomWorld } from '../common/RoomWorld.js';
+import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
+import { barkTextures, plankTextures, stoneTextures, soilTextures, canvas, toTex } from '../common/tex.js';
+import { swayMaterial } from '../common/sway.js';
+import { Motes, buildShafts } from '../common/Particles.js';
+import { TubeChain } from '../common/Chain.js';
+import { Ambience } from '../common/Ambience.js';
+import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.js';
+import { haptic } from '../../core/haptics.js';
+import { Lemur } from './Lemur.js';
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+
+export class JungleWorld extends RoomWorld {
+  setup() {
+    this.audio = new Ambience({
+      beds: [{ color: 'white', type: 'bandpass', freq: 1400, q: 0.4, gain: 0.08, lfo: 0.05 }, { color: 'brown', freq: 500, gain: 0.25 }],
+      events: [
+        { kind: 'bird', every: [3, 9], pitch: 2600, when: () => this.night < 0.5 },
+        { kind: 'bird', every: [6, 14], pitch: 1500, gain: 0.025, when: () => this.night < 0.5 },
+        { kind: 'chime', every: [5, 11], gain: 0.012, scale: [1760, 1980, 2349], when: () => this.night > 0.5 },
+      ],
+    });
+    this.fruits = [];
+    this.fruitMeshes = [];
+    this.ball = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), r: 0.3, mesh: null, spin: new THREE.Quaternion() };
+    this.rope = { ax: 0.25, az: 0.05, vx: 0, vz: 0, len: 7.9, anchor: new THREE.Vector3(), end: new THREE.Vector3(), load: 0 };
+    this.splashT = 0;
+  }
+
+  /* ================================================================ room */
+  build(W, H, group) {
+    const D = this.D, f = -H / 2 + 1.4; // a slice of soil shows under the floor, like a terrarium
+    this.floorY = f;
+    const rnd = mulberry32(11);
+    // key places (scale with the window width so any phone works)
+    const P = (this.places = {
+      trunk: new THREE.Vector3(-0.3 * W, f, -11.0), trunkR: 0.78,
+      deck: new THREE.Vector3(-0.17 * W, -1.3, -9.6), deckR: 1.85,
+      ladderBottom: new THREE.Vector3(0.08 * W, f, -7.0), ladderTop: new THREE.Vector3(0.065 * W, -1.3, -7.95),
+      ropeAnchor: new THREE.Vector3(0.18 * W, 6.4, -7.4),
+      lip: new THREE.Vector3(0.31 * W, 1.0, -12.7),
+      pool: new THREE.Vector3(0.27 * W, f, -11.0), poolR: 1.45,
+      sun: new THREE.Vector3(0.05 * W, f, -4.4),
+      nest: new THREE.Vector3(-0.17 * W - 0.75, -1.3, -9.25),
+      hut: new THREE.Vector3(-0.17 * W + 1.0, -1.3, -10.75),
+    });
+    this.rope.anchor.copy(P.ropeAnchor);
+
+    // floor height: gentle bumps, berms at the back and sides, a bowl for the pool
+    const floorAt = (this.floorAt = (x, z) => {
+      let h = f + 0.06 * Math.sin(x * 1.7 + z * 0.4) + 0.05 * Math.sin(z * 2.3 - x * 0.9);
+      const zf = -z / D;
+      h += Math.pow(Math.max(0, zf - 0.8), 2) * 6;
+      h += Math.pow(Math.max(0, Math.abs(x) / (W / 2) - 0.82), 2) * 9;
+      const dp = Math.hypot(x - P.pool.x, z - P.pool.z);
+      if (dp < P.poolR + 0.5) h -= 0.35 * THREE.MathUtils.smoothstep(P.poolR + 0.5 - dp, 0, 0.7);
+      return h;
+    });
+
+    this._buildShell(W, H, D, group);
+    this._buildTree(W, H, D, group, P);
+    this._buildDeck(group, P, H);
+    this._buildLadder(group, P);
+    this._buildWaterfall(group, P, W, H, D);
+    this._buildPlants(group, P, W, H, D, rnd);
+    this._buildRope(group);
+    this._buildBall(group, P);
+
+    // light shafts slanting through the canopy toward the sun spot
+    this.shafts = buildShafts(6, { from: new THREE.Vector3(-0.15 * W, H / 2, -7), spread: new THREE.Vector3(W * 0.6, 0, 6), length: H * 1.25, width: 1.5, color: '#fff3cf', seed: 4 });
+    this.shafts.children.forEach((m) => { m.rotation.z = 0.26 + (Math.random() - 0.5) * 0.08; });
+    group.add(this.shafts);
+
+    if (this.motes) { this.scene.remove(this.motes.points, this.flies.points); }
+    const box = new THREE.Box3(new THREE.Vector3(-W / 2 + 0.3, f + 0.2, -D + 0.5), new THREE.Vector3(W / 2 - 0.3, H / 2 - 1, -0.8));
+    this.motes = new Motes(this.engine.quality.detail >= 1 ? 220 : 120, box, { color: '#fff4c8', size: 0.05, speed: 0.12, opacity: 0.5, rise: 0.05 });
+    this.flies = new Motes(40, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f + 0.3, -D + 1), new THREE.Vector3(W / 2 - 0.5, 2, -1.5)), { color: '#d8ff7a', size: 0.12, speed: 0.25, blink: 1, opacity: 1, glow: 2.2 });
+    this.scene.add(this.motes.points, this.flies.points);
+
+    // sun from the upper left, through the leaves → dappled light
+    this.sun.position.set(-0.45 * W - 3, H / 2 + 16, -3);
+    this.sun.target.position.set(0.1 * W, f, -6);
+
+    // lantern on the treehouse
+    if (!this.lanternLight) { this.lanternLight = new THREE.PointLight('#ffb35c', 0, 9, 1.6); this.scene.add(this.lanternLight); }
+    this.lanternLight.position.copy(this.lanternPos);
+
+    this.nav = {
+      floorAt, W, D, f,
+      bounds: { minX: -W / 2 + 0.7, maxX: W / 2 - 0.7, minZ: -D + 1.6, maxZ: -1.1 },
+      obstacles: [
+        { x: P.trunk.x, z: P.trunk.z, r: 1.5 },
+        { x: P.pool.x, z: P.pool.z, r: P.poolR + 0.35 },
+        { x: P.lip.x + 0.3, z: P.lip.z - 0.3, r: 1.6 },
+        { x: P.deck.x - 1.3, z: P.deck.z + 0.6, r: 0.35 },
+        { x: P.ladderBottom.x + 0.05, z: P.ladderBottom.z - 0.15, r: 0.25 },
+      ],
+      deck: { c: P.deck, r: P.deckR - 0.35, y: P.deck.y, avoid: [{ x: P.trunk.x, z: P.trunk.z, r: 1.05 }, { x: P.hut.x, z: P.hut.z, r: 0.95 }] },
+      ladder: { bottom: P.ladderBottom, top: P.ladderTop },
+      leapFrom: new THREE.Vector3(P.ladderTop.x - 0.05, P.deck.y, P.ladderTop.z - 0.3),
+      rope: this.rope,
+      pool: P.pool, poolR: P.poolR,
+      sun: P.sun, nest: P.nest,
+      deckSpots: [
+        new THREE.Vector3(P.deck.x - 0.6, P.deck.y, P.deck.z + 1.25),
+        new THREE.Vector3(P.deck.x + 0.55, P.deck.y, P.deck.z + 1.25),
+        new THREE.Vector3(P.deck.x + 1.1, P.deck.y, P.deck.z + 0.45),
+        new THREE.Vector3(P.deck.x - 1.25, P.deck.y, P.deck.z + 0.55),
+      ],
+    };
+  }
+
+  relayout() { this.lemur?.relayout(this.nav); }
+
+  _buildShell(W, H, D, group) {
+    const f = this.floorY;
+    // floor: mossy soil
+    const soil = soilTextures();
+    const fg = new THREE.PlaneGeometry(W + 0.4, D + 0.4, 60, 90);
+    fg.rotateX(-Math.PI / 2); fg.translate(0, 0, -D / 2);
+    const pos = fg.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, this.floorAt(pos.getX(i), pos.getZ(i)));
+    fg.computeVertexNormals();
+    const uv = fg.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 4, pos.getZ(i) / 4);
+    const floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: soil.map, normalMap: soil.normal, roughness: 0.95, color: '#c9c0a8' }));
+    floor.receiveShadow = true;
+    group.add(floor);
+    // the cut edge of the ground at the glass (soil cross-section, like a terrarium)
+    const edgeH = f + H / 2 + 0.05;
+    const eg = new THREE.PlaneGeometry(W, edgeH, 40, 1);
+    const ep = eg.attributes.position;
+    for (let i = 0; i < ep.count; i++) { const x = ep.getX(i); const top = ep.getY(i) > 0; ep.setY(i, top ? this.floorAt(x, -0.2) : f - edgeH); ep.setZ(i, -0.2); }
+    const edgeTex = canvas(256, 64); {
+      const g = edgeTex.getContext('2d');
+      const grd = g.createLinearGradient(0, 0, 0, 64); grd.addColorStop(0, '#4e6b2a'); grd.addColorStop(0.12, '#3d2a1c'); grd.addColorStop(1, '#22160e');
+      g.fillStyle = grd; g.fillRect(0, 0, 256, 64);
+      const r = mulberry32(4);
+      for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(${150 + r() * 60},${130 + r() * 50},${110 + r() * 40},${0.3 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, 10 + r() * 54, 1 + r() * 4, 1 + r() * 3, r() * 3, 0, 7); g.fill(); }
+    }
+    group.add(new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: toTex(edgeTex, { repeat: false }), roughness: 1 })));
+
+    // painted misty rainforest on the back wall
+    this.backdropMat = new THREE.MeshBasicMaterial({ map: backdropTexture(), fog: false });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.backdropMat);
+    back.position.set(0, 0, -D);
+    group.add(back);
+    // side walls: mossy rock
+    const stone = stoneTextures({ key: 'jungleRock2', lo: '#5a5a48', hi: '#a8a68c', moss: '#6a9a34' });
+    const wallMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.95, color: '#d8d8c0' });
+    for (const s of [-1, 1]) {
+      const g = new THREE.PlaneGeometry(D, H, 30, 40);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.25 * Math.sin(x * 1.3 + y * 0.7) + 0.15 * Math.sin(y * 2.1 - x)); }
+      g.computeVertexNormals();
+      g.attributes.uv.array.forEach((_, i, a) => { a[i] *= i % 2 ? H / 6 : D / 6; });
+      const m = new THREE.Mesh(g, wallMat);
+      m.userData.noShadow = true;
+      m.rotation.y = -s * Math.PI / 2;
+      m.position.set(s * (W / 2 + 0.1), 0, -D / 2);
+      group.add(m);
+    }
+    // canopy ceiling
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 1, D + 1), new THREE.MeshStandardMaterial({ color: '#1f3516', roughness: 1 }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H / 2 + 0.2, -D / 2);
+    group.add(ceil);
+  }
+
+  _buildTree(W, H, D, group, P) {
+    const bark = barkTextures();
+    bark.map.repeat.set(2, 1); bark.normal.repeat.set(2, 1);
+    const barkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92, color: '#d8ccb8' });
+    this.barkMat = barkMat;
+    const trunk = new THREE.Mesh(trunkGeometry(P.trunkR, H + 1, { seed: 5, flare: 2.0, roots: 7 }), barkMat);
+    trunk.position.set(P.trunk.x, P.trunk.y - 0.3, P.trunk.z);
+    trunk.castShadow = true;
+    group.add(trunk);
+    // a branch reaching over the room: the swing hangs from it
+    const a = P.ropeAnchor;
+    const pts = [new THREE.Vector3(P.trunk.x + 0.3, 4.6, P.trunk.z + 0.2), new THREE.Vector3(P.trunk.x + 1.6, 5.7, P.trunk.z + 1.6), new THREE.Vector3(a.x - 0.4, a.y + 0.25, a.z - 0.3), new THREE.Vector3(a.x + 1.0, a.y + 0.6, a.z + 0.4), new THREE.Vector3(W / 2 + 0.4, a.y + 1.2, a.z + 0.2)];
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const bg = new THREE.TubeGeometry(curve, 40, 0.3, 12, false);
+    // taper the branch
+    const bp = bg.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      const seg = Math.floor(i / 13) / 40;
+      const c = curve.getPointAt(Math.min(1, seg));
+      _v.fromBufferAttribute(bp, i).sub(c).multiplyScalar(1 - seg * 0.45).add(c);
+      bp.setXYZ(i, _v.x, _v.y, _v.z);
+    }
+    bg.computeVertexNormals();
+    const branch = new THREE.Mesh(bg, barkMat);
+    branch.castShadow = true;
+    group.add(branch);
+    this.branchCurve = curve;
+    // a second, lower branch on the other side
+    const c2 = new THREE.CatmullRomCurve3([new THREE.Vector3(P.trunk.x - 0.2, 2.2, P.trunk.z), new THREE.Vector3(P.trunk.x - 1.0, 3.0, P.trunk.z + 0.8), new THREE.Vector3(-W / 2 - 0.3, 3.6, P.trunk.z + 1.6)]);
+    const b2 = new THREE.Mesh(new THREE.TubeGeometry(c2, 20, 0.2, 10, false), barkMat);
+    b2.castShadow = true;
+    group.add(b2);
+    this.branch2 = c2;
+  }
+
+  _buildDeck(group, P, H) {
+    const planks = plankTextures('#9a6a40');
+    const map = planks.map.clone(); map.needsUpdate = true; map.repeat.set(1.2, 1.2);
+    const wood = new THREE.MeshStandardMaterial({ map, normalMap: planks.normal, roughness: 0.8, color: '#e0c8a8' });
+    const darkWood = new THREE.MeshStandardMaterial({ color: '#5a3d26', roughness: 0.85, map: planks.map });
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(P.deckR, P.deckR * 0.97, 0.22, 40), wood);
+    d.position.set(P.deck.x, P.deck.y - 0.11, P.deck.z);
+    d.castShadow = true;
+    group.add(d);
+    // rim log
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(P.deckR, 0.09, 8, 48), darkWood);
+    rim.rotation.x = Math.PI / 2; rim.position.set(P.deck.x, P.deck.y - 0.1, P.deck.z);
+    group.add(rim);
+    // supports
+    for (const [dx, dz] of [[-1.25, 0.65], [1.0, -0.2]]) {
+      const len = P.deck.y - this.floorY;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, len, 10), darkWood);
+      post.position.set(P.deck.x + dx, this.floorY + len / 2 - 0.1, P.deck.z + dz);
+      post.castShadow = true;
+      group.add(post);
+    }
+    // railing at the back half, rope rail
+    const railPts = [];
+    for (let i = 0; i <= 7; i++) {
+      const a = Math.PI * (0.62 + (i / 7) * 0.95);
+      const x = P.deck.x + Math.cos(a) * (P.deckR - 0.08), z = P.deck.z - Math.sin(a) * (P.deckR - 0.08) * -1;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.75, 6), darkWood);
+      post.position.set(x, P.deck.y + 0.37, z);
+      group.add(post);
+      railPts.push(new THREE.Vector3(x, P.deck.y + 0.72 - (i % 2 ? 0.05 : 0), z));
+    }
+    const ropeMat = new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 });
+    this.ropeMat = ropeMat;
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 40, 0.03, 5), ropeMat));
+
+    // the hut: plank walls, thatched cone roof, glowing round window
+    const hut = new THREE.Group();
+    hut.position.copy(P.hut);
+    const walls = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 1.25, 10, 1, true), new THREE.MeshStandardMaterial({ map: planks.map, normalMap: planks.normal, color: '#c9a27a', roughness: 0.85, side: THREE.DoubleSide }));
+    walls.position.y = 0.62;
+    const floorDisk = new THREE.Mesh(new THREE.CircleGeometry(0.75, 10), darkWood); floorDisk.rotation.x = -Math.PI / 2; floorDisk.position.y = 0.02;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.08, 1.0, 14, 4, true), new THREE.MeshStandardMaterial({ map: thatchTexture(), color: '#d9b878', roughness: 1, side: THREE.DoubleSide }));
+    roof.position.y = 1.65; roof.rotation.y = 0.2;
+    // round window facing the viewer
+    this.windowMat = new THREE.MeshStandardMaterial({ color: '#2a1a10', emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.4 });
+    const win = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), this.windowMat);
+    win.position.set(-0.28, 0.78, 0.69); win.rotation.y = -0.38;
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 6, 20), darkWood); frame.position.copy(win.position); frame.rotation.y = -0.38;
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.8), new THREE.MeshStandardMaterial({ color: '#160d07', roughness: 1 }));
+    door.position.set(0.34, 0.41, 0.66); door.rotation.y = 0.5;
+    hut.add(walls, floorDisk, roof, win, frame, door);
+    hut.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    group.add(hut);
+    // lantern hanging off the roof edge
+    this.lanternPos = new THREE.Vector3(P.hut.x - 0.95, P.deck.y + 1.15, P.hut.z + 0.55);
+    this.lanternMat = new THREE.MeshStandardMaterial({ color: '#ffcf8a', emissive: '#ffae4a', emissiveIntensity: 0, roughness: 0.3, transparent: true, opacity: 0.95 });
+    const lant = new THREE.Group();
+    const glassL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), this.lanternMat); glassL.scale.y = 1.25;
+    const capT = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.1, 8), darkWood); capT.position.y = 0.2;
+    const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.05, 8), darkWood); capB.position.y = -0.17;
+    lant.add(glassL, capT, capB);
+    lant.position.copy(this.lanternPos);
+    group.add(lant);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(this.lanternPos.clone().add(new THREE.Vector3(0, 0.22, 0)), this.lanternPos.clone().add(new THREE.Vector3(0.25, 0.75, -0.2))), 2, 0.012, 4), ropeMat));
+
+    // nest: woven bowl lined with leaves
+    const nest = new THREE.Group();
+    nest.position.copy(P.nest);
+    const weave = new THREE.MeshStandardMaterial({ map: thatchTexture(), color: '#a88456', roughness: 1 });
+    const bowl = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.16, 10, 28), weave);
+    bowl.rotation.x = Math.PI / 2; bowl.position.y = 0.12; bowl.scale.z = 1.3;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.4, 0.12, 20), weave); base.position.y = 0.06;
+    const lining = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), new THREE.MeshStandardMaterial({ color: '#5d7a30', roughness: 0.9 }));
+    lining.rotation.x = -Math.PI / 2; lining.position.y = 0.14;
+    nest.add(bowl, base, lining);
+    nest.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    group.add(nest);
+  }
+
+  _buildLadder(group, P) {
+    const mat = new THREE.MeshStandardMaterial({ color: '#7a5434', roughness: 0.85 });
+    const a = P.ladderBottom, b = P.ladderTop.clone().add(new THREE.Vector3(0, 0.45, 0));
+    const dir = _v.subVectors(b, a);
+    const len = dir.length();
+    const lad = new THREE.Group();
+    lad.position.copy(a);
+    lad.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    for (const s of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, len, 8), mat);
+      rail.position.set(s * 0.3, len / 2, 0); lad.add(rail);
+    }
+    for (let y = 0.4; y < len - 0.1; y += 0.48) {
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.66, 6), mat);
+      rung.rotation.z = Math.PI / 2; rung.position.set(0, y, 0); lad.add(rung);
+    }
+    lad.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    group.add(lad);
+  }
+
+  _buildWaterfall(group, P, W, H, D) {
+    const f = this.floorY;
+    // cliff of mossy boulders in the back-right corner
+    const stone = stoneTextures({ key: 'jungleBoulder', lo: '#3a3b33', hi: '#8f8f80', moss: '#557d2b' });
+    const rockMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#c8c8b8' });
+    const wetMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.35, color: '#8a8a80' });
+    const L = P.lip;
+    // boulders behind and beside the fall (never in front of it)
+    const rocks = [
+      [L.x + 0.1, L.y - 0.6, L.z - 1.0, 1.5, 1.6, 0.9, 1], [L.x + 1.25, L.y - 1.4, L.z - 0.2, 0.9, 2.0, 1.0, 2], [L.x - 1.2, L.y - 1.8, L.z - 0.5, 0.75, 1.5, 0.8, 3],
+      [L.x + 1.1, f + 0.6, L.z + 0.9, 0.8, 1.2, 0.8, 4], [L.x - 1.25, f + 0.4, L.z + 0.6, 0.7, 1.0, 0.7, 5], [L.x + 0.05, L.y + 0.05, L.z - 0.35, 0.85, 0.35, 0.6, 6],
+      [L.x + 1.0, L.y + 1.3, L.z - 0.9, 1.0, 1.2, 0.8, 13], [L.x + 0.1, f + 2.2, L.z - 1.1, 1.3, 2.2, 0.8, 14],
+    ];
+    for (const [x, y, z, sx, sy, sz, s] of rocks) {
+      const m = new THREE.Mesh(rockGeometry(s, { lumpy: 0.22, flat: 0.9 }), rockMat);
+      m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = s;
+      m.castShadow = true; group.add(m);
+    }
+    // stones ringing the pool
+    const pr = P.poolR;
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + 0.3;
+      if (Math.sin(a) < -0.6 && Math.abs(Math.cos(a)) < 0.5) continue; // leave a gap at the back for the fall
+      const s = 0.22 + ((i * 37) % 10) / 30;
+      const m = new THREE.Mesh(rockGeometry(20 + i, { detail: 2 }), i % 3 ? rockMat : wetMat);
+      m.position.set(P.pool.x + Math.cos(a) * (pr + 0.1), this.floorAt(P.pool.x + Math.cos(a) * (pr + 0.1), P.pool.z + Math.sin(a) * (pr + 0.1)) + s * 0.3, P.pool.z + Math.sin(a) * (pr + 0.1));
+      m.scale.set(s * 1.4, s, s * 1.2);
+      m.castShadow = true; group.add(m);
+    }
+    // pool surface
+    const n = 128;
+    const h = fbmField(n, { octaves: 4, base: 4, seed: 7 });
+    if (!this.waterNormal) { this.waterNormal = normalMapFromHeight(h, n, 2.5); this.waterNormal.repeat.set(2, 2); }
+    this.poolMat = new THREE.MeshStandardMaterial({ color: '#5fb7b0', roughness: 0.06, metalness: 0.1, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.86, envMapIntensity: 1.4 });
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(pr + 0.05, 40), this.poolMat);
+    pool.rotation.x = -Math.PI / 2; pool.position.set(P.pool.x, f - 0.04, P.pool.z);
+    pool.receiveShadow = true;
+    group.add(pool);
+    const bed = new THREE.Mesh(new THREE.CircleGeometry(pr, 30), new THREE.MeshStandardMaterial({ color: '#1f3b35', roughness: 1 }));
+    bed.rotation.x = -Math.PI / 2; bed.position.set(P.pool.x, f - 0.38, P.pool.z);
+    group.add(bed);
+
+    // the falling water: a curved ribbon with streaming foam
+    this.fallUniforms = { uTime: { value: 0 }, uLight: { value: 1 }, uTint: { value: new THREE.Color('#e8fbff') } };
+    const top = L.clone(), bottom = new THREE.Vector3(L.x - 0.2, f - 0.05, P.pool.z - 0.55);
+    const fallH = top.y - bottom.y;
+    const g = new THREE.PlaneGeometry(1, 1, 6, 40);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), v = 0.5 - p.getY(i); // v: 0 at top → 1 at bottom
+      const y = top.y - v * fallH;
+      const out = Math.sqrt(v) * 0.9 * (1 - v * 0.4);
+      p.setXYZ(i, top.x + x * (0.85 + v * 0.35) + (bottom.x - top.x) * v, y, top.z + out + (bottom.z - top.z - 0.4) * v * v);
+    }
+    g.computeVertexNormals();
+    const fallMat = new THREE.ShaderMaterial({
+      uniforms: this.fallUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uLight; uniform vec3 uTint; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){
+          float v = 1.0 - vUv.y;
+          float s = n(vec2(vUv.x * 14.0, v * 3.0 - uTime * 2.6)) * 0.6 + n(vec2(vUv.x * 33.0, v * 7.0 - uTime * 4.1)) * 0.4;
+          float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+          float a = edge * (0.35 + 0.65 * smoothstep(0.35, 0.8, s)) * smoothstep(0.0, 0.04, v);
+          a = max(a, smoothstep(0.82, 1.0, v) * edge * 0.8 * (0.5 + 0.5 * s));
+          vec3 col = mix(uTint * 0.75, vec3(1.0), smoothstep(0.5, 0.9, s)) * uLight;
+          gl_FragColor = vec4(col * a, a * 0.85);
+        }`,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    const fall = new THREE.Mesh(g, fallMat);
+    fall.renderOrder = 3;
+    group.add(fall);
+    this.fallBottom = bottom;
+    this.fallTop = top;
+  }
+
+  _buildPlants(group, P, W, H, D, rnd) {
+    const f = this.floorY;
+    const fo = new Foliage(this.sway, { seed: 21 });
+    // canopy: leaves hanging from the ceiling, denser at the edges so light comes through the middle
+    for (let i = 0; i < 70; i++) {
+      const x = (rnd() - 0.5) * (W + 1), z = -0.5 - rnd() * (D - 0.5);
+      const edge = Math.abs(x) / (W / 2);
+      if (edge < 0.45 && rnd() < 0.55 && z > -9) continue;
+      fo.hang(rnd() < 0.5 ? 'broad' : rnd() < 0.5 ? 'palm' : 'monstera', new THREE.Vector3(x, H / 2 + 0.2, z), { count: 3 + Math.floor(rnd() * 3), size: [1.0, 2.0], color: rnd() < 0.5 ? '#9cc070' : '#7fa858' });
+    }
+    // around the tree base and back
+    fo.clump('fern', new THREE.Vector3(P.trunk.x + 1.1, this.floorAt(P.trunk.x + 1.1, P.trunk.z + 1.0), P.trunk.z + 1.0), { count: 9, size: [1.2, 1.9], tilt: [0.5, 1.1], color: '#a6cf78' });
+    fo.clump('monstera', new THREE.Vector3(-W / 2 + 0.6, this.floorAt(-W / 2 + 0.6, -6), -6), { count: 6, size: [1.4, 2.2], tilt: [0.3, 0.9], color: '#9cc77a' });
+    fo.clump('palm', new THREE.Vector3(-W / 2 + 0.5, f, -12.8), { count: 7, size: [2.5, 3.6], tilt: [0.2, 0.8], color: '#b8d890' });
+    fo.clump('broad', new THREE.Vector3(W / 2 - 0.4, this.floorAt(W / 2 - 0.4, -7.5), -7.5), { count: 7, size: [1.3, 2.0], tilt: [0.4, 1.0], color: '#9ccc78' });
+    fo.clump('fern', new THREE.Vector3(W / 2 - 0.6, this.floorAt(W / 2 - 0.6, -9.2), -9.2), { count: 8, size: [1.2, 1.6], tilt: [0.6, 1.2], color: '#a6cf78' });
+    fo.clump('fern', new THREE.Vector3(P.pool.x - 1.6, f, P.pool.z - 1.4), { count: 7, size: [1.1, 1.5], tilt: [0.5, 1.1], color: '#98c46a' });
+    // foreground framing leaves, close to the glass (big parallax)
+    fo.clump('monstera', new THREE.Vector3(-W / 2 + 0.2, this.floorAt(-W / 2 + 0.2, -1.4), -1.4), { count: 5, size: [1.6, 2.3], tilt: [0.5, 1.0], color: '#7fb062' });
+    fo.clump('broad', new THREE.Vector3(W / 2 - 0.15, this.floorAt(W / 2 - 0.15, -1.6), -1.6), { count: 5, size: [1.2, 1.8], tilt: [0.5, 1.1], color: '#8fbc6c' });
+    fo.clump('heart', new THREE.Vector3(-0.2 * W, f, -2.2), { count: 4, size: [0.6, 0.9], tilt: [0.7, 1.2], color: '#a6d080' });
+    // ferns and leaves sprouting from the rock walls
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 ? 1 : -1;
+      const y = f + 0.5 + rnd() * (H * 0.75), z = -0.8 - rnd() * (D - 1.5);
+      const kinds = ['fern', 'broad', 'heart', 'palm'];
+      const k = kinds[Math.floor(rnd() * kinds.length)];
+      const n = 2 + Math.floor(rnd() * 3);
+      for (let j = 0; j < n; j++) fo.leaf(k, new THREE.Vector3(side * (W / 2 + 0.05), y + (rnd() - 0.5) * 0.4, z + (rnd() - 0.5) * 0.6), -side * Math.PI / 2 + (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.6, (k === 'heart' ? 0.5 : 0.9) + rnd() * 0.7, new THREE.Color('#a8cc80').offsetHSL(0, 0, (rnd() - 0.5) * 0.15));
+    }
+    // grass tufts scattered on the floor
+    for (let i = 0; i < 70; i++) {
+      const x = (rnd() - 0.5) * (W - 0.6), z = -0.6 - rnd() * (D - 1.5);
+      if (Math.hypot(x - P.pool.x, z - P.pool.z) < P.poolR + 0.2) continue;
+      if (Math.hypot(x - P.trunk.x, z - P.trunk.z) < 1.0) continue;
+      fo.leaf('grass', new THREE.Vector3(x, this.floorAt(x, z) - 0.02, z), rnd() * 6.3, (rnd() - 0.5) * 0.4, 0.45 + rnd() * 0.5, new THREE.Color('#ffffff').offsetHSL(0, 0, (rnd() - 0.5) * 0.2));
+    }
+    // red heliconia-ish flowers near the ferns
+    const flowerSpots = [[W / 2 - 0.9, -6.4], [-W / 2 + 1.1, -8.2], [P.pool.x - 1.2, P.pool.z + 1.6]];
+    for (const [x, z] of flowerSpots) fo.clump('heart', new THREE.Vector3(x, this.floorAt(x, z) + 0.6, z), { count: 5, size: [0.35, 0.5], tilt: [0.6, 1.3], color: '#ff5a3a', colorVar: 0.06 });
+    // leaves around the branch
+    for (let i = 0; i < 16; i++) {
+      const pt = this.branchCurve.getPointAt(0.25 + (i / 16) * 0.75);
+      fo.hang(rnd() < 0.5 ? 'broad' : 'heart', pt, { count: 2, size: [0.7, 1.2], color: '#a4cc80' });
+    }
+    for (let i = 0; i < 6; i++) fo.hang('broad', this.branch2.getPointAt(0.4 + i * 0.1), { count: 2, size: [0.8, 1.2], color: '#a4cc80' });
+    group.add(fo.build());
+    this.foliage = fo;
+
+    // hanging vines with little leaves
+    const vineMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#4d6b2c', roughness: 0.9 }), this.sway, { amount: 1.4, freq: 0.7, useAttr: true });
+    const vf = new Foliage(this.sway, { seed: 77 });
+    const vineSpots = [[-0.4, -12.5, 6], [0.35, -13.2, 7.5], [-0.05, -13.4, 4.5], [-0.46, -4.5, 6.5], [0.45, -3.2, 5], [0.02, -10.5, 3.5]];
+    for (const [fx, z, len] of vineSpots) {
+      const x = fx * W, y0 = H / 2 + 0.2;
+      const pts = [];
+      for (let k = 0; k <= 6; k++) pts.push(new THREE.Vector3(x + Math.sin(k * 1.3 + fx * 9) * 0.25, y0 - (k / 6) * len, z + Math.cos(k * 0.9) * 0.15));
+      const { geo, curve } = vineGeometry(pts, 0.035);
+      group.add(new THREE.Mesh(geo, vineMat));
+      for (let k = 1; k < 12; k++) {
+        const pt = curve.getPointAt(k / 12);
+        vf.leaf('heart', pt, rnd() * 6.3, Math.PI * 0.5 + (rnd() - 0.5), 0.28 + rnd() * 0.2, '#b4d88c');
+      }
+    }
+    group.add(vf.build({ amount: 1.3 }));
+
+    // fruit hanging in the canopy (decor) + mushrooms by the tree
+    const fruitMat = new THREE.MeshStandardMaterial({ color: '#ff9a2e', roughness: 0.45 });
+    for (let i = 0; i < 5; i++) {
+      const pt = this.branchCurve.getPointAt(0.2 + i * 0.15);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), fruitMat);
+      m.scale.set(1, 1.25, 1); m.position.set(pt.x + (rnd() - 0.5) * 0.3, pt.y - 0.45, pt.z + (rnd() - 0.5) * 0.3);
+      m.castShadow = true; group.add(m);
+    }
+    const capMat = new THREE.MeshStandardMaterial({ color: '#d8673f', roughness: 0.6 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#f0e4cc', roughness: 0.8 });
+    for (let i = 0; i < 6; i++) {
+      const a = 2.2 + i * 0.45, r = P.trunkR * 1.9 + (i % 2) * 0.2;
+      const x = P.trunk.x + Math.cos(a) * r, z = P.trunk.z + Math.sin(a) * r * 0.8;
+      const s = 0.12 + (i % 3) * 0.05;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.35, s * 0.45, s * 1.6, 8), stemMat);
+      stem.position.set(x, this.floorAt(x, z) + s * 0.8, z);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+      cap.position.set(x, this.floorAt(x, z) + s * 1.5, z); cap.scale.y = 0.7;
+      group.add(stem, cap);
+    }
+  }
+
+  _buildRope(group) {
+    if (!this.ropeTube) {
+      this.ropeTube = new TubeChain(8, { radial: 6, radius: () => 0.045, material: this.ropeMat, smooth: 2 });
+      this.ropePts = Array.from({ length: 8 }, () => new THREE.Vector3());
+      const toggle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 8), new THREE.MeshStandardMaterial({ color: '#6b4a2c', roughness: 0.8 }));
+      toggle.rotation.z = Math.PI / 2; toggle.castShadow = true;
+      this.ropeToggle = new THREE.Group(); this.ropeToggle.add(toggle);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), this.ropeMat); this.ropeToggle.add(knot);
+    }
+    this.root.add(this.ropeTube.mesh, this.ropeToggle);
+    this._updateRope(0);
+  }
+
+  _updateRope(dt) {
+    const R = this.rope;
+    // two-axis pendulum; the lemur's weight adds momentum
+    const g = 9.8, L = R.len;
+    const damp = R.load ? 0.08 : 0.25;
+    R.vx += (-(g / L) * Math.sin(R.ax) - R.vx * damp) * dt;
+    R.vz += (-(g / L) * Math.sin(R.az) - R.vz * damp) * dt;
+    R.ax += R.vx * dt; R.az += R.vz * dt;
+    // keep it inside the room
+    R.ax = THREE.MathUtils.clamp(R.ax, -0.5, 0.6);
+    R.az = THREE.MathUtils.clamp(R.az, -0.35, 0.35);
+    const dirv = _v.set(Math.sin(R.az), -Math.cos(R.ax) * Math.cos(R.az), Math.sin(R.ax)).normalize();
+    R.end.copy(R.anchor).addScaledVector(dirv, L);
+    // slight sag/whip
+    for (let i = 0; i < 8; i++) {
+      const u = i / 7;
+      this.ropePts[i].copy(R.anchor).addScaledVector(dirv, L * u);
+      this.ropePts[i].x += Math.sin(u * Math.PI) * -R.vz * 0.25;
+      this.ropePts[i].z += Math.sin(u * Math.PI) * -R.vx * 0.25;
+    }
+    this.ropeTube.update(this.ropePts);
+    this.ropeToggle.position.copy(R.end);
+    this.ropeToggle.rotation.set(R.ax, 0, -R.az);
+  }
+
+  _buildBall(group, P) {
+    const B = this.ball;
+    if (!B.mesh) {
+      const c = canvas(256, 128), g = c.getContext('2d');
+      const cols = ['#e8423b', '#ffd23f', '#2f8fd8', '#ffffff', '#e8423b', '#ffd23f'];
+      cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * 256) / cols.length, 0, 256 / cols.length + 1, 128); });
+      const mat = new THREE.MeshPhysicalMaterial({ map: toTex(c, { repeat: false }), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+      B.mesh = new THREE.Mesh(new THREE.SphereGeometry(B.r, 28, 20), mat);
+      B.mesh.castShadow = true;
+      this.root.add(B.mesh);
+      B.pos.set(P.sun.x + 1.2, 0, P.sun.z - 1.2);
+      B.pos.y = this.floorAt(B.pos.x, B.pos.z) + B.r;
+    }
+  }
+
+  /* ================================================================ creatures */
+  spawn(saved) {
+    const s = saved?.creatures?.[0];
+    this.lemur = new Lemur(this, this.nav, { id: 1, name: this.config.lemur.name, ...(s || {}) });
+    this.root.add(this.lemur.rig.group, this.lemur.rig.tail.mesh);
+    this.creatures = [this.lemur];
+  }
+
+  /* ================================================================ frame */
+  tick(dt, t) {
+    const L = this.lighting;
+    if (this.motes) { this.motes.update(t); this.flies.update(t); }
+    this.fallUniforms.uTime.value = t;
+    this.waterNormal.offset.set(t * 0.02, t * 0.013);
+    this._updateRope(dt);
+    this._updateBall(dt);
+    this._updateFruit(dt);
+    // spray where the water lands
+    this.splashT -= dt;
+    if (this.splashT < 0 && this.fallBottom) {
+      this.splashT = 0.06;
+      const b = this.fallBottom;
+      this.puffs.spawn(_v.set(b.x + (Math.random() - 0.5) * 0.9, b.y + 0.05, b.z + 0.2), _v2.set((Math.random() - 0.5) * 0.6, 1 + Math.random() * 1.2, 0.3 + Math.random() * 0.6),
+        { life: 1.2, size: 0.25, grow: 0.5, color: '#eaf8ff', alpha: 0.28 * (0.6 + L.motes * 0.4), gravity: 2, drag: 1.2 });
+    }
+    // fireflies drift toward a still finger at night
+    if (L.fireflies > 0.3 && this.finger.active && Math.random() < dt * 3) {
+      this.sparks.spawn(this.finger.pos.clone().add(_v.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2)), _v2.set(0, 0, 0), { life: 2.5, size: 0.1, color: '#d8ff7a', alpha: 0.9, drag: 0.1 });
+    }
+  }
+
+  applyLighting(L) {
+    this.backdropMat?.color.copy(L.backdrop);
+    if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.16;
+    if (this.motes) { this.motes.uniforms.uLight.value = L.motes; this.flies.uniforms.uLight.value = L.fireflies; }
+    if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
+    if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
+    if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
+    if (this.fallUniforms) this.fallUniforms.uLight.value = 0.35 + (1 - L.night) * 0.65;
+    if (this.poolMat) this.poolMat.color.copy(L.water);
+  }
+
+  /* ================================================================ objects */
+  _updateBall(dt) {
+    const B = this.ball, nav = this.nav;
+    if (!B.mesh || !nav) return;
+    B.vel.y -= 9.8 * dt;
+    B.pos.addScaledVector(B.vel, dt);
+    const gy = this.floorAt(B.pos.x, B.pos.z) + B.r;
+    if (B.pos.y < gy) {
+      B.pos.y = gy;
+      if (B.vel.y < -1) { B.vel.y *= -0.45; this.audio?.tap(220); } else B.vel.y = 0;
+      B.vel.x *= Math.exp(-dt * 1.2); B.vel.z *= Math.exp(-dt * 1.2);
+    }
+    const b = nav.bounds;
+    if (B.pos.x < b.minX - 0.3 || B.pos.x > b.maxX + 0.3) { B.vel.x *= -0.6; B.pos.x = THREE.MathUtils.clamp(B.pos.x, b.minX - 0.3, b.maxX + 0.3); }
+    if (B.pos.z < b.minZ || B.pos.z > -0.5) { B.vel.z *= -0.6; B.pos.z = THREE.MathUtils.clamp(B.pos.z, b.minZ, -0.5); }
+    for (const o of nav.obstacles) {
+      const dx = B.pos.x - o.x, dz = B.pos.z - o.z, d = Math.hypot(dx, dz), r = o.r * 0.8 + B.r;
+      if (d < r && d > 1e-4) {
+        B.pos.x = o.x + (dx / d) * r; B.pos.z = o.z + (dz / d) * r;
+        const vn = (B.vel.x * dx + B.vel.z * dz) / d;
+        if (vn < 0) { B.vel.x -= 1.6 * vn * dx / d; B.vel.z -= 1.6 * vn * dz / d; }
+      }
+    }
+    // roll
+    const sp = Math.hypot(B.vel.x, B.vel.z);
+    if (sp > 0.01) {
+      _v.set(B.vel.z, 0, -B.vel.x).normalize();
+      B.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(_v, (sp * dt) / B.r));
+    }
+    B.mesh.position.copy(B.pos);
+  }
+
+  kickBall(dir, power = 3) {
+    const B = this.ball;
+    B.vel.x += dir.x * power; B.vel.z += dir.z * power; B.vel.y += power * 0.45;
+    haptic(6);
+    this.audio?.tap(300);
+  }
+
+  onFeed(x, z) {
+    if (this.fruits.length >= 3) { this.engine.ui?.toast(`${this.lemur.name} has plenty for now`); return; }
+    if (x === undefined) { x = (Math.random() - 0.5) * this.W * 0.6; z = -2.5 - Math.random() * 5; }
+    const colors = ['#ffb02e', '#ff7a2e', '#ffd23f', '#f2563a'];
+    const mat = new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)], roughness: 0.45 });
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), mat); body.scale.set(1, 1.25, 0.95);
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 5), new THREE.MeshStandardMaterial({ color: '#4f8a2a' })); leaf.position.y = 0.22; leaf.rotation.z = 0.5;
+    g.add(body, leaf); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const fr = { mesh: g, pos: new THREE.Vector3(x, this.H / 2 - 0.4, z), vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, 0), spin: (Math.random() - 0.5) * 6, landed: false, held: false, bites: 0, id: Math.random() };
+    g.position.copy(fr.pos);
+    this.root.add(g);
+    this.fruits.push(fr);
+    // a few leaves flutter down with it
+    for (let i = 0; i < 4; i++) this.puffs.spawn(fr.pos.clone().add(_v.set((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8)), _v2.set((Math.random() - 0.5) * 0.6, -0.4, 0), { life: 3.5, size: 0.14, color: '#7fae4c', alpha: 0.9, gravity: 0.25, drag: 1.5, floor: this.floorY + 0.05 });
+    this.audio?.whoosh({ freq: 1600, dur: 0.4, gain: 0.05 });
+    haptic(6);
+  }
+
+  _updateFruit(dt) {
+    const deck = this.nav?.deck;
+    for (const fr of this.fruits) {
+      if (fr.held) continue;
+      if (!fr.landed) {
+        fr.vel.y -= 9.8 * dt;
+        fr.pos.addScaledVector(fr.vel, dt);
+        fr.mesh.rotation.z += fr.spin * dt;
+        let gy = this.floorAt(fr.pos.x, fr.pos.z) + 0.2;
+        const onDeck = deck && Math.hypot(fr.pos.x - deck.c.x, fr.pos.z - deck.c.z) < deck.r + 0.3 && fr.pos.y > deck.y - 0.2;
+        if (onDeck) gy = deck.y + 0.2;
+        if (fr.pos.y < gy) {
+          fr.pos.y = gy;
+          if (fr.vel.y < -2) { fr.vel.y *= -0.3; fr.vel.x += (Math.random() - 0.5) * 0.8; fr.vel.z += (Math.random() - 0.5) * 0.8; this.audio?.tap(180); }
+          else { fr.landed = true; fr.onDeck = onDeck; fr.mesh.rotation.z = Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1); }
+        }
+        fr.pos.x = THREE.MathUtils.clamp(fr.pos.x, -this.W / 2 + 0.4, this.W / 2 - 0.4);
+        fr.mesh.position.copy(fr.pos);
+      }
+    }
+  }
+
+  removeFruit(fr) {
+    this.root.remove(fr.mesh);
+    fr.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    this.fruits = this.fruits.filter((x) => x !== fr);
+  }
+
+  handleTap(info) {
+    const ray = info.ray;
+    // the lemur itself
+    const c = this.creatureAtRay(ray, 1.0);
+    if (c) { c.onPoked(); haptic(10); return true; }
+    // the ball
+    if (this.rayDist(ray, this.ball.pos) < this.ball.r + 0.35) {
+      const d = _v.copy(ray.dir).setY(0).normalize();
+      this.kickBall(d, 3.2);
+      this.lemur?.notice(this.ball.pos, 'ball');
+      return true;
+    }
+    // the rope: nudge it
+    const R = this.rope;
+    for (let i = 2; i < 8; i++) {
+      if (this.rayDist(ray, this.ropePts[i]) < 0.35) { R.vx += 0.6 * (R.ax > 0 ? -1 : 1) + 0.4; R.vz += (Math.random() - 0.5) * 0.4; haptic(6); this.lemur?.notice(R.end, 'rope'); return true; }
+    }
+    // the pool: splash
+    const ph = this.hitY(ray, this.floorY);
+    if (ph && Math.hypot(ph.x - this.places.pool.x, ph.z - this.places.pool.z) < this.places.poolR) {
+      for (let i = 0; i < 18; i++) this.puffs.spawn(ph, _v.set((Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2), { life: 0.9, size: 0.12, color: '#e8fbff', alpha: 0.7, gravity: 9, drag: 0.3 });
+      this.audio?.whoosh({ freq: 900, dur: 0.35, gain: 0.08 });
+      haptic(8);
+      return true;
+    }
+    // the canopy: shake loose a fruit
+    if (info.ndc.y > 0.78) {
+      const p = this.pointAtDepth(ray, -2.5 - Math.random() * 4);
+      this.onFeed(THREE.MathUtils.clamp(p.x, -this.W / 2 + 0.6, this.W / 2 - 0.6), p.z);
+      return true;
+    }
+    return false;
+  }
+
+  serializeExtra() { return {}; }
+  resetExtra() { for (const fr of [...this.fruits]) this.removeFruit(fr); this.lemur?.dispose(); }
+
+  dispose() { super.dispose(); }
+}
+
+/* ================================================================== textures */
+let _backdrop = null;
+function backdropTexture() {
+  if (_backdrop) return _backdrop;
+  const w = 512, h = 1024;
+  const c = canvas(w, h), g = c.getContext('2d');
+  const rnd = mulberry32(8);
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, '#f4fbdc'); grd.addColorStop(0.35, '#c4dca0'); grd.addColorStop(0.7, '#7fa466'); grd.addColorStop(1, '#3d5a32');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  const glow = g.createRadialGradient(w * 0.3, h * 0.18, 10, w * 0.3, h * 0.18, w * 0.8);
+  glow.addColorStop(0, 'rgba(255,250,220,0.9)'); glow.addColorStop(1, 'rgba(255,250,220,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  const layers = [
+    { col: [168, 196, 140], a: 0.55, trunks: 7, blobs: 70, scale: 0.6 },
+    { col: [110, 150, 92], a: 0.7, trunks: 5, blobs: 60, scale: 0.85 },
+    { col: [62, 96, 56], a: 0.85, trunks: 4, blobs: 55, scale: 1.1 },
+    { col: [32, 56, 34], a: 0.95, trunks: 2, blobs: 45, scale: 1.4 },
+  ];
+  layers.forEach((L, li) => {
+    const col = `rgba(${L.col[0]},${L.col[1]},${L.col[2]},${L.a})`;
+    g.fillStyle = col; g.strokeStyle = col;
+    for (let i = 0; i < L.trunks; i++) {
+      const x = rnd() * w, tw = (8 + rnd() * 14) * L.scale;
+      g.beginPath(); g.moveTo(x - tw, h); g.quadraticCurveTo(x + (rnd() - 0.5) * 40, h * 0.5, x - tw * 0.4 + (rnd() - 0.5) * 30, 0); g.lineTo(x + tw * 0.4, 0); g.quadraticCurveTo(x + (rnd() - 0.5) * 40, h * 0.5, x + tw, h); g.fill();
+    }
+    for (let i = 0; i < L.blobs; i++) {
+      const x = rnd() * w, y = li < 3 ? rnd() * h * (0.35 + li * 0.2) : h * (0.6 + rnd() * 0.4);
+      const r = (14 + rnd() * 30) * L.scale;
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(x + (rnd() - 0.5) * r * 1.6, y + (rnd() - 0.5) * r, r * (0.5 + rnd() * 0.5), r * (0.25 + rnd() * 0.3), rnd() * 3, 0, Math.PI * 2); g.fill(); }
+    }
+    // hanging vines
+    g.lineWidth = 1.5 * L.scale;
+    for (let i = 0; i < 6; i++) { const x = rnd() * w; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + (rnd() - 0.5) * 30, h * 0.2, x + (rnd() - 0.5) * 20, h * (0.2 + rnd() * 0.4)); g.stroke(); }
+    // haze between layers
+    const hz = g.createLinearGradient(0, 0, 0, h);
+    hz.addColorStop(0, 'rgba(240,250,220,0.25)'); hz.addColorStop(1, 'rgba(200,230,180,0.05)');
+    g.fillStyle = hz; g.fillRect(0, 0, w, h);
+  });
+  // beams
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const x = w * (0.1 + i * 0.18);
+    const bg = g.createLinearGradient(x, 0, x + 160, h * 0.8);
+    bg.addColorStop(0, 'rgba(255,250,210,0.18)'); bg.addColorStop(1, 'rgba(255,250,210,0)');
+    g.fillStyle = bg; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 40, 0); g.lineTo(x + 220, h * 0.8); g.lineTo(x + 140, h * 0.8); g.fill();
+  }
+  _backdrop = toTex(c, { repeat: false });
+  return _backdrop;
+}
+
+let _thatch = null;
+function thatchTexture() {
+  if (_thatch) return _thatch;
+  const c = canvas(256, 256), g = c.getContext('2d');
+  const rnd = mulberry32(14);
+  g.fillStyle = '#8a6a3a'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * 256, y = rnd() * 256, l = 10 + rnd() * 30;
+    g.strokeStyle = `hsla(${35 + rnd() * 12}, ${40 + rnd() * 20}%, ${30 + rnd() * 35}%, 0.8)`;
+    g.lineWidth = 1 + rnd() * 2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 4, y + l); g.stroke();
+  }
+  _thatch = toTex(c);
+  return _thatch;
+}

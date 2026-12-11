@@ -1,0 +1,286 @@
+import * as THREE from 'three';
+import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.js';
+
+/**
+ * Procedural texture kit for the land worlds: bark, planks, stone, soil and
+ * moss, leaves, fur. Everything is painted into canvases at start-up and
+ * cached, so switching worlds back and forth costs nothing.
+ */
+const cache = new Map();
+function cached(key, make) { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); }
+
+function toTex(c, { srgb = true, repeat = true } = {}) {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+const hex = (c) => new THREE.Color(c);
+
+/** colour + normal pair from a height field and a palette function */
+function fromField(size, height, paint, strength) {
+  const c = canvas(size, size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    const [r, gg, b] = paint(i, height[i]);
+    img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return { map: toTex(c), normal: normalMapFromHeight(height, size, strength) };
+}
+
+export function barkTextures() {
+  return cached('bark', () => {
+    const n = 256;
+    const f = fbmField(n, { octaves: 5, base: 4, seed: 71, persistence: 0.55 });
+    const g2 = fbmField(n, { octaves: 3, base: 2, seed: 72 });
+    const h = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      // vertical furrows that wander
+      const u = x / n + g2[i] * 0.25 + f[i] * 0.05;
+      const ridge = Math.abs(Math.sin(u * Math.PI * 9));
+      h[i] = ridge * 0.6 + f[i] * 0.4;
+    }
+    const lo = hex('#2f2219'), hi = hex('#7a634c'), moss = hex('#4f6b2a');
+    return fromField(n, h, (i, v) => {
+      const c = lo.clone().lerp(hi, Math.pow(v, 1.3));
+      if (g2[i] > 0.62) c.lerp(moss, (g2[i] - 0.62) * 2.2);
+      return [c.r * 255, c.g * 255, c.b * 255];
+    }, 4);
+  });
+}
+
+export function plankTextures(tone = '#8a5a34') {
+  return cached('planks' + tone, () => {
+    const n = 256;
+    const f = fbmField(n, { octaves: 5, base: 4, seed: 81 });
+    const rnd = mulberry32(5);
+    const h = new Float32Array(n * n);
+    const planks = 4;
+    const shade = Array.from({ length: planks }, () => 0.85 + rnd() * 0.3);
+    const base = hex(tone);
+    const cols = new Float32Array(n * n * 3);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      const p = Math.floor((x / n) * planks);
+      const px = ((x / n) * planks) % 1;
+      const gap = px < 0.035 || px > 0.965 ? 1 : 0;
+      const grain = Math.sin((x / n) * 220 + f[i] * 18 + p * 7) * 0.5 + 0.5;
+      h[i] = gap ? 0 : 0.6 + grain * 0.12 + f[i] * 0.2;
+      const k = gap ? 0.35 : shade[p] * (0.82 + grain * 0.12 + f[i] * 0.2);
+      cols[i * 3] = base.r * k; cols[i * 3 + 1] = base.g * k; cols[i * 3 + 2] = base.b * k;
+    }
+    return fromField(n, h, (i) => [cols[i * 3] * 255, cols[i * 3 + 1] * 255, cols[i * 3 + 2] * 255], 3);
+  });
+}
+
+export function stoneTextures({ key = 'stone', lo = '#3d3a37', hi = '#8d8680', bricks = false, mortar = '#2a2522', moss = null } = {}) {
+  return cached(key, () => {
+    const n = 512;
+    const f = fbmField(n, { octaves: 6, base: 4, seed: 91, persistence: 0.55 });
+    const g2 = fbmField(n, { octaves: 3, base: 3, seed: 92 });
+    const h = new Float32Array(n * n);
+    const rnd = mulberry32(3);
+    const tint = [];
+    for (let k = 0; k < 64; k++) tint.push(0.8 + rnd() * 0.4);
+    const L = hex(lo), Hh = hex(hi), M = hex(mortar), Mo = moss ? hex(moss) : null;
+    const isMortar = new Uint8Array(n * n);
+    const brickId = new Uint16Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      let v = f[i];
+      if (bricks) {
+        const rows = 8, bh = n / rows;
+        const row = Math.floor(y / bh);
+        const off = (row % 2) * 0.5;
+        const bw = n / 4;
+        const col = Math.floor(x / bw + off);
+        const lx = ((x / bw + off) % 1), ly = (y / bh) % 1;
+        const edge = Math.min(lx, 1 - lx, ly * 0.5, (1 - ly) * 0.5) + (f[i] - 0.5) * 0.05;
+        brickId[i] = (row * 7 + col * 13) % 64;
+        if (edge < 0.04) { isMortar[i] = 1; v = 0.1 + f[i] * 0.1; }
+        else v = 0.55 + Math.min(edge, 0.12) * 2.5 + (f[i] - 0.5) * 0.5;
+      }
+      h[i] = v;
+    }
+    return fromField(n, h, (i, v) => {
+      let c;
+      if (isMortar[i]) c = M.clone().multiplyScalar(0.8 + f[i] * 0.4);
+      else c = L.clone().lerp(Hh, THREE.MathUtils.clamp(f[i] * 1.2 - 0.1, 0, 1)).multiplyScalar(bricks ? tint[brickId[i]] : 1);
+      if (Mo && g2[i] > 0.58) c.lerp(Mo, Math.min(1, (g2[i] - 0.58) * 3));
+      return [Math.min(255, c.r * 255), Math.min(255, c.g * 255), Math.min(255, c.b * 255)];
+    }, bricks ? 5 : 3.5);
+  });
+}
+
+export function soilTextures() {
+  return cached('soil', () => {
+    const n = 512;
+    const f = fbmField(n, { octaves: 6, base: 6, seed: 61, persistence: 0.6 });
+    const g2 = fbmField(n, { octaves: 4, base: 3, seed: 62 });
+    const rnd = mulberry32(9);
+    const dirt = hex('#4a3524'), dirt2 = hex('#6b4e33'), moss = hex('#5d7a2a'), moss2 = hex('#8fa83c');
+    const h = new Float32Array(n * n);
+    const speck = new Float32Array(n * n);
+    for (let i = 0; i < n * n; i++) { speck[i] = rnd(); h[i] = f[i] * 0.7 + (g2[i] > 0.5 ? (g2[i] - 0.5) * 0.8 : 0) + (speck[i] > 0.97 ? 0.3 : 0); }
+    return fromField(n, h, (i) => {
+      const c = dirt.clone().lerp(dirt2, f[i]);
+      const m = THREE.MathUtils.smoothstep(g2[i], 0.42, 0.6);
+      c.lerp(moss.clone().lerp(moss2, f[i] * 0.8), m);
+      if (speck[i] > 0.985) c.multiplyScalar(1.4);
+      if (speck[i] < 0.02) c.multiplyScalar(0.6);
+      return [c.r * 255, c.g * 255, c.b * 255];
+    }, 3);
+  });
+}
+
+/** fine, directional fur strands as a normal map (for sheen + softness) */
+export function furNormal() {
+  return cached('fur', () => {
+    const n = 256;
+    const rnd = mulberry32(17);
+    const h = new Float32Array(n * n);
+    for (let s = 0; s < 5200; s++) {
+      const x0 = rnd() * n, y0 = rnd() * n, len = 4 + rnd() * 10, a = -Math.PI / 2 + (rnd() - 0.5) * 0.6;
+      const v = 0.4 + rnd() * 0.6;
+      for (let k = 0; k < len; k++) {
+        const x = Math.floor(x0 + Math.cos(a) * k + n) % n, y = Math.floor(y0 + Math.sin(a) * k + n) % n;
+        h[y * n + x] = Math.max(h[y * n + x], v * (1 - k / len * 0.5));
+      }
+    }
+    return normalMapFromHeight(h, n, 1.6);
+  });
+}
+
+/** scales for the dragon */
+export function scaleNormal() {
+  return cached('scales', () => {
+    const n = 256;
+    const h = new Float32Array(n * n);
+    const rows = 16, cols = 12;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const r = (y / n) * rows;
+      const row = Math.floor(r);
+      const c = (x / n) * cols + (row % 2) * 0.5;
+      const lx = (c % 1) - 0.5, ly = (r % 1);
+      const d = Math.sqrt(lx * lx * 1.4 + (ly - 0.15) ** 2);
+      h[y * n + x] = Math.max(0, 1 - d * 1.6) ** 0.7;
+    }
+    return normalMapFromHeight(h, n, 3);
+  });
+}
+
+/**
+ * Leaf atlas: one canvas, several leaf shapes side by side (alpha masked).
+ * Returns { map, cells } where cells[name] = [u0, u1].
+ */
+export function leafAtlas() {
+  return cached('leaves', () => {
+    const cw = 256, ch = 512;
+    const kinds = ['broad', 'monstera', 'fern', 'palm', 'heart', 'grass'];
+    const c = canvas(cw * kinds.length, ch);
+    const g = c.getContext('2d');
+    const rnd = mulberry32(33);
+    kinds.forEach((k, idx) => {
+      g.save();
+      g.translate(idx * cw + cw / 2, ch);
+      drawLeaf(g, k, cw, ch, rnd);
+      g.restore();
+    });
+    const map = toTex(c, { repeat: false });
+    map.generateMipmaps = true;
+    const cells = {};
+    kinds.forEach((k, i) => (cells[k] = [i / kinds.length, (i + 1) / kinds.length]));
+    return { map, cells };
+  });
+}
+
+function drawLeaf(g, kind, w, h, rnd) {
+  const green = (l, s = 55, hue = 110) => `hsl(${hue + (rnd() - 0.5) * 14}, ${s}%, ${l}%)`;
+  const veins = (x0, y0, x1, y1, n, spread) => {
+    g.strokeStyle = 'rgba(220,255,170,0.35)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    g.lineWidth = 1.4; g.strokeStyle = 'rgba(210,255,170,0.22)';
+    for (let i = 1; i < n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - spread * 0.6, y - 18, x - spread, y - 34); g.stroke();
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + spread * 0.6, y - 18, x + spread, y - 34); g.stroke();
+    }
+  };
+  const shade = (path) => {
+    const grd = g.createLinearGradient(-w / 2, 0, w / 2, 0);
+    grd.addColorStop(0, 'rgba(0,0,0,0.25)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.08)'); grd.addColorStop(1, 'rgba(0,0,0,0.3)');
+    g.fillStyle = grd; g.fill(path);
+  };
+  if (kind === 'broad' || kind === 'heart' || kind === 'monstera') {
+    const p = new Path2D();
+    const wid = kind === 'heart' ? 0.46 : 0.4;
+    p.moveTo(0, -6);
+    p.bezierCurveTo(w * wid, -h * 0.1, w * wid * 1.05, -h * 0.7, 0, -h * 0.98);
+    p.bezierCurveTo(-w * wid * 1.05, -h * 0.7, -w * wid, -h * 0.1, 0, -6);
+    g.fillStyle = kind === 'monstera' ? green(26, 60, 120) : kind === 'heart' ? green(30, 55, 100) : green(33, 58, 105);
+    g.fill(p);
+    shade(p);
+    veins(0, -6, 0, -h * 0.95, 9, w * 0.3);
+    if (kind === 'monstera') {
+      // fenestrations
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 1; i < 7; i++) {
+        const y = -h * (0.15 + i * 0.11);
+        for (const s of [-1, 1]) {
+          g.beginPath(); g.ellipse(s * w * 0.2, y, w * 0.08, 10, s * 0.6, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.moveTo(s * w * 0.3, y - 6); g.lineTo(s * w * 0.48, y - 30); g.lineTo(s * w * 0.48, y - 18); g.closePath(); g.fill();
+        }
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+  } else if (kind === 'fern') {
+    g.strokeStyle = green(28); g.lineWidth = 4;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -h * 0.97); g.stroke();
+    for (let i = 0; i < 26; i++) {
+      const t = i / 26, y = -h * (0.05 + t * 0.9), len = w * 0.46 * Math.sin((1 - t) * Math.PI * 0.85 + 0.25);
+      for (const s of [-1, 1]) {
+        const p = new Path2D();
+        p.moveTo(0, y); p.quadraticCurveTo(s * len * 0.5, y - 14, s * len, y - 22); p.quadraticCurveTo(s * len * 0.5, y - 2, 0, y + 6);
+        g.fillStyle = green(30 + rnd() * 8, 55); g.fill(p);
+      }
+    }
+  } else if (kind === 'palm') {
+    g.strokeStyle = green(30); g.lineWidth = 5;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -h * 0.97); g.stroke();
+    for (let i = 0; i < 18; i++) {
+      const t = i / 18, y = -h * (0.08 + t * 0.88), len = w * 0.5 * (1 - t * 0.6);
+      for (const s of [-1, 1]) {
+        const p = new Path2D();
+        p.moveTo(0, y); p.quadraticCurveTo(s * len * 0.6, y - 30, s * len, y - 70); p.quadraticCurveTo(s * len * 0.55, y - 20, 0, y + 10);
+        g.fillStyle = green(32 + rnd() * 10, 50, 100); g.fill(p);
+      }
+    }
+  } else if (kind === 'grass') {
+    for (let i = 0; i < 14; i++) {
+      const x = (rnd() - 0.5) * w * 0.7, top = -h * (0.5 + rnd() * 0.48), bend = (rnd() - 0.5) * w * 0.5;
+      const p = new Path2D();
+      p.moveTo(x - 7, 0); p.quadraticCurveTo(x + bend * 0.3, top * 0.6, x + bend, top); p.quadraticCurveTo(x + bend * 0.3 + 4, top * 0.6, x + 7, 0);
+      g.fillStyle = green(30 + rnd() * 16, 50, 95 + rnd() * 20); g.fill(p);
+    }
+  }
+}
+
+/** plain gradient strip, handy as a map for "fur fades to belly" etc. */
+export function gradientTex(stops, { w = 4, h = 128, horizontal = false } = {}) {
+  const key = 'grad' + JSON.stringify(stops) + horizontal;
+  return cached(key, () => {
+    const c = canvas(horizontal ? h : w, horizontal ? w : h);
+    const g = c.getContext('2d');
+    const grd = horizontal ? g.createLinearGradient(0, 0, h, 0) : g.createLinearGradient(0, 0, 0, h);
+    stops.forEach(([o, col]) => grd.addColorStop(o, col));
+    g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
+    return toTex(c, { repeat: false });
+  });
+}
+
+export { canvas, toTex };

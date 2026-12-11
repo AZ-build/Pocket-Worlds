@@ -1,6 +1,8 @@
 import { TestRoomWorld } from './testroom/TestRoomWorld.js';
 import { AquariumWorld } from './aquarium/AquariumWorld.js';
 import { aquariumConfig } from './aquarium/config.js';
+import { JungleWorld } from './jungle/JungleWorld.js';
+import { jungleConfig } from './jungle/config.js';
 
 /**
  * World registry. Each entry is a factory so a world is only built when used.
@@ -8,7 +10,14 @@ import { aquariumConfig } from './aquarium/config.js';
  */
 export const WORLDS = {
   aquarium: () => new AquariumWorld(aquariumConfig),
+  jungle: () => new JungleWorld(jungleConfig),
   test: () => new TestRoomWorld(),
 };
 
 export const DEFAULT_WORLD = 'aquarium';
+
+/** what the world picker shows, in order */
+export const WORLD_LIST = [
+  { id: 'aquarium', name: 'Living Aquarium', blurb: 'Fish, coral and caustic light', swatch: 'linear-gradient(160deg,#5fd0e6,#0b4a5c)' },
+  { id: 'jungle', name: 'Jungle Treehouse', blurb: 'A lemur, a rope swing, a waterfall', swatch: 'linear-gradient(160deg,#cfe8a8,#2f5a2a)' },
+];
