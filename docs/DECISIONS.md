@@ -1,0 +1,16 @@
+# Decisions
+
+| # | Decision | Why | Trade-off |
+|---|----------|-----|-----------|
+| 1 | Web app (PWA) with Three.js, hosted on GitHub Pages | One link works on any phone, no app store; Three.js is mature and fast on mobile GPUs | iOS asks for motion permission on every new session; no true background running |
+| 2 | Not an embedded Claude artifact | Embedded pages are sandboxed and can't read motion sensors | Needs a public repo for free Pages hosting |
+| 3 | Off-axis ("window") projection, not an orbiting camera | The screen stays a fixed window; the tank opening equals the screen, so tilting never shows gaps (US-02) | Real parallax is subtle, so a sensitivity multiplier (default 1.35×) exaggerates it |
+| 4 | Head position estimated from phone rotation (head assumed still) | No camera / face tracking needed, no extra permission, works in the dark | If you move your head instead of the phone, nothing changes. Face tracking is a possible later upgrade |
+| 5 | One-Euro filter + slow auto-recenter + big-change recenter | Smooth when still, responsive when moving; lying down or turning around re-centres itself | Holding a steep tilt for ~30 s slowly drifts back to neutral |
+| 6 | Everything procedural (fish, coral, rocks, sand, sounds) | Tiny download (~200 KB gzipped), no licensing issues, every fish is an original design | Less photoreal than sculpted/scanned assets. Realism ceiling is the main open question (see backlog) |
+| 7 | Caustics rendered once per frame into a small texture and projected onto all surfaces | Signature underwater look at the cost of one 512² pass | Caustics aren't physically traced |
+| 8 | Utility-AI brain + steering per fish; boids for the neon school | Behaviour varies, stays in character, cheap | No learning; "relationship" is a single trust value for now |
+| 9 | Worlds are plugins: `worlds/<name>/config.js` + a world class registered in `worlds/index.js` | Engine, motion, input, UI and saving know nothing about fish (PRD §9) | Each new world still needs its own creature models |
+| 10 | Minimal UI: one auto-hiding dock; long-press a fish for its card; tap surface to feed | "Immersion over interface" | Some features are discovered rather than shown; first-run hints help |
+| 11 | Auto quality: starts high on modern phones, steps down if FPS < 40 | 60 fps target with graceful degradation (PRD §11) | Brief hitch when it switches |
+| 12 | Time passes gently while away: hunger rises but caps at 85%, nobody dies | "Relaxing, not demanding" | Less stakes, by design |
