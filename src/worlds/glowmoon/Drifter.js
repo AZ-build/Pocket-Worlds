@@ -366,7 +366,8 @@ export class Drifter {
       const down = _v.set(0, -1, 0).applyQuaternion(q);
       for (let i = 1; i < P.length; i++) {
         // each point trails behind, with a lazy wave
-        const w = Math.sin(t * (T.arm ? 1.1 : 1.8) + T.ph + i * 0.7) * (T.arm ? 0.05 : 0.08) * i;
+        // a smooth travelling wave (offsets add up down the chain, so keep each one small)
+        const w = Math.sin(t * (T.arm ? 1.1 : 1.6) - i * 0.45 + T.ph) * r * (T.arm ? 0.05 : 0.07) * (0.4 + i / P.length);
         _v2.copy(P[i - 1]).addScaledVector(down, seg).add(_v2.set(0, 0, 0));
         const target = P[i - 1].clone().addScaledVector(down, seg);
         target.x += Math.cos(T.a + 1.57) * w; target.z += Math.sin(T.a + 1.57) * w;

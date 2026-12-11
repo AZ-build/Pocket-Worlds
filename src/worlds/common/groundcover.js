@@ -55,10 +55,11 @@ function tuftGeometry({ blades = 7, segs = 4, seed = 3, root = '#2c4a17', tip = 
  * Scatter grass. `place(rnd)` returns {x, y, z} or null to skip.
  * Returns the InstancedMesh (already added to group).
  */
-export function grassField(group, sway, { count = 900, place, size = [0.35, 0.7], root, tip, hueVar = 0.04, lightVar = 0.18, seed = 5, sheen = 0.5 } = {}) {
+export function grassField(group, sway, { count = 900, place, size = [0.35, 0.7], root, tip, hueVar = 0.04, lightVar = 0.18, seed = 5, unlit = false } = {}) {
   const rnd = mulberry32(seed);
   const geo = tuftGeometry({ seed, root, tip });
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, metalness: 0 });
+  // unlit: self-glowing blades (bioluminescent), colour straight from the vertex/instance colours
+  const mat = unlit ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, metalness: 0 });
   swayMaterial(mat, sway, { amount: 0.9, freq: 1.2, useAttr: true });
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   const col = new THREE.Color();

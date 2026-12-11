@@ -8,10 +8,42 @@ import { Ambience } from '../common/Ambience.js';
 import { mulberry32, fbmField } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Drifter } from './Drifter.js';
+import { grassField } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
+const _white = new THREE.Color('#ffffff');
+/** a hexagonal crystal: prism body with a faceted point (and optionally a point at both ends) */
+function crystalGeometry(r, h, both = false) {
+  const tip = r * 1.6;
+  const pts = both ? [new THREE.Vector2(0, -h / 2), new THREE.Vector2(r, -h / 2 + tip), new THREE.Vector2(r, h / 2 - tip), new THREE.Vector2(0, h / 2)]
+    : [new THREE.Vector2(0, 0), new THREE.Vector2(r, 0), new THREE.Vector2(r * 0.92, h - tip), new THREE.Vector2(0, h)];
+  const g = new THREE.LatheGeometry(pts, 6).toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+}
+/** crystals glow from their edges and facets, not as flat colour */
+function facetGlow(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
+        totalEmissiveRadiance *= 0.22 + 1.9 * fr; }`);
+  };
+  mat.customProgramCacheKey = () => 'facetGlow';
+  return mat;
+}
+let _haloTex = null;
+function haloTexture() {
+  if (_haloTex) return _haloTex;
+  const c = canvas(128, 128), g = c.getContext('2d'), rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,255,255,0.9)'); rg.addColorStop(0.2, 'rgba(255,255,255,0.45)'); rg.addColorStop(0.5, 'rgba(255,255,255,0.12)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  return (_haloTex = toTex(c, { repeat: false }));
+}
+
 export class GlowmoonWorld extends RoomWorld {
+  haloMat(col) { return new THREE.SpriteMaterial({ map: haloTexture(), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, fog: false }); }
+
   setup() {
     this.audio = new Ambience({
       beds: [{ color: 'brown', freq: 180, gain: 0.25, lfo: 0.05 }],
@@ -63,6 +95,7 @@ export class GlowmoonWorld extends RoomWorld {
       g.putImageData(img, 0, 0); gv.putImageData(iv, 0, 0);
     }
     const soilMap = toTex(soilC), veinMap = toTex(veinC);
+    this.veinMap = veinMap.clone(); this.veinMap.needsUpdate = true; this.veinMap.repeat.set(1, 1);
     soilMap.repeat.set(W / 6, D / 6); veinMap.repeat.set(W / 6, D / 6);
     this.veinMat = new THREE.MeshStandardMaterial({ map: soilMap, emissiveMap: veinMap, emissive: '#ffffff', emissiveIntensity: 1, roughness: 0.85 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), this.veinMat);
@@ -76,13 +109,13 @@ export class GlowmoonWorld extends RoomWorld {
     const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.skyMat);
     back.position.set(0, 0, -D); group.add(back);
     // dark rock walls with crystal seams
-    const rock = stoneTextures({ key: 'moonRock', lo: '#1e1830', hi: '#4a3e6a' });
+    const rock = stoneTextures({ key: 'moonRock', lo: '#2e2648', hi: '#7a6aa8' });
     for (const s of [-1, 1]) {
       const g = new THREE.PlaneGeometry(D, H, 30, 40);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.35 * Math.sin(x * 0.9 + y * 0.5) + 0.2 * Math.sin(y * 1.7 - x * 1.2)); }
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.8, emissiveMap: veinMap, emissive: '#8a6aff', emissiveIntensity: 0.22 }));
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.7, color: new THREE.Color('#c8c0ff').multiplyScalar(1.6), emissiveMap: veinMap, emissive: '#8a6aff', emissiveIntensity: 0.6 }));
       m.rotation.y = -s * Math.PI / 2; m.position.set(s * W / 2, 0, -D / 2); m.userData.noShadow = true;
       group.add(m);
     }
@@ -91,8 +124,13 @@ export class GlowmoonWorld extends RoomWorld {
   }
 
   _buildIslands(group, W, H, D, f, rnd) {
-    const rock = stoneTextures({ key: 'moonIsle', lo: '#2a2240', hi: '#7a6a9a', moss: '#3aa8a0' });
-    const mat = new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.85, color: '#c8c0e0' });
+    const rock = stoneTextures({ key: 'moonIsle', lo: '#3a3058', hi: '#9a8ac0', moss: '#3aa8a0' });
+    // lit from below by the glowing garden: rock map doubles as a faint violet bounce, veins glow cyan
+    const mat = new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.8, color: '#d8d0f0', emissiveMap: this.veinMap, emissive: '#5ad8ff', emissiveIntensity: 0.9 });
+    const under = new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.8, color: '#b8b0d8', emissiveMap: rock.map, emissive: '#7a5ae8', emissiveIntensity: 1.1 });
+    this.isleMats = [mat, under];
+    const rootMat = new THREE.MeshStandardMaterial({ color: '#4a3a8a', emissive: '#7a5aff', emissiveIntensity: 0.6, roughness: 0.6 });
+    const pearlMat = (this.pearlMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#9af0ff').multiplyScalar(2.2), toneMapped: false }));
     this.islands = [];
     const defs = [[-0.22, f + 7.2, -8.5, 1.5, 1], [0.24, f + 4.4, -6.0, 1.15, 2], [0.05, f + 10.3, -10.5, 1.3, 3]];
     for (const [fx, y, z, s, seed] of defs) {
@@ -101,18 +139,27 @@ export class GlowmoonWorld extends RoomWorld {
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) { let yy = p.getY(i); if (yy > 0.15) yy = 0.15 + (yy - 0.15) * 0.15; else yy = yy * 1.9 - Math.max(0, -yy) * 0.8; p.setY(i, yy); }
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, mat); m.scale.set(s, s * 0.8, s * 0.85); m.castShadow = true; m.receiveShadow = true;
+      const m = new THREE.Mesh(geo, [mat, under]); m.scale.set(s, s * 0.8, s * 0.85); m.castShadow = true; m.receiveShadow = true;
+      // two material groups: the top half gets veins, the underside gets the soft violet bounce
+      { const idx = geo.index, pp = geo.attributes.position; geo.clearGroups();
+        const tri = idx ? idx.count / 3 : pp.count / 3, top = [], bot = [];
+        for (let t = 0; t < tri; t++) { const a = idx ? idx.getX(t * 3) : t * 3; (pp.getY(a) > -0.05 ? top : bot).push(t); }
+        if (idx) { const arr = []; for (const t of top) arr.push(idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2)); for (const t of bot) arr.push(idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2)); geo.setIndex(arr); geo.addGroup(0, top.length * 3, 0); geo.addGroup(top.length * 3, bot.length * 3, 1); }
+        else { geo.addGroup(0, pp.count, 1); } }
       g.add(m);
       // glowing moss cap
       const cap = new THREE.Mesh(new THREE.CircleGeometry(s * 0.85, 24), new THREE.MeshStandardMaterial({ color: '#2a6a6a', emissive: '#2affd8', emissiveIntensity: 0.25, roughness: 0.9 }));
       cap.rotation.x = -Math.PI / 2; cap.position.y = 0.13 * s + 0.01; g.add(cap);
       // hanging root tendrils under the island
-      for (let k = 0; k < 5; k++) {
-        const a = rnd() * 6.3, r = rnd() * s * 0.5;
-        const len = 0.8 + rnd() * 1.8;
-        const pts = [new THREE.Vector3(Math.cos(a) * r, -s * 0.9, Math.sin(a) * r), new THREE.Vector3(Math.cos(a) * r * 1.2, -s * 0.9 - len * 0.5, Math.sin(a) * r * 1.2), new THREE.Vector3(Math.cos(a) * r * 0.9, -s * 0.9 - len, Math.sin(a) * r * 0.9)];
-        const { geo: vg } = vineGeometry(pts, 0.025, { segments: 10 });
-        g.add(new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#7a5aff' })));
+      for (let k = 0; k < 7; k++) {
+        const a = rnd() * 6.3, r = rnd() * s * 0.55;
+        const len = 0.6 + rnd() * 2.0, curl = (rnd() - 0.5) * 0.8;
+        const pts = [];
+        for (let q = 0; q <= 6; q++) { const u = q / 6; pts.push(new THREE.Vector3(Math.cos(a) * r * (1 + u * 0.3) + Math.sin(u * 4 + k) * curl * u, -s * 0.75 - u * len, Math.sin(a) * r * (1 + u * 0.3) + Math.cos(u * 3 + k) * curl * u * 0.6)); }
+        const { geo: vg } = vineGeometry(pts, 0.03 * (0.7 + rnd() * 0.6), { segments: 14 });
+        g.add(new THREE.Mesh(vg, rootMat));
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.045 + rnd() * 0.03, 8, 6), pearlMat);
+        pearl.position.copy(pts[6]); g.add(pearl);
       }
       g.position.set(fx * W, y, z);
       group.add(g);
@@ -134,12 +181,20 @@ export class GlowmoonWorld extends RoomWorld {
       const { geo, curve } = vineGeometry(pts, 0.05 + rnd() * 0.03, { segments: 16 });
       group.add(new THREE.Mesh(geo, stemMat));
       const col = new THREE.Color(bulbCols[i % bulbCols.length]);
-      const bm = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2, roughness: 0.3, transparent: true, opacity: 0.92 });
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22 + rnd() * 0.12, 16, 12), bm);
+      const bm = new THREE.MeshPhysicalMaterial({ color: col.clone().multiplyScalar(0.4), emissive: col, emissiveIntensity: 0.6, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.55, depthWrite: false });
+      const br = 0.22 + rnd() * 0.12;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(br, 20, 14), bm);
       const top = curve.getPoint(1);
-      bulb.position.copy(top); bulb.scale.y = 1.3;
+      bulb.position.copy(top); bulb.scale.y = 1.3; bulb.renderOrder = 3;
       group.add(bulb);
-      this.bulbs.push({ mat: bm, ph: rnd() * 6, base: 1.6 + rnd() });
+      // the glowing heart inside the bulb, and a soft halo around it
+      const core = new THREE.Mesh(new THREE.SphereGeometry(br * 0.42, 12, 8), new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.5).multiplyScalar(2.5), toneMapped: false }));
+      core.position.copy(top); core.position.y -= br * 0.15; group.add(core);
+      const halo = new THREE.Sprite(this.haloMat(col)); halo.scale.setScalar(br * 7); halo.position.copy(top); halo.renderOrder = 4; group.add(halo);
+      // a curled cap leaf over the bulb
+      const capL = new THREE.Mesh(new THREE.SphereGeometry(br * 1.15, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), stemMat);
+      capL.position.copy(top); capL.position.y += br * 0.55; group.add(capL);
+      this.bulbs.push({ mat: bm, halo: halo.material, core: core.material, col, ph: rnd() * 6, base: 1.6 + rnd() });
       if (h > 4.5) this.restSpots.push({ pos: top.clone().add(new THREE.Vector3(0, 0.25, 0)) });
     });
     // spiral coil ferns
@@ -153,7 +208,18 @@ export class GlowmoonWorld extends RoomWorld {
       const { geo } = vineGeometry(pts, 0.035, { segments: 40 });
       group.add(new THREE.Mesh(geo, coilMat));
     }
-    // glow grass and alien leaves
+    // bioluminescent grass: dark roots, glowing tips, in drifts of cyan and violet
+    const detail = this.engine?.quality?.detail ?? 1;
+    this.glowGrass = [['#0a0620', '#3ae8ff', 41], ['#0a0620', '#a07aff', 42]].map(([root, tip, seed]) => grassField(group, this.sway, {
+      count: [90, 220, 340][detail], seed, size: [0.16, 0.38], root, tip, unlit: true, hueVar: 0.06, lightVar: 0.3,
+      place: (r) => {
+        const x = (r() - 0.5) * (W - 0.4), z = -0.5 - r() * (D - 1.0);
+        const drift = Math.sin(x * 0.9 + z * 0.35 + seed) * Math.cos(z * 0.5 - x * 0.3);
+        if ((seed === 41 ? drift : -drift) < -0.1 && r() < 0.85) return null;
+        if (Math.hypot(x + 0.02 * W, z + 8.6) < 1.2) return null;
+        return { x, y: f, z };
+      },
+    }));
     const fo = new Foliage(this.sway, { seed: 51, emissive: '#7a6aff' });
     for (let i = 0; i < 80; i++) {
       const x = (rnd() - 0.5) * (W - 0.4), z = -0.6 - rnd() * (D - 1.2);
@@ -170,13 +236,14 @@ export class GlowmoonWorld extends RoomWorld {
     for (let i = 0; i < 6; i++) {
       const x = (rnd() - 0.5) * W * 0.85, z = -2 - rnd() * (D - 3);
       const col = new THREE.Color(crysCols[i % 3]);
-      const cm = new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, roughness: 0.1, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.85 });
-      for (let k = 0; k < 4; k++) {
-        const h = 0.3 + rnd() * 0.7;
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.09 + rnd() * 0.05, h, 6), cm);
-        c.position.set(x + (rnd() - 0.5) * 0.4, f + h / 2 - 0.05, z + (rnd() - 0.5) * 0.4); c.rotation.set((rnd() - 0.5) * 0.7, rnd() * 3, (rnd() - 0.5) * 0.7);
+      const cm = facetGlow(new THREE.MeshPhysicalMaterial({ color: col.clone().multiplyScalar(0.5), emissive: col, emissiveIntensity: 1.1, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.9 }));
+      for (let k = 0; k < 5; k++) {
+        const h = 0.3 + rnd() * 0.8, r = 0.06 + rnd() * 0.06;
+        const c = new THREE.Mesh(crystalGeometry(r, h), cm);
+        c.position.set(x + (rnd() - 0.5) * 0.4, f - 0.05, z + (rnd() - 0.5) * 0.4); c.rotation.set((rnd() - 0.5) * 0.9, rnd() * 3, (rnd() - 0.5) * 0.9);
         group.add(c);
       }
+      const halo = new THREE.Sprite(this.haloMat(col)); halo.material.opacity = 0.35; halo.scale.setScalar(1.6); halo.position.set(x, f + 0.35, z); group.add(halo);
     }
   }
 
@@ -185,9 +252,12 @@ export class GlowmoonWorld extends RoomWorld {
     const base = new THREE.Mesh(rockGeometry(77, { detail: 2, flat: 0.2 }), new THREE.MeshStandardMaterial({ color: '#3a2e58', roughness: 0.8 }));
     base.scale.set(1.0, 0.5, 0.9); base.position.set(x, f + 0.2, z); base.castShadow = true;
     group.add(base);
-    this.crystalMat = new THREE.MeshPhysicalMaterial({ color: '#a890ff', emissive: '#7a5aff', emissiveIntensity: 1.5, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.9 });
-    const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), this.crystalMat);
-    cr.scale.set(0.7, 2.6, 0.7); cr.position.set(x, f + 2.2, z);
+    this.crystalMat = facetGlow(new THREE.MeshPhysicalMaterial({ color: '#6a58b0', emissive: '#8a6aff', emissiveIntensity: 1.5, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.92 }));
+    const cr = new THREE.Mesh(crystalGeometry(0.42, 2.6, true), this.crystalMat);
+    cr.position.set(x, f + 2.2, z);
+    // satellite shards around the base
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.4, h = 0.5 + (i % 3) * 0.3; const sh = new THREE.Mesh(crystalGeometry(0.1 + (i % 2) * 0.05, h), this.crystalMat); sh.position.set(x + Math.cos(a) * 0.7, f + 0.25, z + Math.sin(a) * 0.55); sh.rotation.set(Math.sin(a) * 0.5, a, -Math.cos(a) * 0.5); group.add(sh); }
+    const ch = new THREE.Sprite(this.haloMat(new THREE.Color('#9a7aff'))); ch.scale.setScalar(4.5); ch.position.set(x, f + 2.2, z); ch.material.opacity = 0.5; group.add(ch); this.crystalHalo = ch;
     group.add(cr);
     this.crystal = cr;
     this.crystalTop = new THREE.Vector3(x, f + 3.4, z);
@@ -222,7 +292,12 @@ export class GlowmoonWorld extends RoomWorld {
       isl.group.rotation.y = Math.sin(t * 0.1 + isl.ph) * 0.1;
     }
     for (const s of this.restSpots || []) if (s.island) s.pos.y = s.island.group.position.y + s.island.top;
-    for (const b of this.bulbs || []) b.mat.emissiveIntensity = (b.base + Math.sin(t * 1.2 + b.ph) * 0.6) * L.glow;
+    for (const b of this.bulbs || []) {
+      const k = (b.base + Math.sin(t * 1.2 + b.ph) * 0.6) * L.glow;
+      b.mat.emissiveIntensity = k * 0.35;
+      b.halo.opacity = Math.min(1, 0.18 + k * 0.22);
+      b.core.color.copy(b.col).lerp(_white, 0.5).multiplyScalar(0.6 + k * 1.1);
+    }
     this.veinMat.emissiveIntensity = (0.6 + Math.sin(t * 0.6) * 0.25) * L.veins;
     // crystal hums; rings orbit
     this.crystalHum = Math.max(0, this.crystalHum - dt * 0.8);
@@ -241,6 +316,7 @@ export class GlowmoonWorld extends RoomWorld {
     this.skyMat?.color.copy(L.skyTint);
     if (this.motes) this.motes.uniforms.uLight.value = 0.5 + L.glow * 0.6;
     this.pulseMats?.forEach((m) => (m.emissiveIntensity = 0.25 + L.glow * 0.5));
+    this.glowGrass?.forEach((g) => g.material.color.setScalar(0.3 + L.glow * 0.5));
   }
 
   /* ------------------------------------------------------------ spores (food) */
