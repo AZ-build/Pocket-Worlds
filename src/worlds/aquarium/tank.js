@@ -69,9 +69,43 @@ export function buildSand(W, H, D, sandHeight) {
   // world-space UVs so texel density stays constant
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 5, pos.getZ(i) / 5);
-  const mat = underwater(new THREE.MeshStandardMaterial({
+  const sandMat = new THREE.MeshStandardMaterial({
     map, color: '#f2dcb6', normalMap: normal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95, metalness: 0,
-  }), { causticAmount: 1.7 });
+  });
+  // Real aquarium sand: soft current ripples, a finer second grain, and patchy
+  // colour (darker damp hollows, paler crests, scattered dark grains). All in
+  // the shader from the existing textures, so no extra memory.
+  sandMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        float sHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(sHash(i), sHash(i + vec2(1, 0)), f.x), mix(sHash(i + vec2(0, 1)), sHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 sw = vMapUv * 5.0;                      // world x/z
+        float big = sNoise(sw * 0.35) * 0.6 + sNoise(sw * 0.9) * 0.4;
+        // finer grain: sample the sand texture again at another scale and angle
+        vec3 fine = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 3.7).rgb;
+        diffuseColor.rgb *= mix(vec3(1.0), fine * 1.25, 0.35);
+        diffuseColor.rgb *= 0.86 + 0.22 * big;      // damp hollows / pale patches
+        float speck = step(0.985, sHash(floor(sw * 38.0)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.45, 0.4, 0.36), speck * 0.8);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec2 sw2 = vMapUv * 5.0;
+          float warp = sNoise(sw2 * 0.5) * 3.0;
+          float ph = sw2.x * 2.6 + sw2.y * 0.9 + warp;
+          // asymmetric ripples: gentle up-current face, steeper lee
+          float r = sin(ph) + 0.35 * sin(2.0 * ph + 0.8);
+          float amp = 0.34 * smoothstep(0.15, 0.6, sNoise(sw2 * 0.3 + 7.0));
+          vec3 rn = normalize(vec3(-r * amp * 2.6, 1.0, -r * amp * 0.9));
+          vec3 vrn = normalize((viewMatrix * vec4(rn, 0.0)).xyz);
+          vec3 vup = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          normal = normalize(normal + (vrn - vup));
+          diffuseColor.rgb *= 1.0 + 0.06 * r * amp * 4.0;
+        }`);
+  };
+  const mat = underwater(sandMat, { causticAmount: 1.7 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'sand';
