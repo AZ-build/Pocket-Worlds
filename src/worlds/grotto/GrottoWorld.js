@@ -14,6 +14,19 @@ import { grassField, leafLitter } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 
+/** a hanging root: thick where it leaves the ceiling, thinning to a hair at the tip, with knobbly variation */
+function taperedRoot(pts, r0, segments = 24) {
+  const { geo, curve } = vineGeometry(pts, 1, { radial: 6, segments });
+  const P = geo.attributes.position, N = geo.attributes.normal;
+  for (let v = 0; v < P.count; v++) {
+    const u = Math.floor(v / 7) / segments, c = curve.getPointAt(Math.min(1, u));
+    const r = r0 * (1 - u * 0.88) * (1 + Math.sin(u * 40) * 0.08);
+    P.setXYZ(v, c.x + N.getX(v) * r, c.y + N.getY(v) * r, c.z + N.getZ(v) * r);
+  }
+  geo.computeVertexNormals();
+  return { geo, curve };
+}
+
 let _mushTex = null;
 /** shared mushroom textures (greyscale, tinted by material colour): cap streaks, gill fans, fibrous stem */
 function mushroomTextures() {
@@ -305,15 +318,22 @@ export class GrottoWorld extends RoomWorld {
       const m = new THREE.Mesh(geo, rootMat); m.castShadow = true; group.add(m);
     }
     // thin hanging roots from the ceiling, swaying, some strung with fairy lights
-    const hangMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#8a7058', roughness: 0.9 }), this.sway, { amount: 0.8, freq: 0.5, useAttr: true });
+    const hangMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#9a7a5c', normalMap: barkTextures().normal, roughness: 0.85, emissive: '#4a3424', emissiveIntensity: 0.45 }), this.sway, { amount: 0.8, freq: 0.5, useAttr: true });
     const fo = new Foliage(this.sway, { seed: 23 });
     const bulbs = [];
     for (let i = 0; i < 9; i++) {
       const x = (rnd() - 0.5) * (W - 1), z = -2.5 - rnd() * (D - 4), len = 2 + rnd() * 3.5;
       const pts = [];
       for (let k = 0; k <= 6; k++) pts.push(new THREE.Vector3(x + Math.sin(k * 1.4 + i) * 0.15, H / 2 + 0.1 - (k / 6) * len, z + Math.cos(k + i) * 0.1));
-      const { geo, curve } = vineGeometry(pts, 0.03 + rnd() * 0.03);
+      const r0 = 0.08 + rnd() * 0.05;
+      const { geo, curve } = taperedRoot(pts, r0);
       group.add(new THREE.Mesh(geo, hangMat));
+      // a few fine rootlets splitting off
+      for (let k = 0; k < 3; k++) {
+        const u = 0.3 + k * 0.2 + rnd() * 0.1, p0 = curve.getPointAt(u), a = rnd() * 6.3, l = 0.4 + rnd() * 0.5;
+        const rp = [p0, p0.clone().add(new THREE.Vector3(Math.cos(a) * l * 0.4, -l * 0.4, Math.sin(a) * l * 0.3)), p0.clone().add(new THREE.Vector3(Math.cos(a) * l * 0.6, -l, Math.sin(a) * l * 0.45))];
+        group.add(new THREE.Mesh(taperedRoot(rp, r0 * 0.35, 8).geo, hangMat));
+      }
       for (let k = 2; k < 8; k += 2) fo.leaf('fern', curve.getPointAt(k / 8), rnd() * 6.3, Math.PI * 0.6, 0.3 + rnd() * 0.2, '#7a9a4a');
       if (i % 2 === 0) for (let k = 1; k <= 5; k++) bulbs.push(curve.getPointAt(k / 5.5).clone());
     }

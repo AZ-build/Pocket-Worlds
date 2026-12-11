@@ -73,12 +73,12 @@ export function heartwoodTextures() {
       const ridge = 1 - Math.abs(Math.sin(u * Math.PI * 7));
       fib[i] = fibre;
       const pocket = Math.max(0, g3[i] - 0.6) * 2.5; // rotted hollows
-      h[i] = ridge * 0.3 + fibre * 0.14 + f[i] * 0.56 - pocket * 0.6;
+      h[i] = ridge * 0.3 + fibre * 0.06 + f[i] * 0.64 - pocket * 0.6;
     }
     const lo = hex('#5e4a3a'), mid = hex('#957a60'), hi = hex('#c8b090'), rot = hex('#33261c'), moss = hex('#5a7a2c');
     return fromField(n, h, (i, v) => {
       const c = lo.clone().lerp(mid, THREE.MathUtils.clamp(v * 1.4, 0, 1)).lerp(hi, THREE.MathUtils.clamp((v - 0.55) * 2, 0, 1));
-      c.multiplyScalar(0.88 + fib[i] * 0.18);
+      c.multiplyScalar(0.95 + fib[i] * 0.07);
       const pocket = Math.max(0, g3[i] - 0.6) * 2.5;
       if (pocket > 0) c.lerp(rot, Math.min(1, pocket * 1.2));
       if (g2[i] > 0.66) c.lerp(moss, Math.min(0.8, (g2[i] - 0.66) * 3));
