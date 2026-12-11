@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomWorld } from '../common/RoomWorld.js';
-import { plankTextures, stoneTextures, canvas, toTex } from '../common/tex.js';
+import { plankTextures, stoneTextures, ashlarTextures, canvas, toTex } from '../common/tex.js';
 import { Motes, buildShafts } from '../common/Particles.js';
 import { flameUniforms, flameMaterial, flameMesh, candle } from '../common/fire.js';
 import { Ambience } from '../common/Ambience.js';
@@ -72,6 +72,7 @@ export class DenWorld extends RoomWorld {
         { x: W / 4 + 0.2, z: -D + 1.7, r: 2.0 },
         { x: P.hearth.x, z: P.hearth.z + 0.4, r: 1.2 },
         { x: -W / 2 + 0.5, z: -9.5, r: 0.6 },
+        { x: -W / 2 + 0.55, z: -D + 2.7, r: 0.9 },
       ],
       hearthFront: new THREE.Vector3(P.hearth.x + 0.2, f, P.hearth.z + 2.6),
       hoardTop: new THREE.Vector3(P.hoard.x - 0.1, P.hoard.y + 0.55, P.hoard.z + 0.3),
@@ -84,26 +85,29 @@ export class DenWorld extends RoomWorld {
   relayout() { this.dragon?.relayout(this.nav); }
 
   _buildShell(W, H, D, group, f) {
-    const brick = stoneTextures({ key: 'denBrick', lo: '#5a4a3e', hi: '#a08a74', bricks: true, mortar: '#2a201a' });
-    const flag = stoneTextures({ key: 'denFlag', lo: '#4a4038', hi: '#8a7a68', bricks: true, mortar: '#211a15' });
+    const brick = ashlarTextures({ key: 'denWall', lo: '#6a5a4c', hi: '#b8a48c', mortar: '#2e241c', rows: [7, 9], cols: [2, 4], warm: 0.12, seed: 7 });
+    const flag = ashlarTextures({ key: 'denFloor', lo: '#55493e', hi: '#9a8a76', mortar: '#1e1712', rows: [3, 4], cols: [2, 3], warm: 0.06, seed: 8 });
+    this.wallMats = [];
     const wallMap = brick.map.clone(); wallMap.needsUpdate = true;
     const mk = (w, h, map, normal, rep) => {
       const m = map.clone(); m.needsUpdate = true; m.repeat.set(rep[0], rep[1]);
       const n = normal.clone(); n.needsUpdate = true; n.repeat.set(rep[0], rep[1]);
-      return new THREE.MeshStandardMaterial({ map: m, normalMap: n, roughness: 0.92, color: '#e8dcd0' });
+      const mat = new THREE.MeshStandardMaterial({ map: m, normalMap: n, roughness: 0.92, color: '#e8dcd0', emissiveMap: m, emissive: '#000000' });
+      this.wallMats.push(mat);
+      return mat;
     };
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mk(W, D, flag.map, flag.normal, [W / 3.2, D / 3.2]));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mk(W, D, flag.map, flag.normal, [W / 5, D / 5]));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, f, -D / 2);
     group.add(floor);
     // floor slab cross-section at the glass
     const slab = new THREE.Mesh(new THREE.PlaneGeometry(W, f + H / 2), mk(W, 1, brick.map, brick.normal, [W / 2.5, 0.5]));
     slab.position.set(0, (f - H / 2) / 2, -0.15);
     group.add(slab);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mk(W, H, brick.map, brick.normal, [W / 2.6, H / 2.6]));
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mk(W, H, brick.map, brick.normal, [W / 4.5, H / 4.5]));
     back.position.set(0, 0, -D);
     group.add(back);
     for (const s of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(D, H), mk(D, H, brick.map, brick.normal, [D / 2.6, H / 2.6]));
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(D, H), mk(D, H, brick.map, brick.normal, [D / 4.5, H / 4.5]));
       wall.rotation.y = -s * Math.PI / 2; wall.position.set(s * W / 2, 0, -D / 2);
       group.add(wall);
     }
@@ -178,8 +182,11 @@ export class DenWorld extends RoomWorld {
   }
 
   _buildFireplace(group, P, f, D) {
-    const stone = stoneTextures({ key: 'denHearth', lo: '#4a423c', hi: '#9a8e82', bricks: true, mortar: '#1e1814' });
-    const mat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d8cfc4' });
+    const stone = ashlarTextures({ key: 'denHearth', lo: '#5a5048', hi: '#aa9c8c', mortar: '#1e1814', rows: [5, 6], cols: [2, 3], seed: 9 });
+    const sm = stone.map.clone(); sm.needsUpdate = true; sm.repeat.set(0.5, 0.5);
+    const sn = stone.normal.clone(); sn.needsUpdate = true; sn.repeat.set(0.5, 0.5);
+    const mat = new THREE.MeshStandardMaterial({ map: sm, normalMap: sn, roughness: 0.9, color: '#d8cfc4', emissiveMap: sm, emissive: '#000000' });
+    this.wallMats.push(mat);
     const fw = P.fireW, fh = P.fireH, x = P.hearth.x, z = -D;
     const g = new THREE.Group();
     // surround: two pillars, a lintel, chimney breast
@@ -193,7 +200,11 @@ export class DenWorld extends RoomWorld {
     const mantel = new THREE.Mesh(new THREE.BoxGeometry(fw + pillarW * 2 + 0.6, 0.16, depth + 0.4), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.7 }));
     mantel.position.set(x, f + fh + 0.93, z + depth / 2 + 0.15); g.add(mantel);
     this.mantelY = f + fh + 1.01; this.mantelZ = z + depth / 2 + 0.25;
-    const breast = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.6, 30, 0.8), mat);
+    const bm = stone.map.clone(); bm.needsUpdate = true; bm.repeat.set((fw + 0.6) / 4, 30 / 4);
+    const bn = stone.normal.clone(); bn.needsUpdate = true; bn.repeat.set((fw + 0.6) / 4, 30 / 4);
+    const breastMat = new THREE.MeshStandardMaterial({ map: bm, normalMap: bn, roughness: 0.9, color: '#c8bcb0', emissiveMap: bm, emissive: '#000000' });
+    this.wallMats.push(breastMat);
+    const breast = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.6, 30, 0.8), breastMat);
     breast.position.set(x, f + fh + 1 + 15, z + 0.4); g.add(breast);
     // the dark firebox and soot-stained back
     const box = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ color: '#120a06', roughness: 1 }));
@@ -222,9 +233,12 @@ export class DenWorld extends RoomWorld {
 
   _buildHoard(group, P, f, rnd) {
     const W = this.W, D = this.D;
-    const stone = stoneTextures({ key: 'denLedge', lo: '#4e4238', hi: '#9a8a78', bricks: true, mortar: '#231b16' });
+    const stone = ashlarTextures({ key: 'denHearth', lo: '#5a5048', hi: '#aa9c8c', mortar: '#1e1814', rows: [5, 6], cols: [2, 3], seed: 9 });
     const lw = W / 2 - P.ledge.x0, ld = P.ledge.z0 + D, lh = P.ledge.y - f;
-    const lm = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d8ccc0' });
+    const lmap = stone.map.clone(); lmap.needsUpdate = true; lmap.repeat.set(0.6, 0.6);
+    const lnor = stone.normal.clone(); lnor.needsUpdate = true; lnor.repeat.set(0.6, 0.6);
+    const lm = new THREE.MeshStandardMaterial({ map: lmap, normalMap: lnor, roughness: 0.9, color: '#d8ccc0', emissiveMap: lmap, emissive: '#000000' });
+    this.wallMats.push(lm);
     const block = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, ld), lm);
     block.position.set(P.ledge.x0 + lw / 2, f + lh / 2, -D + ld / 2); block.castShadow = true; block.receiveShadow = true;
     group.add(block);
@@ -355,6 +369,59 @@ export class DenWorld extends RoomWorld {
     // mantel trinkets: a little hourglass and a skull-free bowl of acorns
     const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.32, 14), new THREE.MeshPhysicalMaterial({ color: '#a8d0c0', roughness: 0.1, transparent: true, opacity: 0.5 }));
     jar.position.set(P.hearth.x + 0.4, this.mantelY + 0.16, this.mantelZ); group.add(jar);
+    // a stack of split logs by the wall, end grain showing
+    const endC = canvas(128, 128); {
+      const g = endC.getContext('2d');
+      g.fillStyle = '#b08a5a'; g.beginPath(); g.arc(64, 64, 64, 0, 7); g.fill();
+      for (let i = 1; i < 12; i++) { g.strokeStyle = `rgba(110,70,40,${0.25 + Math.random() * 0.25})`; g.lineWidth = 1.5; g.beginPath(); g.arc(64 + Math.random() * 2, 64, i * 5, 0, 7); g.stroke(); }
+      g.strokeStyle = '#4a2e1a'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke();
+    }
+    const endMat = new THREE.MeshStandardMaterial({ map: toTex(endC, { repeat: false }), roughness: 0.9 });
+    const barkMat = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.95, map: plankTextures('#6a4a30').map });
+    const logGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.3, 12);
+    const lx0 = -W / 2 + 0.55, lz0 = -D + 2.7;
+    for (const [row, n] of [[0, 3], [1, 2], [2, 1]]) {
+      for (let i = 0; i < n; i++) {
+        const log = new THREE.Mesh(logGeo, [barkMat, endMat, endMat]);
+        log.rotation.x = Math.PI / 2; log.rotation.y = (rnd() - 0.5) * 0.12;
+        log.position.set(lx0 + (i - (n - 1) / 2) * 0.41, f + 0.2 + row * 0.35, lz0 + (rnd() - 0.5) * 0.15);
+        log.castShadow = log.receiveShadow = true; group.add(log);
+      }
+    }
+    // iron wall sconces with candles, each throwing a soft pool of light on the stone
+    const iron = new THREE.MeshStandardMaterial({ color: '#2a2622', metalness: 0.6, roughness: 0.5 });
+    const poolC = canvas(128, 128); {
+      const g = poolC.getContext('2d'); const rg = g.createRadialGradient(64, 54, 0, 64, 64, 64);
+      rg.addColorStop(0, 'rgba(255,200,140,0.9)'); rg.addColorStop(0.35, 'rgba(255,160,90,0.35)'); rg.addColorStop(1, 'rgba(255,140,60,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    }
+    this.poolMat = new THREE.MeshBasicMaterial({ map: toTex(poolC, { repeat: false }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const sconces = [
+      { p: new THREE.Vector3(W / 2 - 0.9, f + 6.0, -D + 0.02), n: new THREE.Vector3(0, 0, 1) },
+      { p: new THREE.Vector3(P.hearth.x - P.fireW / 2 - 0.9, f + 4.6, -D + 0.02), n: new THREE.Vector3(0, 0, 1) },
+      { p: new THREE.Vector3(W / 2 - 0.02, f + 5.2, -4.2), n: new THREE.Vector3(-1, 0, 0) },
+    ];
+    for (const { p, n } of sconces) {
+      const g = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.04), iron); plate.position.z = 0.02; g.add(plate);
+      const arm = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.02, 6, 16, Math.PI / 2), iron); arm.rotation.y = Math.PI / 2; arm.position.set(0, -0.02, 0.2); arm.rotation.z = Math.PI; g.add(arm);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.06, 12), iron); cup.position.set(0, 0.16, 0.38); g.add(cup);
+      const c = candle(cmat, waxMat, { r: 0.05, h: 0.26, seed: 40 + g.id }); c.position.set(0, 0.19, 0.38); g.add(c);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), this.poolMat); pool.position.set(0, 0.35, 0.03); pool.renderOrder = 2; pool.userData.noShadow = true; g.add(pool);
+      g.position.copy(p); g.lookAt(p.clone().add(n));
+      group.add(g);
+    }
+    // bundles of drying herbs hanging under the perch beam
+    const herbCols = ['#6a7a3a', '#7a6a3a', '#5a6a4a', '#8a5a5a'];
+    for (let i = 0; i < 5; i++) {
+      const x = -W / 2 + 1.2 + i * ((W - 2.4) / 4) + (rnd() - 0.5) * 0.3, drop = 0.35 + rnd() * 0.3;
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, drop, 4), new THREE.MeshBasicMaterial({ color: '#3a3020' }));
+      str.position.set(x, P.beam.y - 0.22 - drop / 2, P.beam.z); group.add(str);
+      const bundle = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 8, 1, true), new THREE.MeshStandardMaterial({ color: herbCols[i % 4], roughness: 0.9, side: THREE.DoubleSide }));
+      bundle.position.set(x, P.beam.y - 0.22 - drop - 0.22, P.beam.z); bundle.castShadow = true; group.add(bundle);
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 4, 10), new THREE.MeshStandardMaterial({ color: '#a8402a' }));
+      tie.rotation.x = Math.PI / 2; tie.position.set(x, P.beam.y - 0.22 - drop + 0.02, P.beam.z); group.add(tie);
+    }
     // yarn ball toy
     const Y = this.yarn;
     if (!Y.mesh) {
@@ -390,6 +457,8 @@ export class DenWorld extends RoomWorld {
     this.sun.intensity = L.sunI * (0.3 + this.fire * 0.9) * flick;
     if (this.fireLight) this.fireLight.intensity = (3 + L.night * 5) * this.fire * flick;
     this.coalMat.emissiveIntensity = 0.6 + this.fire * 1.4 * flick;
+    // firelight bouncing around the stone room (a hemisphere light can't do this)
+    if (this.wallMats) { const b = (L.bounce ?? 0.15) + this.fire * flick * 0.12; for (const m of this.wallMats) m.emissive.setRGB(1.0, 0.74, 0.52).multiplyScalar(b); }
     this.candleU.uI.value = 0.85 + Math.sin(t * 9) * 0.05;
     this.flash.intensity *= Math.exp(-dt * 6);
     this.embers?.update(t); this.dust?.update(t);
@@ -408,6 +477,7 @@ export class DenWorld extends RoomWorld {
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.dust) this.dust.uniforms.uLight.value = 0.4 + (1 - L.night) * 0.6;
     if (this.chandLight) this.chandLight.intensity = L.candles * 3;
+    if (this.poolMat) this.poolMat.opacity = 0.25 + L.candles * 0.45;
     this.potionMats?.forEach((m) => (m.emissiveIntensity = 0.5 + L.night * 1.4));
   }
 

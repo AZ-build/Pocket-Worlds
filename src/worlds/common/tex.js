@@ -87,6 +87,57 @@ export function heartwoodTextures() {
   });
 }
 
+/** irregular dressed stone blocks (castle walls, flagstones): varied sizes, rounded arrises, deep mortar, per-block colour */
+export function ashlarTextures({ key = 'ashlar', lo = '#5a5048', hi = '#a89a88', mortar = '#2a221c', rows = [6, 9], cols = [2.5, 5], warm = 0.08, seed = 5, moss = null } = {}) {
+  return cached(key, () => {
+    const n = 512;
+    const rnd = mulberry32(seed);
+    const f = fbmField(n, { octaves: 6, base: 6, seed: seed + 100, persistence: 0.55 });
+    const g2 = fbmField(n, { octaves: 3, base: 3, seed: seed + 101 });
+    // rows of random height that tile exactly
+    const nr = rows[0] + Math.floor(rnd() * (rows[1] - rows[0] + 1));
+    let hs = Array.from({ length: nr }, () => 0.55 + rnd() * 0.9); const hsum = hs.reduce((a, b) => a + b, 0); hs = hs.map((v) => (v / hsum) * n);
+    const rowY = [0]; for (const v of hs) rowY.push(rowY[rowY.length - 1] + v);
+    const rowsB = hs.map(() => {
+      const nc = Math.max(2, Math.round(cols[0] + rnd() * (cols[1] - cols[0])));
+      let ws = Array.from({ length: nc }, () => 0.35 + rnd() * 1.3); const ws0 = ws.reduce((a, b) => a + b, 0); ws = ws.map((v) => (v / ws0) * n);
+      const xs = [0]; for (const v of ws) xs.push(xs[xs.length - 1] + v);
+      const off = rnd() * n;
+      return { xs, off, tint: ws.map(() => [0.75 + rnd() * 0.45, (rnd() - 0.5) * warm]) };
+    });
+    const h = new Float32Array(n * n), info = new Float32Array(n * n * 2), mort = new Uint8Array(n * n);
+    let r = 0;
+    for (let y = 0; y < n; y++) {
+      while (y >= rowY[r + 1]) r++;
+      const R = rowsB[r], ly = Math.min(y - rowY[r], rowY[r + 1] - y);
+      let c = 0;
+      for (let x = 0; x < n; x++) {
+        const i = y * n + x;
+        const xx = (x + R.off) % n;
+        while (c > 0 && xx < R.xs[c]) c--;
+        while (xx >= R.xs[c + 1]) c++;
+        const lx = Math.min(xx - R.xs[c], R.xs[c + 1] - xx);
+        const e = Math.min(lx, ly) + (f[i] - 0.5) * 6;
+        const bevel = THREE.MathUtils.smoothstep(e, 2, 10);
+        if (e < 2.5) mort[i] = 1;
+        h[i] = mort[i] ? 0.05 + f[i] * 0.1 : 0.35 + bevel * 0.45 + (f[i] - 0.5) * 0.35;
+        info[i * 2] = R.tint[c][0]; info[i * 2 + 1] = R.tint[c][1];
+      }
+    }
+    const L = hex(lo), Hh = hex(hi), M = hex(mortar), Mo = moss ? hex(moss) : null, c = new THREE.Color();
+    return fromField(n, h, (i, v) => {
+      if (mort[i]) c.copy(M).multiplyScalar(0.8 + f[i] * 0.5);
+      else {
+        c.copy(L).lerp(Hh, THREE.MathUtils.clamp(f[i] * 0.9 + (h[i] - 0.5) * 0.6, 0, 1)).multiplyScalar(info[i * 2]);
+        c.offsetHSL(info[i * 2 + 1] * 0.1, info[i * 2 + 1], 0);
+        if (g2[i] > 0.6) c.multiplyScalar(1 - (g2[i] - 0.6) * 0.8); // weathered stains
+      }
+      if (Mo && g2[i] < 0.3) c.lerp(Mo, Math.min(0.7, (0.3 - g2[i]) * 3.5) * (mort[i] ? 1 : 0.5));
+      return [Math.min(255, c.r * 255), Math.min(255, c.g * 255), Math.min(255, c.b * 255)];
+    }, 5);
+  });
+}
+
 export function plankTextures(tone = '#8a5a34') {
   return cached('planks' + tone, () => {
     const n = 256;

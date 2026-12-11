@@ -3,8 +3,8 @@
  * hoard of treasure, a cushion, shelves of books and potions, and a little
  * dragon who keeps the fire going, collects shiny things and naps on gold.
  */
-const night = { sun: '#ff9a4a', sunI: 1.6, sky: '#4a3a4a', ground: '#1c120c', hemiI: 0.7, fill: 0.15, bg: '#0c0806', exposure: 1.35, env: 0.35, bloom: 0.6, night: 1, window: '#1a2850', winI: 0.15, shafts: 0.0, candles: 1.0, stars: 1 };
-const day = { sun: '#ffb070', sunI: 1.4, sky: '#b8c4d8', ground: '#3a2a1c', hemiI: 1.05, fill: 0.35, bg: '#1a120c', exposure: 1.5, env: 0.5, bloom: 0.35, night: 0, window: '#cfe6ff', winI: 2.2, shafts: 0.45, candles: 0.55, stars: 0 };
+const night = { sun: '#ff9a4a', sunI: 1.6, sky: '#4a3a4a', ground: '#1c120c', hemiI: 0.7, fill: 0.15, bg: '#0c0806', exposure: 1.35, env: 0.35, bloom: 0.6, night: 1, window: '#1a2850', winI: 0.15, shafts: 0.0, candles: 1.0, stars: 1, bounce: 0.06 };
+const day = { sun: '#ffb070', sunI: 1.4, sky: '#b8c4d8', ground: '#3a2a1c', hemiI: 1.05, fill: 0.35, bg: '#1a120c', exposure: 1.5, env: 0.5, bloom: 0.35, night: 0, window: '#cfe6ff', winI: 2.2, shafts: 0.45, candles: 0.55, stars: 0, bounce: 0.14 };
 
 export const denConfig = {
   id: 'den',
