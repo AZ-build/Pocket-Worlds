@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomWorld } from '../common/RoomWorld.js';
-import { barkTextures, soilTextures, stoneTextures, canvas, toTex } from '../common/tex.js';
+import { barkTextures, heartwoodTextures, soilTextures, stoneTextures, canvas, toTex } from '../common/tex.js';
 import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
 import { swayMaterial } from '../common/sway.js';
 import { Motes, buildShafts } from '../common/Particles.js';
@@ -8,8 +8,50 @@ import { Ambience } from '../common/Ambience.js';
 import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { makePip } from './Pip.js';
+import { grassField, leafLitter } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+
+let _mushTex = null;
+/** shared mushroom textures (greyscale, tinted by material colour): cap streaks, gill fans, fibrous stem */
+function mushroomTextures() {
+  if (_mushTex) return _mushTex;
+  const rnd = mulberry32(77);
+  // cap: lathe uv.x runs around, uv.y runs from the underside, out over the rim, up to the crown
+  const c = canvas(256, 256), g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 256, 0, 0);
+  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.12, '#fff6ee'); grd.addColorStop(0.2, '#ffffff'); grd.addColorStop(0.55, '#e6dcd6'); grd.addColorStop(1, '#b8aaa4');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  // fine radial streaks running from crown to rim
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * 256, w = 0.5 + rnd() * 1.5, a = 0.04 + rnd() * 0.08;
+    g.fillStyle = rnd() < 0.5 ? `rgba(90,60,60,${a})` : `rgba(255,255,255,${a})`;
+    g.fillRect(x, 0, w, 256 * (0.5 + rnd() * 0.5));
+  }
+  // mottled blotches near the crown
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(80,50,50,${0.03 + rnd() * 0.05})`; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 110, 4 + rnd() * 14, 3 + rnd() * 8, 0, 0, 7); g.fill(); }
+  // a pale band right at the rim
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 256 * 0.8, 256, 256 * 0.06);
+  const cap = toTex(c);
+  // gills: fine radial lines on the underside ring
+  const gc = canvas(256, 256), gg = gc.getContext('2d');
+  gg.fillStyle = '#6a6a6a'; gg.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 180; i++) {
+    const a = (i / 180) * Math.PI * 2;
+    gg.strokeStyle = i % 3 ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,1)'; gg.lineWidth = 1;
+    gg.beginPath(); gg.moveTo(128 + Math.cos(a) * (i % 2 ? 50 : 30), 128 + Math.sin(a) * (i % 2 ? 50 : 30)); gg.lineTo(128 + Math.cos(a) * 128, 128 + Math.sin(a) * 128); gg.stroke();
+  }
+  const rg = gg.createRadialGradient(128, 128, 20, 128, 128, 128); rg.addColorStop(0, 'rgba(0,0,0,0.6)'); rg.addColorStop(0.4, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.2)');
+  gg.fillStyle = rg; gg.fillRect(0, 0, 256, 256);
+  const gills = toTex(gc, { repeat: false });
+  // stem: soft vertical fibres, slightly darker at the base
+  const sc = canvas(128, 256), sg = sc.getContext('2d');
+  const sgr = sg.createLinearGradient(0, 256, 0, 0); sgr.addColorStop(0, '#c8b8a8'); sgr.addColorStop(0.3, '#f4ece4'); sgr.addColorStop(1, '#ffffff');
+  sg.fillStyle = sgr; sg.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 120; i++) { sg.fillStyle = `rgba(120,100,90,${0.04 + rnd() * 0.07})`; sg.fillRect(rnd() * 128, rnd() * 256, 0.6 + rnd(), 20 + rnd() * 80); }
+  const stem = toTex(sc);
+  return (_mushTex = { cap, gills, stem });
+}
 
 const TREASURE_COLS = ['#e84a5a', '#4a9ae8', '#f2c84a', '#6ac86a', '#c87ae8', '#f2f2f2'];
 
@@ -54,6 +96,7 @@ export class GrottoWorld extends RoomWorld {
 
     this._buildShell(W, H, D, group, f, rnd);
     this._buildDoor(group, P, f, D);
+    this._buildGlowMoss(group, W, H, D, f, rnd);
     this._buildRoots(group, W, H, D, f, rnd);
     this._buildMushrooms(group, P, W, D, f, rnd);
     this._buildStump(group, P, f, rnd);
@@ -101,11 +144,16 @@ export class GrottoWorld extends RoomWorld {
   relayout() { this.pip?.relayout(this.nav); }
 
   _buildShell(W, H, D, group, f, rnd) {
-    const bark = barkTextures();
+    this.wallMats = [];
+    const bark = heartwoodTextures();
     const mk = (map, normal, rep, color) => {
       const m = map.clone(); m.needsUpdate = true; m.repeat.set(rep[0], rep[1]);
       const n = normal.clone(); n.needsUpdate = true; n.repeat.set(rep[0], rep[1]);
-      return new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.95, color });
+      // bounce light: the hollow is lit mostly by light bouncing around inside it, which
+      // a hemisphere light can't give a curved interior, so the bark glows faintly with its own colour
+      const mat = new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.9, color, emissiveMap: m, emissive: '#000000' });
+      this.wallMats.push(mat);
+      return mat;
     };
     // gently curved inner bark: walls bulge so it reads as the inside of a trunk
     const curvedWall = (w, h, bulge, segW = 30) => {
@@ -118,15 +166,16 @@ export class GrottoWorld extends RoomWorld {
       g.computeVertexNormals();
       return g;
     };
-    const back = new THREE.Mesh(curvedWall(W, H, 0.9), mk(bark.map, bark.normal, [W / 3, H / 3], '#f0dcc0'));
+    const back = new THREE.Mesh(curvedWall(W, H, 0.9), mk(bark.map, bark.normal, [W / 6, H / 6], new THREE.Color('#e8d8c4').multiplyScalar(1.35)));
     back.position.set(0, 0, -D); group.add(back);
     this.backWall = back;
     for (const s of [-1, 1]) {
-      const wall = new THREE.Mesh(curvedWall(D, H, 0.5), mk(bark.map, bark.normal, [D / 3, H / 3], '#e8d4b8'));
+      const wall = new THREE.Mesh(curvedWall(D, H, 0.5), mk(bark.map, bark.normal, [D / 6, H / 6], new THREE.Color('#dccab4').multiplyScalar(1.3)));
       wall.rotation.y = -s * Math.PI / 2; wall.position.set(s * W / 2, 0, -D / 2);
+      wall.material.side = THREE.DoubleSide;
       group.add(wall);
     }
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mk(bark.map, bark.normal, [W / 3, D / 3], '#9a8670'));
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mk(bark.map, bark.normal, [W / 6, D / 6], '#8a7660'));
     ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H / 2, -D / 2); group.add(ceil);
 
     // mossy floor
@@ -155,6 +204,50 @@ export class GrottoWorld extends RoomWorld {
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(W, edgeH), new THREE.MeshStandardMaterial({ map: toTex(ec, { repeat: false }), roughness: 1 }));
     edge.position.set(0, f - edgeH / 2, -0.15);
     group.add(edge);
+  }
+
+  _buildGlowMoss(group, W, H, D, f, rnd) {
+    // the hollow's namesake: cushions of moss creeping up the bark, speckled with
+    // tiny glowing lichen that brightens as night falls
+    const wallPoint = (side, a, b) => {
+      // a: 0..1 along the wall, b: height 0..1. Returns point on the inner bark surface + inward normal
+      if (side === 0) {
+        const x = (a - 0.5) * W, y = f + b * (H / 2 - f);
+        return [new THREE.Vector3(x, y, -D - Math.sin(a * Math.PI) * 0.9 + 0.06), new THREE.Vector3(0, 0, 1)];
+      }
+      const z = -D + a * D, y = f + b * (H / 2 - f);
+      return [new THREE.Vector3(side * (W / 2 + Math.sin(a * Math.PI) * 0.5 - 0.06), y, z), new THREE.Vector3(-side, 0, 0)];
+    };
+    const blob = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    const mossMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, normalMap: soilTextures().normal });
+    const dotMat = (this.lichenMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
+    const mossN = 480, dotN = 560;
+    const moss = new THREE.InstancedMesh(blob, mossMat, mossN), dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), dotMat, dotN);
+    const up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    const mossCols = ['#4a6a22', '#5d7f2a', '#3d5a1c', '#6f8a34'], dotCols = ['#7affd8', '#9affa0', '#5ae0ff', '#c8ff7a'];
+    let mi = 0, di = 0;
+    for (let k = 0; k < 22; k++) {
+      const side = [0, -1, 1][k % 3];
+      const a0 = 0.08 + rnd() * 0.84, b0 = Math.pow(rnd(), 3) * 0.3;
+      const bD = k % 2 ? rnd() * 0.5 : 0; // some lichen trails climb well above the moss
+      const nM = 14 + Math.floor(rnd() * 10), nD = 18 + Math.floor(rnd() * 14);
+      for (let i = 0; i < nM && mi < mossN; i++) {
+        const [p, n] = wallPoint(side, a0 + (rnd() - 0.5) * 0.12, Math.max(0, b0 + (rnd() - 0.5) * 0.12));
+        _q.setFromUnitVectors(up, n);
+        const r = 0.06 + rnd() * 0.12;
+        _m.compose(p, _q, _s.set(r * 1.6, r * 0.22, r * 1.2));
+        moss.setMatrixAt(mi, _m); moss.setColorAt(mi, c.set(mossCols[Math.floor(rnd() * 4)])); mi++;
+      }
+      for (let i = 0; i < nD && di < dotN; i++) {
+        const [p, n] = wallPoint(side, a0 + (rnd() - 0.5) * 0.16, Math.max(0, b0 + bD + (rnd() - 0.5) * 0.16));
+        p.addScaledVector(n, 0.04);
+        _m.compose(p, _q.identity(), _s.setScalar(0.012 + rnd() * 0.025));
+        dots.setMatrixAt(di, _m); dots.setColorAt(di, c.set(dotCols[k % 4]).multiplyScalar(0.7 + rnd() * 0.6)); di++;
+      }
+    }
+    moss.count = mi; dots.count = di;
+    moss.receiveShadow = true; moss.frustumCulled = dots.frustumCulled = false; dots.userData.noShadow = true;
+    group.add(moss, dots);
   }
 
   _buildDoor(group, P, f, D) {
@@ -188,8 +281,12 @@ export class GrottoWorld extends RoomWorld {
   }
 
   _buildRoots(group, W, H, D, f, rnd) {
-    const bark = barkTextures();
-    const rootMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: '#d8c0a0', roughness: 0.95 });
+    const hw = heartwoodTextures();
+    const rm = hw.map.clone(); rm.needsUpdate = true; rm.repeat.set(6, 1); rm.rotation = Math.PI / 2;
+    const rn = hw.normal.clone(); rn.needsUpdate = true; rn.repeat.set(6, 1); rn.rotation = Math.PI / 2;
+    const rootMat = new THREE.MeshStandardMaterial({ map: rm, normalMap: rn, color: '#d8c8b0', roughness: 0.85, emissiveMap: rm, emissive: '#000000' });
+    rootMat.userData.bounce = 1.3;
+    this.wallMats.push(rootMat);
     // big roots twisting down the corners of the hollow
     for (const [sx, sz] of [[-1, -D + 0.5], [1, -D + 0.5], [-1, -2.2], [1, -2.6]]) {
       const pts = [];
@@ -237,20 +334,21 @@ export class GrottoWorld extends RoomWorld {
     im.userData.noShadow = true; im.frustumCulled = false;
     this.fairy = im; group.add(im);
     this.fairyLight?.removeFromParent();
-    this.fairyLight = new THREE.PointLight('#ffd8a0', 0, 12, 1.4);
+    this.fairyLight = new THREE.PointLight('#ffd8a0', 0, 16, 1.2);
     this.fairyLight.position.set(0, H / 2 - 2, -6);
     group.add(this.fairyLight);
   }
 
   _mushroom(capR, h, color, glow, rnd) {
     const g = new THREE.Group();
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#efe4d0', roughness: 0.7, emissive: glow, emissiveIntensity: 0 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#efe4d0', map: mushroomTextures().stem, roughness: 0.7, emissive: glow, emissiveIntensity: 0 });
     const pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08), u * h)); }
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
     const lean = (rnd() - 0.5) * 0.12; stem.rotation.z = lean;
     g.add(stem);
-    const capMat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.5, emissive: glow, emissiveIntensity: 0.4, sheen: 0.5 });
+    const { cap: capTex, gills: gillTex } = mushroomTextures();
+    const capMat = new THREE.MeshPhysicalMaterial({ color, map: capTex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, emissive: glow, emissiveMap: capTex, emissiveIntensity: 0.4, sheen: 0.6, sheenColor: new THREE.Color(glow) });
     const cp = [];
     for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI / 2; cp.push(new THREE.Vector2(Math.sin(a) * capR * (1 + 0.06 * Math.sin(a * 6)), Math.cos(a) * capR * 0.55)); }
     cp.push(new THREE.Vector2(capR * 0.95, -0.05)); cp.push(new THREE.Vector2(capR * 0.2, -0.02));
@@ -258,7 +356,7 @@ export class GrottoWorld extends RoomWorld {
     cap.position.set(-Math.sin(lean) * h, h * Math.cos(lean) - 0.05, 0); cap.castShadow = true;
     g.add(cap);
     // gills underneath glow most
-    const gillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(1.6), side: THREE.DoubleSide, toneMapped: false });
+    const gillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(1.6), map: gillTex, side: THREE.DoubleSide, toneMapped: false });
     const gills = new THREE.Mesh(new THREE.RingGeometry(capR * 0.22, capR * 0.95, 32, 1), gillMat);
     gills.rotation.x = -Math.PI / 2; gills.position.copy(cap.position); gills.position.y -= 0.03;
     g.add(gills);
@@ -412,11 +510,24 @@ export class GrottoWorld extends RoomWorld {
   _buildFloorBits(group, P, W, D, f, rnd) {
     // ferns, grass and clover around the edges
     const fo = new Foliage(this.sway, { seed: 61 });
-    for (let i = 0; i < 70; i++) {
-      const edge = rnd() < 0.7;
-      const x = edge ? (rnd() < 0.5 ? -1 : 1) * (W / 2 - 0.3 - rnd() * 1.0) : (rnd() - 0.5) * (W - 1), z = -1.3 - rnd() * (D - 2);
-      fo.leaf('grass', new THREE.Vector3(x, f - 0.02, z), rnd() * 6.3, (rnd() - 0.5) * 0.4, 0.35 + rnd() * 0.5, new THREE.Color('#7aa84a').offsetHSL((rnd() - 0.5) * 0.05, 0, (rnd() - 0.5) * 0.15));
-    }
+    const detail = this.engine?.quality?.detail ?? 1;
+    const busy = (x, z) => Math.hypot(x - P.pond.x, (z - P.pond.z) / 0.75) < P.pondR + 0.2 || Math.hypot(x - P.cup.x, z - P.cup.z) < 1.4
+      || Math.hypot(x - P.stump.x, z - P.stump.z) < P.stumpR + 0.3 || Math.abs(x - P.door.x) < P.doorR && z < -D + 2.2;
+    grassField(group, this.sway, {
+      count: [300, 700, 1100][detail], seed: 31, size: [0.18, 0.42], root: '#1c2e12', tip: '#8cb850',
+      place: (r) => {
+        // thicker toward the walls, sparse in the open middle where Pip plays
+        const edge = r() < 0.65;
+        const x = edge ? (r() < 0.5 ? -1 : 1) * (W / 2 - 0.25 - Math.pow(r(), 1.5) * 1.6) : (r() - 0.5) * (W - 0.6);
+        const z = -0.4 - r() * (D - 0.8);
+        if (busy(x, z)) return null;
+        return { x, y: f, z, dry: r() < 0.08 };
+      },
+    });
+    leafLitter(group, {
+      count: [120, 280, 420][detail], seed: 32, colors: ['#8a5a2a', '#a8703a', '#6a4a24', '#c08a40', '#7a6a2a'],
+      place: (r) => { const x = (r() - 0.5) * (W - 0.4), z = -0.3 - r() * (D - 0.6); return busy(x, z) ? null : { x, y: f, z }; },
+    });
     for (const [x, z] of [[-W / 2 + 0.6, -9.4], [W / 2 - 0.5, -10.4], [-W / 2 + 0.5, -3.2], [P.door.x - P.doorR - 0.6, -D + 1.4], [W / 2 - 0.5, -2.0]]) {
       fo.clump('fern', new THREE.Vector3(x, f, z), { count: 7, size: [0.8, 1.3], tilt: [0.6, 1.1], color: '#8ab85a' });
     }
@@ -526,7 +637,9 @@ export class GrottoWorld extends RoomWorld {
     if (this.holeShafts) this.holeShafts.userData.uniforms.uI.value = L.shafts * 0.2;
     if (this.holeMat) this.holeMat.color.copy(L.door);
     if (this.dust) this.dust.uniforms.uLight.value = L.shafts;
-    if (this.fairyLight) this.fairyLight.intensity = L.fairy * 2.5;
+    if (this.fairyLight) this.fairyLight.intensity = L.fairy * 4.5;
+    if (this.lichenMat) this.lichenMat.color.setScalar(0.25 + L.mush * 1.6);
+    if (this.wallMats) for (const m of this.wallMats) m.emissive.setRGB(1.0, 0.78, 0.55).multiplyScalar((L.bounce ?? 0.2) * (m.userData.bounce || 1));
     if (this.spores) this.spores.uniforms.uLight.value = 0.3 + L.night * 0.7;
   }
 

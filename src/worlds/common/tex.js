@@ -54,6 +54,39 @@ export function barkTextures() {
   });
 }
 
+/** the inside of a hollow trunk: warm heartwood with long fibres, growth bands and soft rot pockets */
+export function heartwoodTextures() {
+  return cached('heartwood', () => {
+    const n = 512;
+    const f = fbmField(n, { octaves: 5, base: 5, seed: 91, persistence: 0.55 });
+    const g2 = fbmField(n, { octaves: 3, base: 2, seed: 92 });
+    const g3 = fbmField(n, { octaves: 4, base: 8, seed: 93 });
+    const h = new Float32Array(n * n), fib = new Float32Array(n * n);
+    const rnd = mulberry32(94);
+    const ph = Array.from({ length: 64 }, () => rnd());
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      const u = x / n + g2[i] * 0.18 + f[i] * 0.03;
+      // fine vertical fibres plus broader wandering ridges
+      const k = Math.floor(u * 64 * 3) & 63;
+      const fibre = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 70 + ph[k] * 6);
+      const ridge = 1 - Math.abs(Math.sin(u * Math.PI * 7));
+      fib[i] = fibre;
+      const pocket = Math.max(0, g3[i] - 0.6) * 2.5; // rotted hollows
+      h[i] = ridge * 0.3 + fibre * 0.14 + f[i] * 0.56 - pocket * 0.6;
+    }
+    const lo = hex('#5e4a3a'), mid = hex('#957a60'), hi = hex('#c8b090'), rot = hex('#33261c'), moss = hex('#5a7a2c');
+    return fromField(n, h, (i, v) => {
+      const c = lo.clone().lerp(mid, THREE.MathUtils.clamp(v * 1.4, 0, 1)).lerp(hi, THREE.MathUtils.clamp((v - 0.55) * 2, 0, 1));
+      c.multiplyScalar(0.88 + fib[i] * 0.18);
+      const pocket = Math.max(0, g3[i] - 0.6) * 2.5;
+      if (pocket > 0) c.lerp(rot, Math.min(1, pocket * 1.2));
+      if (g2[i] > 0.66) c.lerp(moss, Math.min(0.8, (g2[i] - 0.66) * 3));
+      return [c.r * 255, c.g * 255, c.b * 255];
+    }, 3.5);
+  });
+}
+
 export function plankTextures(tone = '#8a5a34') {
   return cached('planks' + tone, () => {
     const n = 256;
