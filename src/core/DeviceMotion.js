@@ -76,7 +76,9 @@ export class DeviceMotion {
         const res = await DOE.requestPermission();
         this.permission = res === 'granted' ? 'granted' : 'denied';
       } catch (e) {
-        this.permission = 'denied';
+        // iOS throws when the call isn't inside a real tap (e.g. pointerdown).
+        // That's not a "no" from the person, so stay askable and retry on the next tap.
+        this.permission = 'needed';
       }
     } else {
       this.permission = 'granted';

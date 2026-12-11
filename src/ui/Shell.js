@@ -34,6 +34,25 @@ export class Shell {
     this.el = {};
     this._build();
     engine.input.onAny(() => this._onAnyTouch());
+    // iOS only grants motion access inside a real tap (touchend/click), not on
+    // pointerdown, so ask from those events anywhere on the page.
+    const askMotion = () => this._askMotionFromTap();
+    window.addEventListener('touchend', askMotion, { capture: true, passive: true });
+    window.addEventListener('click', askMotion, { capture: true, passive: true });
+  }
+
+  async _askMotionFromTap() {
+    const m = this.engine.motion;
+    if (!this._permissionOnFirstTouch || !m.needsPermission || this._askingMotion) return;
+    this._askingMotion = true;
+    try {
+      const res = await m.requestPermission();
+      if (res !== 'needed') {
+        this._permissionOnFirstTouch = false;
+        if (res === 'granted') { m.recalibrate(); this.toast('Tilt is on'); }
+        else this.toast('Motion is off. Drag with two fingers to look around.');
+      }
+    } finally { this._askingMotion = false; }
   }
 
   save() { Persistence.saveSettings(this.settings); }
@@ -46,7 +65,10 @@ export class Shell {
     if (!this.settings.seenIntro) this._showIntro();
     else {
       this._wakeAudioOnFirstTouch = true;
-      if (this.engine.motion.needsPermission) this._permissionOnFirstTouch = true;
+      if (this.engine.motion.needsPermission) {
+        this._permissionOnFirstTouch = true;
+        if (!this._tiltHinted) { this._tiltHinted = true; setTimeout(() => { if (this.engine.motion.needsPermission) this.hint('Tap the screen to turn on tilt', 4200); }, 900); }
+      }
       this._dockIdle();
     }
     if (this.settings.keepAwake) this._wakeLock(true);
@@ -122,6 +144,7 @@ export class Shell {
     intro.querySelector('button').addEventListener('click', async () => {
       await this.engine.motion.requestPermission();
       this.engine.motion.recalibrate();
+      if (this.engine.motion.needsPermission) this._permissionOnFirstTouch = true;
       this.world.wakeAudio?.();
       intro.classList.add('hide');
       setTimeout(() => intro.remove(), 1200);
@@ -134,11 +157,6 @@ export class Shell {
   }
 
   async _onAnyTouch() {
-    if (this._permissionOnFirstTouch) {
-      this._permissionOnFirstTouch = false;
-      await this.engine.motion.requestPermission();
-      this.engine.motion.recalibrate();
-    }
     if (this._wakeAudioOnFirstTouch) { this._wakeAudioOnFirstTouch = false; this.world?.wakeAudio?.(); }
     if (this.settings.hideUI) return;
     this.el.dock.classList.remove('dim');
