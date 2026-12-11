@@ -95,5 +95,6 @@ export function clearScene(engine) {
   engine.renderer.toneMappingExposure = 1;
   if (engine.bloom) engine.bloom.strength = 0.35;
   engine.resetGrade?.();
+  engine.renderer.renderLists.dispose();
   engine.renderer.shadowMap.needsUpdate = true;
 }

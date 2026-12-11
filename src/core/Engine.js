@@ -18,11 +18,24 @@ export const QUALITY = {
   high: { dpr: 2.0, bloom: true, post: true, dof: true, msaa: 4, shadows: true, shadowSize: 2048, detail: 2 },
 };
 
+/**
+ * iPhones give a web page far less graphics memory than the hardware has, and
+ * drop the whole context when a page goes over. Budget for that: fewer MSAA
+ * samples and smaller shadow maps there (render targets are the big cost).
+ */
+export const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (IS_IOS) {
+  Object.assign(QUALITY.high, { msaa: 2, shadowSize: 1024 });
+  Object.assign(QUALITY.medium, { dpr: 1.5, msaa: 0, shadowSize: 1024 });
+}
+
 export class Engine {
   constructor(canvas, settings) {
     this.canvas = canvas;
     this.settings = settings;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false });
+    // the HDR post chain does its own anti-aliasing, so the screen buffer itself stays plain (saves a lot of memory)
+    const startQ = settings.quality === 'auto' || !QUALITY[settings.quality] ? null : QUALITY[settings.quality];
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: startQ ? !startQ.post : false, powerPreference: 'high-performance', alpha: false, stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -62,6 +75,7 @@ export class Engine {
     const cores = navigator.hardwareConcurrency || 4;
     const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     if (!mobile) return 'high';
+    if (IS_IOS) return 'medium';
     if (mem <= 2 || cores <= 4) return 'medium';
     return 'high';
   }

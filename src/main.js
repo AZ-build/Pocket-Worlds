@@ -43,7 +43,21 @@ function failCard(title, err, engine, shell) {
     shell = new Shell(document.getElementById('ui'), engine, settings);
     engine.ui = shell;
     engine.onFirstFrame = () => document.getElementById('boot')?.classList.add('done');
-    engine.onContextLost = () => failCard('Your phone ran out of graphics memory', new Error('The graphics context was lost. A lighter graphics setting usually fixes this.'), engine, shell);
+    engine.onContextLost = () => {
+      // step graphics down one notch and come straight back (once per session per notch)
+      const order = ['high', 'medium', 'low'];
+      const cur = engine.qualityName, next = order[order.indexOf(cur) + 1];
+      const key = 'pw-ctxlost-' + cur;
+      if (next && !sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        settings.quality = next; Persistence.saveSettings(settings);
+        loader.show('Lightening the graphics');
+        loader.set(0.3, 'Your phone ran short of graphics memory, so I switched to ' + next + ' quality.');
+        setTimeout(() => location.reload(), 1600);
+        return;
+      }
+      failCard('Your phone ran out of graphics memory', new Error('The graphics context was lost. A lighter graphics setting usually fixes this.'), engine, shell);
+    };
     window.__pw = { engine, shell, loader };
 
     /** build a world behind the loading card; resolves once it is on screen */
