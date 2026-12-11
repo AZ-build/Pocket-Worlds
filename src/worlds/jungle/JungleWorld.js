@@ -10,6 +10,7 @@ import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.j
 import { haptic } from '../../core/haptics.js';
 import { Lemur } from './Lemur.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
+import { Flutterers, FallingLeaves } from '../common/Flutter.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
@@ -79,6 +80,12 @@ export class JungleWorld extends RoomWorld {
     this.motes = new Motes(this.engine.quality.detail >= 1 ? 220 : 120, box, { color: '#fff4c8', size: 0.05, speed: 0.12, opacity: 0.5, rise: 0.05 });
     this.flies = new Motes(40, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f + 0.3, -D + 1), new THREE.Vector3(W / 2 - 0.5, 2, -1.5)), { color: '#d8ff7a', size: 0.12, speed: 0.25, blink: 1, opacity: 1, glow: 2.2 });
     this.scene.add(this.motes.points, this.flies.points);
+    // butterflies by day, settling on the red flowers now and then; leaves letting go of the canopy
+    const perches = [[W / 2 - 0.9, -6.4], [-W / 2 + 1.1, -8.2], [P.pool.x - 1.2, P.pool.z + 1.6]].map(([x, z]) => new THREE.Vector3(x, this.floorAt(x, z) + 1.0, z));
+    this.butterflies = new Flutterers(this.engine.quality.detail >= 1 ? 5 : 3, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.8, f + 0.8, -D + 2), new THREE.Vector3(W / 2 - 0.8, f + 5, -2)), { kind: 'monarch', size: 0.3, perches, seed: 3 });
+    group.add(this.butterflies.group);
+    this.leavesFalling = new FallingLeaves(6, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f, -D + 1), new THREE.Vector3(W / 2 - 0.5, H / 2 - 1.5, -1.5)), f);
+    group.add(this.leavesFalling.mesh);
 
     // sun from the upper left, through the leaves → dappled light
     this.sun.position.set(-0.45 * W - 3, H / 2 + 16, -3);
@@ -642,6 +649,8 @@ export class JungleWorld extends RoomWorld {
   tick(dt, t) {
     const L = this.lighting;
     if (this.motes) { this.motes.update(t); this.flies.update(t); }
+    this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
+    if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
     this.fallUniforms.uTime.value = t;
     this.waterNormal.offset.set(t * 0.02, t * 0.013);
     this._updateRope(dt);

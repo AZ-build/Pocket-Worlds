@@ -9,6 +9,7 @@ import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { makePip } from './Pip.js';
 import { bakeGroup } from '../common/bake.js';
+import { Flutterers } from '../common/Flutter.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
@@ -119,6 +120,10 @@ export class GrottoWorld extends RoomWorld {
     group.add(this.holeShafts);
 
     if (this.flies) this.scene.remove(this.flies.points, this.spores.points, this.dust.points);
+    // pale moths drifting around the hollow, resting on the mushroom caps and the lantern post
+    const mothPerches = [new THREE.Vector3(P.mush1.x, f + P.mush1.h + 0.75, P.mush1.z), new THREE.Vector3(P.mush2.x, f + P.mush2.h + 0.55, P.mush2.z), P.lantern.clone().add(new THREE.Vector3(0, 0.6, 0.2))];
+    this.moths = new Flutterers(this.engine.quality.detail >= 1 ? 4 : 2, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.8, f + 1, -D + 2), new THREE.Vector3(W / 2 - 0.8, f + 6.5, -2)), { kind: 'moth', size: 0.26, speed: 0.8, perches: mothPerches, seed: 7 });
+    group.add(this.moths.group);
     this.flies = new Motes(36, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f + 0.4, -D + 1), new THREE.Vector3(W / 2 - 0.5, f + 6, -1.6)), { color: '#ffe89a', size: 0.11, speed: 0.22, blink: 1, opacity: 1, glow: 2.4 });
     this.spores = new Motes(60, new THREE.Box3(new THREE.Vector3(-W / 2, f, -D), new THREE.Vector3(W / 2, H / 2 - 1, -1)), { color: '#9ae8ff', size: 0.05, speed: 0.1, rise: 0.08, opacity: 0.8, blink: 0.4, glow: 1.6 });
     this.dust = new Motes(90, new THREE.Box3(new THREE.Vector3(P.door.x - 2, f, -D + 0.5), new THREE.Vector3(P.door.x + 2, f + 4, -4)), { color: '#fff2d0', size: 0.035, speed: 0.06, opacity: 0.5 });
@@ -627,6 +632,7 @@ export class GrottoWorld extends RoomWorld {
     if (this.mushLight) this.mushLight.intensity = (L.mush * 3 + this.mushTaps[0].kick * 6 + this.mushTaps[1].kick * 3) * pulse;
     this.flash.intensity *= Math.exp(-dt * 5);
     this.flies?.update(t); this.spores?.update(t); this.dust?.update(t);
+    this.moths?.update(dt, t);
     if (this.flies) this.flies.uniforms.uLight.value = 0.25 + L.night * 0.75;
     this._updateYarn(dt);
     this._updateItems(dt);

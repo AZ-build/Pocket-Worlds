@@ -9,6 +9,7 @@ import { mulberry32, fbmField } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Drifter } from './Drifter.js';
 import { grassField } from '../common/groundcover.js';
+import { Flutterers } from '../common/Flutter.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
@@ -62,6 +63,7 @@ export class GlowmoonWorld extends RoomWorld {
     this.bounds.minY = f + 0.8; this.bounds.maxY = H / 2 - 1.2;
     this.bounds.minX = -W / 2 + 0.8; this.bounds.maxX = W / 2 - 0.8; this.bounds.minZ = -D + 1.2; this.bounds.maxZ = -1.2;
     this.restSpots = [];
+    this.bulbPerchList = [];
 
     this._buildShell(W, H, D, group, f);
     this._buildIslands(group, W, H, D, f, rnd);
@@ -74,6 +76,10 @@ export class GlowmoonWorld extends RoomWorld {
     if (this.motes) this.scene.remove(this.motes.points);
     this.motes = new Motes(this.engine.quality.detail >= 1 ? 180 : 100, new THREE.Box3(new THREE.Vector3(-W / 2, f, -D), new THREE.Vector3(W / 2, H / 2, -0.8)), { color: '#b8a8ff', size: 0.06, speed: 0.1, rise: 0.08, blink: 0.6, opacity: 0.8, glow: 2 });
     this.scene.add(this.motes.points);
+    // glowing moon-moths that settle on the lantern bulbs
+    const bulbPerches = (this.bulbPerchList || []).slice(0, 5);
+    this.glowMoths = new Flutterers(this.engine.quality.detail >= 1 ? 4 : 2, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.8, f + 1.2, -D + 2), new THREE.Vector3(W / 2 - 0.8, f + 8, -2)), { kind: 'glow', size: 0.24, speed: 0.7, glow: true, perches: bulbPerches, seed: 11 });
+    group.add(this.glowMoths.group);
   }
 
   relayout() { for (const c of this.creatures) { if (c.spot) c.spot.taken = null; c.spot = null; c.start('wander'); } }
@@ -194,6 +200,7 @@ export class GlowmoonWorld extends RoomWorld {
       // a curled cap leaf over the bulb
       const capL = new THREE.Mesh(new THREE.SphereGeometry(br * 1.15, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), stemMat);
       capL.position.copy(top); capL.position.y += br * 0.55; group.add(capL);
+      (this.bulbPerchList || (this.bulbPerchList = [])).push(top.clone().add(new THREE.Vector3(0, br * 1.25, 0)));
       this.bulbs.push({ mat: bm, halo: halo.material, core: core.material, col, ph: rnd() * 6, base: 1.6 + rnd() });
       if (h > 4.5) this.restSpots.push({ pos: top.clone().add(new THREE.Vector3(0, 0.25, 0)) });
     });
@@ -287,6 +294,7 @@ export class GlowmoonWorld extends RoomWorld {
   tick(dt, t) {
     const L = this.lighting;
     this.motes?.update(t);
+    this.glowMoths?.update(dt, t);
     for (const isl of this.islands || []) {
       isl.group.position.y = isl.base + Math.sin(t * 0.4 + isl.ph) * 0.18;
       isl.group.rotation.y = Math.sin(t * 0.1 + isl.ph) * 0.1;
