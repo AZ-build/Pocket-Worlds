@@ -229,6 +229,14 @@ export class DenWorld extends RoomWorld {
       g.add(fl);
     }
     group.add(g);
+    // warm pool of firelight spilling across the floor in front of the hearth (flickers with the fire)
+    const gc = canvas(128, 128), gx = gc.getContext('2d'), rg = gx.createRadialGradient(64, 40, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(255,170,90,0.85)'); rg.addColorStop(0.4, 'rgba(255,130,60,0.3)'); rg.addColorStop(1, 'rgba(255,110,40,0)');
+    gx.fillStyle = rg; gx.fillRect(0, 0, 128, 128);
+    this.floorGlowMat = new THREE.MeshBasicMaterial({ map: toTex(gc, { repeat: false }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.5 });
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(fw * 2.6, 4.2), this.floorGlowMat);
+    glow.rotation.x = -Math.PI / 2; glow.position.set(x, f + 0.02, z + 2.3); glow.renderOrder = 1; glow.userData.noShadow = true;
+    group.add(glow);
     this.firePos = new THREE.Vector3(x, f + 0.6, z + 0.6);
   }
 
@@ -461,6 +469,7 @@ export class DenWorld extends RoomWorld {
     this.sun.intensity = L.sunI * (0.3 + this.fire * 0.9) * flick;
     if (this.fireLight) this.fireLight.intensity = (3 + L.night * 5) * this.fire * flick;
     this.coalMat.emissiveIntensity = 0.6 + this.fire * 1.4 * flick;
+    if (this.floorGlowMat) this.floorGlowMat.opacity = (0.18 + this.fire * 0.4) * flick;
     // firelight bouncing around the stone room (a hemisphere light can't do this)
     if (this.wallMats) { const b = (L.bounce ?? 0.15) + this.fire * flick * 0.12; for (const m of this.wallMats) m.emissive.setRGB(1.0, 0.74, 0.52).multiplyScalar(b); }
     this.candleU.uI.value = 0.85 + Math.sin(t * 9) * 0.05;
