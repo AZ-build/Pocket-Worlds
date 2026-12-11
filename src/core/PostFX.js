@@ -125,7 +125,8 @@ export class PostFX {
     this.blurA = new THREE.WebGLRenderTarget(1, 1, small);
     this.blurB = new THREE.WebGLRenderTarget(1, 1, small);
 
-    this.bloom = bloom ? new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.55, 0.85) : null;
+    // in HDR only genuinely bright things (sun glints, glowing polyps) should bloom
+    this.bloom = bloom ? new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.55, canHalf ? 1.4 : 0.85) : null;
 
     this.grade = structuredCloneGrade(DEFAULT_GRADE);
     this.finalMat = new THREE.ShaderMaterial({

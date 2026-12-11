@@ -293,9 +293,10 @@ export class AquariumWorld {
     this.wallUniforms.uLight.value = L.shafts;
     this.surfUniforms.uColor.value.copy(L.surface); this.surfUniforms.uDeep.value.copy(L.backTop).multiplyScalar(0.6); this.surfUniforms.uSky.value.copy(L.sky);
     this.surfUniforms.uBright.value = 0.4 + L.caustic * 0.6;
-    if (this.shafts) { this.shafts.userData.uniforms.uI.value = L.shafts * 0.55; this.shafts.userData.uniforms.uColor.value.copy(L.surface); }
+    if (this.shafts) { this.shafts.userData.uniforms.uI.value = L.shafts * 0.42; this.shafts.userData.uniforms.uColor.value.copy(L.surface); }
     waterUniforms.uCausticStrength.value = L.caustic * 1.2;
     waterUniforms.uCausticColor.value.copy(L.causticColor);
+    waterUniforms.uRimColor.value.copy(L.backTop).multiplyScalar(0.55);
     swayUniforms.uGlow.value = L.glow;
     this.engine.renderer.toneMappingExposure = L.exposure;
     this.scene.environmentIntensity = 0.25 + L.hemiI * 0.35;
@@ -303,7 +304,11 @@ export class AquariumWorld {
     this.bubbles.uniforms.uBright.value = 0.5 + L.hemiI * 0.45;
     this.bubbles.uniforms.uTint.value.copy(L.surface);
     if (this.edges) this.edges.userData.material.opacity = 0.1 + L.caustic * 0.14;
-    if (this.engine.bloom) this.engine.bloom.strength = 0.22 + L.glow * 0.25;
+    if (this.engine.bloom) {
+      this.engine.bloom.strength = 0.28 + L.glow * 0.35;
+      // at night the fluorescent corals and polyps should glow, so lower the bloom threshold
+      if (this.engine.post?.hdr) this.engine.bloom.threshold = 1.4 - L.glow * 1.05;
+    }
     this.ctx.night = L.glow;
   }
 

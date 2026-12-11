@@ -260,7 +260,7 @@ export function glowMaterial(params, variant, { pores = 0, poreScale = 2.6 } = {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTip = aTip;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uGlow;\nvarying float vTip;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.04 + uGlow * 0.55) * pow(vTip, 2.0);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.04 + uGlow * 1.4) * pow(vTip, 3.0);');
   };
   return underwater(mat, { causticAmount: 0.9 });
 }
@@ -282,12 +282,12 @@ function branchCoral({ seed, scale, color, depth = 4, spread = 0.55, branches = 
       const qq = new THREE.Quaternion().setFromUnitVectors(up, d);
       g.applyQuaternion(qq); g.translate(p.x, p.y, p.z);
       const tip = (depth - lvl + (s + 1) / segs) / (depth + 1);
-      const tipAttr = new Float32Array(g.attributes.position.count).fill(THREE.MathUtils.clamp(1 - tip, 0, 1));
+      const tipAttr = new Float32Array(g.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1));
       g.setAttribute('aTip', new THREE.BufferAttribute(tipAttr, 1));
       parts.push(g);
       // joint ball
       const j = new THREE.SphereGeometry(r1 * 1.02, 9, 6); j.translate(p.x + d.x * segL, p.y + d.y * segL, p.z + d.z * segL);
-      j.setAttribute('aTip', new THREE.BufferAttribute(new Float32Array(j.attributes.position.count).fill(THREE.MathUtils.clamp(1 - tip, 0, 1)), 1));
+      j.setAttribute('aTip', new THREE.BufferAttribute(new Float32Array(j.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1)), 1));
       parts.push(j);
       p.addScaledVector(d, segL);
     }

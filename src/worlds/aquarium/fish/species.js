@@ -115,7 +115,7 @@ export const SPECIES = {
         const band = (u, bulge, width) => {
           const x = u * W, bw = width * W;
           const path = () => { s.beginPath(); s.moveTo(x - bw / 2, -2); s.bezierCurveTo(x - bw / 2 - bulge * W, H * 0.35, x - bw / 2 - bulge * W, H * 0.65, x - bw / 2 + 2, H + 2); s.lineTo(x + bw / 2 + 2, H + 2); s.bezierCurveTo(x + bw / 2 - bulge * W, H * 0.65, x + bw / 2 - bulge * W, H * 0.35, x + bw / 2, -2); s.closePath(); };
-          s.save(); path(); s.lineWidth = W * 0.012; s.strokeStyle = '#140805'; s.stroke(); s.fillStyle = '#fbfaf6'; s.fill(); s.restore();
+          s.save(); path(); s.lineWidth = W * 0.022; s.strokeStyle = '#140805'; s.stroke(); s.fillStyle = '#fbfaf6'; s.fill(); s.restore();
         };
         band(0.16, 0.035, 0.065);
         band(0.5, 0.06, 0.08);
@@ -131,7 +131,7 @@ export const SPECIES = {
 
   betta: {
     id: 'betta', size: 1.55,
-    profile: [[0, 0.015, 0.015], [0.04, 0.08, 0.065], [0.14, 0.14, 0.095], [0.34, 0.17, 0.1], [0.6, 0.15, 0.08], [0.8, 0.11, 0.05], [1.0, 0.09, 0.03]],
+    profile: [[0, 0.015, 0.015], [0.04, 0.09, 0.07], [0.14, 0.16, 0.1], [0.34, 0.2, 0.105], [0.6, 0.18, 0.085], [0.8, 0.13, 0.055], [1.0, 0.1, 0.03]],
     eye: { t: 0.1, y: 0.035, r: 0.05, iris: '#3a4bb8', ring: '#0c0f2a' },
     pectoralHz: 6, finFlow: 0.11, roughness: 0.3, metalness: 0.0, clearcoat: 0.7, iridescence: 0.75, finIridescence: 0.6,
     paintRough: (g, w, h) => { g.fillStyle = 'rgb(0,90,120)'; g.fillRect(0, 0, w, h); },
