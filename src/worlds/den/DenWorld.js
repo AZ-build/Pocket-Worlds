@@ -115,10 +115,12 @@ export class DenWorld extends RoomWorld {
     // timber ceiling with beams
     const planks = plankTextures('#6a4a30');
     const ceilMap = planks.map.clone(); ceilMap.needsUpdate = true; ceilMap.repeat.set(W / 3, D / 3);
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: ceilMap, roughness: 0.9, color: '#a08070' }));
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: ceilMap, roughness: 0.9, color: '#a08070', emissiveMap: ceilMap, emissive: '#000000' }));
+    this.wallMats.push(ceil.material);
     ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H / 2, -D / 2);
     group.add(ceil);
-    const beamMat = new THREE.MeshStandardMaterial({ map: planks.map, color: '#8a6040', roughness: 0.85 });
+    const beamMat = new THREE.MeshStandardMaterial({ map: planks.map, color: '#8a6040', roughness: 0.85, emissiveMap: planks.map, emissive: '#000000' });
+    this.wallMats.push(beamMat);
     for (const z of [-3, -7.6, -11.5]) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, 0.5), beamMat);
       b.position.set(0, H / 2 - 0.3, z); b.castShadow = true; group.add(b);
@@ -274,6 +276,23 @@ export class DenWorld extends RoomWorld {
     }
     coins.castShadow = true; coins.receiveShadow = true;
     group.add(coins);
+    // a few coins have spilled over the ledge onto the floor below and rolled about
+    const floorY = this.floorY, ns = 46;
+    const spill = new THREE.InstancedMesh(coinGeo, goldMat, ns);
+    for (let i = 0; i < ns; i++) {
+      const stack = i < 10; // two little stacks, the rest lying flat or leaning
+      let x, z, y, q;
+      if (stack) { const sx = i < 5 ? -0.9 : 0.55, k = i % 5; x = P.hoard.x + sx + (rnd() - 0.5) * 0.03; z = P.ledge.z0 + 0.55 + (i < 5 ? 0.2 : 0.7); y = floorY + 0.012 + k * 0.024; q = _q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)); }
+      else {
+        const r = Math.pow(rnd(), 1.6) * 2.4, a = (rnd() - 0.5) * 2.6;
+        x = P.hoard.x + Math.sin(a) * r * 1.1 - 0.2; z = P.ledge.z0 + 0.25 + Math.abs(Math.cos(a)) * r * 0.8; y = floorY + 0.012;
+        const lean = rnd() < 0.2 ? 0.5 + rnd() * 0.6 : 0;
+        q = _q.setFromEuler(new THREE.Euler(lean, rnd() * 6, 0)); if (lean) y += Math.sin(lean) * 0.08;
+      }
+      _v.set(x, y, z); _s.setScalar(0.85 + rnd() * 0.3);
+      spill.setMatrixAt(i, _m.compose(_v, q, _s));
+    }
+    spill.receiveShadow = true; group.add(spill);
     // gems, a goblet and a little crown
     const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
     this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.2, clearcoat: 1 }));
