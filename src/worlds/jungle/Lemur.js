@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { Rig, pose, ellipsoid, limbMesh } from '../common/Rig.js';
 import { furNormal, gradientTex } from '../common/tex.js';
 import { haptic } from '../../core/haptics.js';
+import { skinCreature, addFur } from '../common/SkinnedBody.js';
+
+export const LEMUR_BODY = './assets/creatures/lemur.bin';
 
 /**
  * The lemur: an original ring-tailed lemur character. Grey-brown fur, a cream
@@ -29,14 +32,16 @@ export const LEMUR_POSES = {
   groom: pose({ hipH: 0.2, pitch: 1.05, fSL: 0.2, fEL: -2.2, fSR: 0.9, fER: -0.2, fZL: -0.2, bS: -1.45, bK: 2.25, tailLift: -0.4, tailSide: 1.0, tailDroop: 0.6, headPitch: -1.2, headYaw: -0.6, headRoll: 0.3 }),
   drink: pose({ hipH: 0.48, pitch: -0.35, fS: 0.0, fE: 0.5, bS: -0.5, bK: 1.0, tailLift: 0.9, tailCurl: 1.4, headPitch: -0.55, neckPitch: -0.3 }),
   sleep: pose({ hipH: 0.22, pitch: -0.08, fS: -1.1, fE: 2.3, bS: -1.25, bK: 2.55, tailLift: -0.2, tailSide: 2.6, tailCurl: 0.2, tailDroop: 0.3, headPitch: -0.45, headYaw: 0.9, neckPitch: -0.35, eyesOpen: 0, squash: 0.92 }),
+  // the pose the smooth body is modelled in: tail straight so its rings never touch
+  bind: pose({ hipH: 0.6, pitch: -0.04, fS: 0.12, fE: -0.15, bS: -0.28, bK: 0.55, tailLift: 0.25, tailCurl: 0, tailDroop: 0, headPitch: 0.05 }),
   land: pose({ hipH: 0.32, pitch: 0.1, fS: -0.3, fE: 0.6, bS: -1.0, bK: 1.8, tailLift: 1.0, tailCurl: 1.0, squash: 0.9 }),
 };
 
 function buildLemur(rig) {
   const fur = (color, map = null) => new THREE.MeshPhysicalMaterial({ color, map, roughness: 0.82, sheen: 1, sheenColor: new THREE.Color('#8f8a84'), sheenRoughness: 0.7, normalMap: furNormal(), normalScale: new THREE.Vector2(0.6, 0.6) });
-  const bodyMap = gradientTex([[0, '#6f655c'], [0.4, '#857b71'], [0.6, '#cfc6b8'], [1, '#e8e1d4']]);
+  const bodyMap = gradientTex([[0, '#5d5148'], [0.35, '#7a6d61'], [0.58, '#d8d0c2'], [1, '#f0ebe2']]);
   const grey = fur('#ffffff', bodyMap);
-  const limbGrey = fur('#8e877f');
+  const limbGrey = fur('#857d74');
   const pale = fur('#e4ddd1');
   const dark = fur('#2a2725');
   const black = new THREE.MeshPhysicalMaterial({ color: '#141312', roughness: 0.4, clearcoat: 0.5 });
@@ -63,9 +68,9 @@ function buildLemur(rig) {
   rig.jaw = new THREE.Group(); rig.jaw.position.set(0, -0.08, 0.14); H.add(rig.jaw);
   const chin = ellipsoid(0.06, 0.03, 0.11, pale, 12); chin.position.set(0, -0.0, 0.08); rig.jaw.add(chin);
   for (const s of [-1, 1]) {
-    const patch = ellipsoid(0.07, 0.085, 0.05, dark, 16);
-    patch.position.set(s * 0.078, 0.02, 0.165); patch.rotation.set(0.1, s * 0.35, s * 0.55); H.add(patch);
-    const eye = new THREE.Group(); eye.position.set(s * 0.078, 0.03, 0.19); H.add(eye);
+    const patch = ellipsoid(0.072, 0.088, 0.06, dark, 16);
+    patch.position.set(s * 0.078, 0.025, 0.19); patch.rotation.set(0.1, s * 0.35, s * 0.55); H.add(patch);
+    const eye = new THREE.Group(); eye.position.set(s * 0.08, 0.03, 0.238); H.add(eye);
     const ball = ellipsoid(0.05, 0.05, 0.04, eyeMat, 18); eye.add(ball);
     const pupil = ellipsoid(0.022, 0.024, 0.012, pupilMat, 10); pupil.position.set(0, 0, 0.034); eye.add(pupil);
     const glint = ellipsoid(0.009, 0.009, 0.004, glintMat, 6); glint.position.set(-0.014, 0.016, 0.04); eye.add(glint);
@@ -124,6 +129,8 @@ export class Lemur {
     this.traits = s.traits || { curiosity: 0.5 + Math.random() * 0.5, playfulness: 0.45 + Math.random() * 0.55, boldness: 0.3 + Math.random() * 0.6, appetite: 0.3 + Math.random() * 0.6 };
     this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
     this.rig = new Rig(LEMUR_SPEC);
+    const detail = world.engine?.quality?.detail ?? 1;
+    skinCreature(this.rig, LEMUR_BODY).then((b) => addFur(b, { layers: [0, 7, 11][detail], length: 0.032, density: 165, lengths: { '^(head|jaw)$': 0.45, '2$': 0.4, '^tail': 1.5, '^(neck|chest)$': 1.2 } }));
     this.size = 1.4;
     this.pickRadius = 1.2;
     this.pos = new THREE.Vector3(nav.sun.x - 0.8, nav.floorAt(nav.sun.x - 0.8, nav.sun.z - 1), nav.sun.z - 1);

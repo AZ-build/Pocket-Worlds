@@ -169,6 +169,7 @@ export class Rig {
 
     this.group.updateMatrixWorld(true);
     if (this.tail) this._updateTail(dt, ground);
+    if (this.skinned) this.skinned.update();
   }
 
   _updateTail(dt, ground) {

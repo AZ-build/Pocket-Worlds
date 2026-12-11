@@ -5,6 +5,7 @@ import { blendKeys, easeLighting, hourNow } from './lighting.js';
 import { Glass } from './Glass.js';
 import { makeSwayUniforms } from './sway.js';
 import { Puffs } from './Particles.js';
+import { fetchBody } from './SkinnedBody.js';
 
 const _v = new THREE.Vector3();
 
@@ -39,6 +40,9 @@ export class RoomWorld {
     this.time = 0;
     this.night = 0;
   }
+
+  /** fetch anything the world needs before it is built (creature bodies) */
+  preload() { return Promise.all((this.config.bodies || []).map((u) => fetchBody(u).catch(() => null))); }
 
   /* ---------------------------------------------------------------- setup */
   attach(engine) {

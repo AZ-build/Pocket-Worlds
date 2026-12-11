@@ -8,6 +8,7 @@ const day = { sun: '#fff1d0', sunI: 3.6, sky: '#e4f6d4', ground: '#5a4a30', hemi
 
 export const jungleConfig = {
   id: 'jungle',
+  bodies: ['./assets/creatures/lemur.bin'],
   name: 'Jungle Treehouse',
   saveVersion: 1,
   depth: 14,

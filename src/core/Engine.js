@@ -158,6 +158,8 @@ export class Engine {
     const tick = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     this.paused = true;
     try {
+      progress(0.04, 'Fetching creatures');
+      await world.preload?.();
       progress(0.08, 'Building the world');
       await tick();
       this.world = world;
