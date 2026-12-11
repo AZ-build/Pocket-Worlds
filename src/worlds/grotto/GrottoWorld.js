@@ -27,6 +27,35 @@ function taperedRoot(pts, r0, segments = 24) {
   return { geo, curve };
 }
 
+let _layers = null;
+/** sky + three alpha layers for the doorway diorama */
+function forestLayers() {
+  if (_layers) return _layers;
+  const rnd = mulberry32(55);
+  const mk = (draw) => { const c = canvas(256, 256), g = c.getContext('2d'); draw(g); const t = toTex(c, { repeat: false }); return t; };
+  const trees = (g, n, col, w, top, canopy) => {
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * 256, ww = w * (0.7 + rnd() * 0.6);
+      g.fillStyle = col; g.fillRect(x - ww / 2, top + rnd() * 30, ww, 256);
+      g.globalAlpha *= 0.95;
+      for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x + (rnd() - 0.5) * ww * 4, top - 10 + rnd() * 30, ww * canopy * (0.6 + rnd() * 0.6), ww * canopy * 0.5, 0, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+    }
+  };
+  _layers = [
+    mk((g) => { const sky = g.createLinearGradient(0, 0, 0, 256); sky.addColorStop(0, '#eef8ff'); sky.addColorStop(0.6, '#dcefdc'); sky.addColorStop(1, '#b8d8a8'); g.fillStyle = sky; g.fillRect(0, 0, 256, 256); }),
+    mk((g) => { trees(g, 12, '#b0cca8', 7, 50, 2.6); g.fillStyle = '#a8c8a0'; g.fillRect(0, 196, 256, 60); }),
+    mk((g) => { trees(g, 6, '#5f8a5c', 14, 30, 2.4); g.fillStyle = '#7aa860'; g.fillRect(0, 206, 256, 50); }),
+    mk((g) => {
+      g.fillStyle = '#5e9a44'; g.beginPath(); g.moveTo(0, 214); for (let x = 0; x <= 256; x += 16) g.lineTo(x, 210 + Math.sin(x * 0.05) * 6); g.lineTo(256, 256); g.lineTo(0, 256); g.fill();
+      for (let i = 0; i < 90; i++) { g.fillStyle = ['#ffffff', '#ffe08a', '#ffb0c8', '#c8b0ff'][i % 4]; g.beginPath(); g.arc(rnd() * 256, 214 + rnd() * 42, 1.4 + rnd() * 1.6, 0, 7); g.fill(); }
+      g.strokeStyle = '#3e7a30'; g.lineWidth = 2;
+      for (let i = 0; i < 70; i++) { const x = rnd() * 256, y = 226 + rnd() * 30; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (rnd() - 0.5) * 8, y - 8, x + (rnd() - 0.5) * 10, y - 14 - rnd() * 10); g.stroke(); }
+    }),
+  ];
+  return _layers;
+}
+
 let _mushTex = null;
 /** shared mushroom textures (greyscale, tinted by material colour): cap streaks, gill fans, fibrous stem */
 function mushroomTextures() {
@@ -277,7 +306,27 @@ export class GrottoWorld extends RoomWorld {
     const wg = new THREE.ShapeGeometry(shape, 24);
     const uvs = wg.attributes.uv, wp = wg.attributes.position;
     for (let i = 0; i < uvs.count; i++) uvs.setXY(i, wp.getX(i) / (2 * r) + 0.5, wp.getY(i) / (r * 1.6));
-    this.doorMat = new THREE.MeshBasicMaterial({ map: forestTexture(), color: '#ffffff', fog: false });
+    // the view out of the door is a little diorama: sky, far trees, near trees and the meadow sit at
+    // different depths behind the opening, so tilting the phone slides them past each other
+    const L = forestLayers();
+    this.doorMat = new THREE.ShaderMaterial({
+      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uSky, uFar, uMid, uNear; uniform vec3 uColor; uniform vec2 uSize; varying vec2 vUv; varying vec3 vW;
+        vec4 layer(sampler2D t, float d, vec3 dir){ vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * d / uSize * 0.78; return texture2D(t, clamp(uv, 0.002, 0.998)); }
+        void main(){
+          vec3 dir = normalize(vW - cameraPosition);
+          vec3 col = layer(uSky, 30.0, dir).rgb;
+          vec4 f = layer(uFar, 9.0, dir); col = mix(col, f.rgb, f.a);
+          vec4 m = layer(uMid, 4.0, dir); col = mix(col, m.rgb, m.a);
+          vec4 n = layer(uNear, 1.2, dir); col = mix(col, n.rgb, n.a);
+          gl_FragColor = vec4(col * uColor, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.doorMat.color = this.doorMat.uniforms.uColor.value;
     const door = new THREE.Mesh(wg, this.doorMat);
     door.position.set(P.door.x, f, -D + 0.95); door.userData.noShadow = true;
     group.add(door);
