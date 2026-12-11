@@ -10,27 +10,74 @@ import { TubeChain } from '../common/Chain.js';
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 const TRAIT_WORDS = { curiosity: ['Cautious', 'Curious'], sociability: ['Loner', 'Social'], boldness: ['Shy', 'Bold'], appetite: ['Picky', 'Hungry'] };
 
-function bellMaterial(color, accent) {
+/**
+ * Bell: a lathe of a real jelly profile (dome, then a flared, scalloped
+ * margin). The contraction travels from the top of the bell to the rim, so it
+ * ripples like a real medusa instead of just scaling. Fresnel makes the thin
+ * edges glow; radial canals and rim spots add structure.
+ */
+function bellGeometry(r, inner = false) {
+  const pts = [];
+  const N = 28;
+  for (let i = 0; i <= N; i++) {
+    const v = i / N;
+    const a = v * Math.PI * 0.62;
+    let x = Math.sin(a) * r, y = Math.cos(a) * r * 0.78;
+    if (v > 0.72) { const k = (v - 0.72) / 0.28; x += k * k * r * 0.12; y -= k * r * 0.08; } // flared margin
+    if (inner) { x *= 0.9; y = y * 0.86 - r * 0.06; }
+    pts.push(new THREE.Vector2(Math.max(0.0001, x), y));
+  }
+  const g = new THREE.LatheGeometry(pts, 64);
+  return g;
+}
+
+function bellMaterial(color, accent, inner = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uAccent: { value: new THREE.Color(accent) }, uTime: { value: 0 }, uGlow: { value: 1 }, uFlash: { value: 0 } },
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uAccent: { value: new THREE.Color(accent) }, uTime: { value: 0 }, uGlow: { value: 1 }, uFlash: { value: 0 }, uPhase: { value: 0 }, uAmp: { value: 0.16 }, uR: { value: 1 } },
+    transparent: true, depthWrite: false, side: inner ? THREE.BackSide : THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
+      uniform float uPhase, uAmp, uTime;
       varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying vec3 vP;
-      void main(){ vUv = uv; vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      void main(){
+        vUv = uv; vec3 p = position;
+        // contraction wave: starts at the apex (uv.y = 0) and reaches the rim a beat later
+        float v = uv.y;
+        float s = max(0.0, sin(uPhase - v * 1.6));
+        float lobe = 0.5 + 0.5 * cos(uv.x * 6.2831 * 16.0);
+        float squeeze = uAmp * s * (0.25 + v * v * 1.4);
+        p.xz *= 1.0 - squeeze;
+        p.y += squeeze * 0.9 * (1.0 - v) * 0.6;
+        // scalloped, fluttering rim
+        float rim = smoothstep(0.8, 1.0, v);
+        p.y -= rim * lobe * 0.05 * length(p.xz);
+        p.xz *= 1.0 + rim * sin(uTime * 3.0 + uv.x * 6.2831 * 4.0) * 0.025;
+        vP = p;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor, uAccent; uniform float uTime, uGlow, uFlash; varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying vec3 vP;
       void main(){
         float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-        float rim = pow(f, 2.2);
-        float bands = 0.5 + 0.5 * sin(vUv.y * 26.0 - uTime * 2.0);
-        float spots = smoothstep(0.75, 0.95, sin(vUv.x * 50.0) * sin(vUv.y * 30.0));
-        vec3 col = uColor * (0.25 + rim * 1.6) + uAccent * (bands * 0.15 + spots * 0.5) * uGlow;
-        col *= (0.55 + 0.6 * uGlow) * (1.0 + uFlash * 2.0);
-        float a = clamp(0.28 + rim * 0.65 + spots * 0.2, 0.0, 0.95);
+        float rim = pow(f, 2.0);
+        float ang = vUv.x * 6.2831;
+        float canals = pow(0.5 + 0.5 * cos(ang * 8.0), 24.0) * smoothstep(0.15, 0.4, vUv.y) * (1.0 - smoothstep(0.85, 1.0, vUv.y));
+        float ring = smoothstep(0.02, 0.0, abs(vUv.y - 0.86));
+        float spots = pow(0.5 + 0.5 * cos(ang * 16.0), 12.0) * smoothstep(0.9, 1.0, vUv.y);
+        float travel = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * 2.4);
+        vec3 col = uColor * (0.18 + rim * 1.5) + uAccent * (canals * 0.9 + ring * 0.7 + spots * 2.2 + travel * 0.08) * uGlow;
+        col *= (0.5 + 0.7 * uGlow) * (1.0 + uFlash * 2.0);
+        float a = clamp(${inner ? '0.12 + rim * 0.25' : '0.2 + rim * 0.6'} + canals * 0.25 + spots * 0.3, 0.0, 0.95);
         gl_FragColor = vec4(col * a, a);
       }`,
   });
+}
+
+/** a wavy ribbon (oral arm), flat along its length, fluttering */
+function ribbonMaterial(color) {
+  return new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.0), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 }
 
 export class Drifter {
@@ -54,16 +101,32 @@ export class Drifter {
     const g = (this.group = new THREE.Group());
     const r = this.size;
     this.bellMat = bellMaterial(def.color, def.accent);
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), this.bellMat);
+    this.innerMat = bellMaterial(def.color, def.accent, true);
+    const bell = new THREE.Mesh(bellGeometry(r), this.bellMat);
     bell.renderOrder = 8;
+    const innerBell = new THREE.Mesh(bellGeometry(r, true), this.innerMat);
+    innerBell.renderOrder = 7;
+    bell.add(innerBell);
     this.bell = bell;
+    // four glowing horseshoe organs seen through the bell
+    const organMat = new THREE.MeshBasicMaterial({ color: this.accent.clone().multiplyScalar(1.3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.organMat = organMat;
+    for (let i = 0; i < 4; i++) {
+      const o = new THREE.Mesh(new THREE.TorusGeometry(r * 0.16, r * 0.035, 6, 20, Math.PI * 1.4), organMat);
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      o.position.set(Math.cos(a) * r * 0.24, r * 0.44, Math.sin(a) * r * 0.24);
+      o.rotation.set(-Math.PI / 2, 0, a + Math.PI * 0.8);
+      o.renderOrder = 7;
+      bell.add(o);
+    }
     const coreMat = new THREE.MeshBasicMaterial({ color: this.accent.clone().multiplyScalar(2.2) });
     this.core = new THREE.Mesh(new THREE.SphereGeometry(r * 0.15, 16, 12), coreMat);
     this.core.position.set(0, r * 0.45, -r * 0.2);
     this.coreMat = coreMat;
     const frillMat = new THREE.MeshBasicMaterial({ color: this.color.clone().multiplyScalar(1.4), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
     const frill = new THREE.Mesh(new THREE.TorusGeometry(r * 0.86, r * 0.06, 8, 40), frillMat);
-    frill.rotation.x = Math.PI / 2; frill.position.y = r * 0.24;
+    frill.rotation.x = Math.PI / 2; frill.position.y = r * 0.16; frill.scale.setScalar(1.08);
+    frill.visible = false; // the new bell has its own glowing rim
     this.frill = frill;
     // face: two big glossy eyes on the front of the bell
     this.face = new THREE.Group();
@@ -87,14 +150,23 @@ export class Drifter {
     // tentacles
     this.tentMat = new THREE.MeshBasicMaterial({ color: this.color.clone().multiplyScalar(1.1), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
     this.tents = [];
-    const n = 7;
+    const n = 14;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      const len = r * (1.6 + (i % 3) * 0.5);
-      const pts = Array.from({ length: 9 }, () => this.pos.clone());
-      const tube = new TubeChain(9, { radial: 5, radius: (u) => r * 0.06 * (1 - u * 0.8), material: this.tentMat, smooth: 2 });
+      const len = r * (2.0 + (i % 4) * 0.55);
+      const pts = Array.from({ length: 10 }, () => this.pos.clone());
+      const tube = new TubeChain(10, { radial: 4, radius: (u) => r * 0.022 * (1 - u * 0.7), material: this.tentMat, smooth: 2 });
       tube.mesh.castShadow = false;
-      this.tents.push({ a, len, pts, tube, ph: Math.random() * 6 });
+      this.tents.push({ a, len, pts, tube, ph: Math.random() * 6, rim: 0.86 });
+    }
+    // oral arms: wide frilly ribbons from the centre
+    this.armMat = ribbonMaterial(new THREE.Color(def.color).lerp(new THREE.Color(def.accent), 0.35).multiplyScalar(0.55));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const pts = Array.from({ length: 9 }, () => this.pos.clone());
+      const tube = new TubeChain(9, { radial: 6, radius: (u) => r * 0.075 * (1 - u * 0.6) * (0.7 + 0.3 * Math.sin(u * 22)), material: this.armMat, smooth: 2 });
+      tube.mesh.castShadow = false; tube.mesh.scale.set(1, 1, 1);
+      this.tents.push({ a, len: r * 1.25, pts, tube, ph: Math.random() * 6, rim: 0.14, arm: true });
     }
   }
 
@@ -264,9 +336,9 @@ export class Drifter {
     if (lp) { const yaw = Math.atan2(lp.x, lp.z); let d = yaw - this.face.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.face.rotation.y += d * Math.min(1, dt * 3); this.bell.rotation.y = this.face.rotation.y; }
 
     // bell squeeze animation + glow
-    const sq = squeeze * 0.16 * (0.3 + swim * 0.7);
-    this.bell.scale.set(1 - sq, 1 + sq * 0.6, 1 - sq);
-    this.frill.scale.setScalar(1 - sq * 1.2);
+    const amp = 0.2 * (0.35 + swim * 0.65);
+    for (const m of [this.bellMat, this.innerMat]) { m.uniforms.uPhase.value = this.pulse; m.uniforms.uAmp.value = amp; m.uniforms.uTime.value = t; m.uniforms.uGlow.value = this.glow * (0.75 + 0.25 * Math.sin(this.pulse)); m.uniforms.uFlash.value = this.flash; }
+    this.organMat.color.copy(this.accent).multiplyScalar((0.7 + this.glow * 0.9) * (1 + this.flash));
     this.group.position.copy(this.pos);
     const restDim = this.activity === 'rest' && swim < 0.5 ? 0.45 : 1;
     this.glow += ((w.lighting.glow * restDim + (this.synced ? 0.2 : 0)) - this.glow) * Math.min(1, dt * 1.5);
@@ -289,12 +361,12 @@ export class Drifter {
     const q = this.group.quaternion;
     for (const T of this.tents) {
       const P = T.pts;
-      P[0].set(Math.cos(T.a) * r * 0.62, r * 0.18, Math.sin(T.a) * r * 0.62).applyQuaternion(q).add(this.pos);
+      P[0].set(Math.cos(T.a) * r * T.rim, T.arm ? r * 0.2 : r * 0.02, Math.sin(T.a) * r * T.rim).applyQuaternion(q).add(this.pos);
       const seg = T.len / (P.length - 1);
       const down = _v.set(0, -1, 0).applyQuaternion(q);
       for (let i = 1; i < P.length; i++) {
         // each point trails behind, with a lazy wave
-        const w = Math.sin(t * 1.8 + T.ph + i * 0.7) * 0.08 * i;
+        const w = Math.sin(t * (T.arm ? 1.1 : 1.8) + T.ph + i * 0.7) * (T.arm ? 0.05 : 0.08) * i;
         _v2.copy(P[i - 1]).addScaledVector(down, seg).add(_v2.set(0, 0, 0));
         const target = P[i - 1].clone().addScaledVector(down, seg);
         target.x += Math.cos(T.a + 1.57) * w; target.z += Math.sin(T.a + 1.57) * w;
