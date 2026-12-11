@@ -117,25 +117,76 @@ function buildSandCut(W, H, sandHeight) {
 }
 
 /* ---------------------------------------------------------------- walls */
+// Back wall: glass with the deep blue beyond it. Silhouettes of a distant reef
+// are ray-marched on a few virtual planes *behind* the glass, so they shift
+// with true parallax when you tilt the phone — the tank feels like it sits in
+// a much larger sea. Side walls: glass seen at a grazing angle, which mirrors
+// the bright water and throws wavering caustic streaks.
 const wallVert = /* glsl */ `
 varying vec3 vWPos; varying vec2 vUv;
 void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vWPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const wallFrag = /* glsl */ `
-uniform vec3 uTop, uBot, uFog; uniform float uH, uSide, uTime, uD, uLight;
+uniform vec3 uTop, uBot, uFog; uniform float uH, uW, uSide, uTime, uD, uLight;
 uniform sampler2D uCausticTex; uniform float uCausticStrength; uniform vec3 uCausticColor;
 varying vec3 vWPos; varying vec2 vUv;
+
+float h1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+float n1(float x){ float i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(h1(i), h1(i+1.0), f); }
+float ridge(float x, float s){ return n1(x*0.35+s)*0.6 + n1(x*0.9+s*2.0)*0.28 + n1(x*2.3+s*3.0)*0.12; }
+
+// one distant layer: rocky skyline + a few swaying weed stalks
+float layer(vec2 p, float s, float floorY, float height){
+  float sky = floorY + ridge(p.x, s) * height;
+  float rock = smoothstep(0.12, -0.12, p.y - sky);
+  float cell = floor(p.x * 0.55 + s);
+  float cx = (cell + 0.2 + 0.6 * h1(cell * 3.1 + s)) / 0.55 - s / 0.55;
+  float sway = sin(uTime * 0.6 + cell) * 0.25 * clamp((p.y - floorY) / 8.0, 0.0, 1.0);
+  float stalkH = floorY + height * (0.8 + 1.6 * h1(cell + s * 7.0));
+  float stalk = smoothstep(0.16, 0.04, abs(p.x - cx - sway)) * step(p.y, stalkH) * step(0.45, h1(cell * 1.7 + s));
+  return max(rock, stalk * 0.9);
+}
+
 void main(){
   float y = clamp(vWPos.y / uH + 0.5, 0.0, 1.0);
-  vec3 col = mix(uBot, uTop, pow(y, 1.35));
-  // the side walls are glass: reflections of the deep water + faint caustic shimmer
-  vec2 cuv = (uSide > 0.5 ? vWPos.zy : vWPos.xy) * 0.16 + vec2(uTime * 0.004, 0.0);
-  vec3 c = texture2D(uCausticTex, cuv, 1.5).rgb;
-  col += c * uCausticColor * uCausticStrength * 0.045 * (0.2 + y);
-  // soft vertical light streaks near the top
-  float streak = 0.5 + 0.5 * sin((uSide > 0.5 ? vWPos.z : vWPos.x) * 1.3 + sin(vWPos.y * 0.25 + uTime * 0.2) * 1.5);
-  col += uTop * 0.12 * streak * smoothstep(0.35, 1.0, y) * uLight;
-  // sides darken toward the front (we see them at a grazing angle)
-  if (uSide > 0.5) { float zf = clamp(-vWPos.z / uD, 0.0, 1.0); col = mix(col * 0.78, col, smoothstep(0.0, 0.9, zf)); col = mix(col, uFog, 0.25); }
+  vec3 col;
+  if (uSide < 0.5) {
+    vec3 dir = normalize(vWPos - cameraPosition);
+    // open water beyond: bright from above, falling to deep blue
+    col = mix(uBot, uTop, pow(y, 1.6));
+    col += uTop * 0.35 * pow(y, 6.0);
+    // distant reef on three planes behind the glass (far → near)
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float dz = 30.0 - fi * 10.0;                  // 30, 20, 10 units behind
+      float t = (-(uD + dz) - cameraPosition.z) / dir.z;
+      vec3 p = cameraPosition + dir * t;
+      float a = layer(p.xy, fi * 17.0 + 3.0, -uH * 0.5 - 1.0 + fi * 0.3, 3.0 + fi * 1.4);
+      float fogK = 0.82 - fi * 0.17;
+      vec3 lc = mix(uBot * 0.55, mix(uBot, uTop, 0.35), 0.25 + 0.25 * y);
+      lc = mix(lc, mix(uBot, uTop, pow(y, 1.6)), fogK);
+      col = mix(col, lc, a);
+    }
+    // god-rays in the far water
+    float rays = 0.5 + 0.5 * sin(vWPos.x * 0.9 + sin(vWPos.y * 0.15 + uTime * 0.15) * 2.0 + uTime * 0.12);
+    rays *= 0.5 + 0.5 * sin(vWPos.x * 2.3 - uTime * 0.2);
+    col += uTop * 0.18 * rays * smoothstep(0.2, 1.0, y) * uLight;
+    // faint caustic dapple on the glass itself
+    vec3 c = texture2D(uCausticTex, vWPos.xy * 0.09 + vec2(uTime * 0.004, 0.0), 2.0).rgb;
+    col += c * uCausticColor * uCausticStrength * 0.03 * (0.3 + y);
+  } else {
+    // side glass at a grazing angle: mirrors the bright water, caustic light dances on it
+    float zf = clamp(-vWPos.z / uD, 0.0, 1.0);
+    col = mix(uBot, uTop, pow(y, 1.1)) * (0.7 + 0.3 * zf);
+    vec2 cuv = vec2(vWPos.z * 0.035, vWPos.y * 0.11) + vec2(uTime * 0.004, uTime * 0.005);
+    vec3 c1 = texture2D(uCausticTex, cuv, 1.0).rgb;
+    vec3 c2 = texture2D(uCausticTex, cuv * 1.7 + vec2(0.31, 0.17), 1.0).rgb;
+    vec3 dance = c1 * 0.6 + c1 * c2 * 1.4;
+    col += uCausticColor * dance * uCausticStrength * 0.16 * (0.25 + 0.75 * y) * uLight;
+    // the surface seen in the side glass: a bright rippling band along the top
+    float topBand = smoothstep(0.8, 1.0, y);
+    col += uTop * topBand * (0.5 + c1.g * 1.2) * uLight;
+    col = mix(col, uFog, 0.12);
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -145,7 +196,7 @@ export function buildWalls(W, H, D, uniforms) {
   const group = new THREE.Group();
   const mk = (w, h, side) => {
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...uniforms, uSide: { value: side }, uH: { value: H }, uD: { value: D }, uCausticTex: waterUniforms.uCausticTex, uCausticStrength: waterUniforms.uCausticStrength, uCausticColor: waterUniforms.uCausticColor, uTime: waterUniforms.uTime },
+      uniforms: { ...uniforms, uSide: { value: side }, uH: { value: H }, uW: { value: W }, uD: { value: D }, uCausticTex: waterUniforms.uCausticTex, uCausticStrength: waterUniforms.uCausticStrength, uCausticColor: waterUniforms.uCausticColor, uTime: waterUniforms.uTime },
       vertexShader: wallVert, fragmentShader: wallFrag,
     });
     return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
@@ -157,33 +208,78 @@ export function buildWalls(W, H, D, uniforms) {
 }
 
 /* ---------------------------------------------------------------- surface */
+// Seen from below, a water surface is mostly a rippling mirror (total internal
+// reflection past ~49°). Where ripples tilt enough, light from the sky breaks
+// through as bright, moving glints. Normals come from a sum of travelling
+// waves (analytic gradient) plus a fine ripple layer from the caustic field.
 const surfVert = /* glsl */ `
-uniform float uTime; varying vec3 vWPos; varying vec2 vUv;
+uniform float uTime; varying vec3 vWPos;
 void main(){
-  vUv = uv;
-  vec3 p = position;
-  vec4 wp = modelMatrix * vec4(p, 1.0);
-  wp.y += sin(wp.x * 1.3 + uTime * 1.1) * 0.06 + sin(wp.z * 0.9 - uTime * 0.8) * 0.07;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += sin(wp.x * 1.3 + uTime * 1.1) * 0.05 + sin(wp.z * 0.9 - uTime * 0.8) * 0.06 + sin((wp.x + wp.z) * 0.7 + uTime * 0.6) * 0.04;
   vWPos = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const surfFrag = /* glsl */ `
-uniform float uTime, uD, uW, uBright; uniform vec3 uColor, uDeep;
+uniform float uTime, uD, uW, uBright, uChop; uniform vec3 uColor, uDeep, uSky;
 uniform sampler2D uCausticTex;
-varying vec3 vWPos; varying vec2 vUv;
+varying vec3 vWPos;
+
+vec2 waveGrad(vec2 p, float t){
+  vec2 g = vec2(0.0);
+  // direction (unit), wavenumber, amplitude, speed
+  #define W(dx,dz,k,a,s) { vec2 d = normalize(vec2(dx,dz)); float ph = dot(d,p)*k + t*s; g += d * (k*a*cos(ph)); }
+  W( 1.0, 0.3, 0.9, 0.10, 0.9)
+  W(-0.4, 1.0, 1.4, 0.06, 1.2)
+  W( 0.7,-0.8, 2.3, 0.035, 1.6)
+  W(-1.0,-0.2, 3.1, 0.022, 2.1)
+  W( 0.2, 1.0, 4.7, 0.014, 2.7)
+  W( 1.0,-1.0, 6.3, 0.009, 3.3)
+  W(-0.6, 0.5, 8.9, 0.006, 4.1)
+  return g;
+}
+
 void main(){
-  vec2 p = vWPos.xz * 0.11;
-  vec3 c1 = texture2D(uCausticTex, p + vec2(uTime * 0.012, 0.0)).rgb;
-  vec3 c2 = texture2D(uCausticTex, p * 1.7 + vec2(0.0, -uTime * 0.01)).rgb;
-  float rip = dot(c1, vec3(0.33)) * 0.7 + dot(c2, vec3(0.33)) * 0.5;
+  vec2 p = vWPos.xz;
+  vec2 g = waveGrad(p, uTime) * uChop;
+  // fine ripples: gradient of the caustic field
+  vec2 q = p * 0.07 + vec2(uTime * 0.01, -uTime * 0.007);
+  float e = 0.004;
+  float c0 = texture2D(uCausticTex, q).g;
+  float cx = texture2D(uCausticTex, q + vec2(e, 0.0)).g;
+  float cz = texture2D(uCausticTex, q + vec2(0.0, e)).g;
+  g += vec2(cx - c0, cz - c0) * 1.6 * uChop;
+  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));     // up-facing surface normal
+  vec3 nd = -n;                                     // the side facing us (we're below)
+
+  vec3 V = normalize(vWPos - cameraPosition);
+  float cosi = clamp(-dot(V, nd), 0.0, 1.0);
+  vec3 T = refract(V, nd, 1.333);
+  float tir = step(dot(T, T), 0.0001);
+  // Schlick for the water→air interface, forced to 1 past the critical angle
+  float F = mix(0.02 + 0.98 * pow(1.0 - cosi, 5.0), 1.0, tir);
+  F = clamp(F, 0.0, 1.0);
+
+  // what the mirror shows: the lit water column below (brighter looking down at the sand)
+  vec3 R = reflect(V, nd);
   float zf = clamp(-vWPos.z / uD, 0.0, 1.0);
-  // Snell's window: bright near the viewer, mirror-dark toward the back
-  float window = 1.0 - smoothstep(0.0, 0.95, zf);
-  vec3 col = mix(uDeep, uColor * 0.8, 0.25 + 0.55 * window);
-  col += uColor * rip * (0.45 + 0.45 * window) * uBright;
-  // sun hotspot
-  vec2 sp = vec2(vWPos.x / uW - 0.12, zf - 0.35);
-  col += uColor * exp(-dot(sp, sp) * 9.0) * 1.1 * uBright;
+  vec3 refl = mix(uDeep * 0.8, uDeep * 1.6 + uColor * 0.12, smoothstep(-0.2, -0.95, R.y));
+  refl *= 0.7 + 0.6 * (1.0 - zf);
+
+  // sky through the gaps: bright, a hot sun disc
+  vec3 sunDir = normalize(vec3(0.25, 1.0, -0.35));
+  float sd = max(dot(T, sunDir), 0.0);
+  vec3 sky = uSky * (1.6 + 5.0 * pow(sd, 6.0)) + uSky * 40.0 * pow(sd, 300.0);
+  vec3 col = mix(sky, refl, F);
+
+  // bright ripple bands: light focused by the surface, seen from beneath
+  float slope = length(g);
+  float band = smoothstep(0.18, 0.55, slope) * (0.6 + 0.4 * c0);
+  col += uColor * band * 2.4 * uBright;
+  col += uColor * pow(c0, 2.5) * 1.4 * uBright * (1.0 - zf * 0.5);
+  // a soft hotspot above, where the sun sits
+  vec2 sp = vec2(vWPos.x / uW - 0.15, zf - 0.35);
+  col += uColor * exp(-dot(sp, sp) * 7.0) * 0.9 * uBright;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -193,7 +289,7 @@ export function buildSurface(W, H, D, uniforms) {
   const geo = new THREE.PlaneGeometry(W, D, 40, 60);
   geo.rotateX(Math.PI / 2);
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uD: { value: D }, uW: { value: W }, uCausticTex: waterUniforms.uCausticTex, uTime: waterUniforms.uTime },
+    uniforms: { uSky: { value: new THREE.Color('#bfefff') }, uChop: { value: 1 }, ...uniforms, uD: { value: D }, uW: { value: W }, uCausticTex: waterUniforms.uCausticTex, uTime: waterUniforms.uTime },
     vertexShader: surfVert, fragmentShader: surfFrag, side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, m);

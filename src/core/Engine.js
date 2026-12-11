@@ -1,8 +1,5 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { PostFX, DEFAULT_GRADE } from './PostFX.js';
 import { WindowCamera } from './WindowCamera.js';
 import { DeviceMotion } from './DeviceMotion.js';
 import { Input } from './Input.js';
@@ -15,9 +12,10 @@ import { Input } from './Input.js';
  */
 
 export const QUALITY = {
-  low: { dpr: 1.0, bloom: false, shadows: false, shadowSize: 0, detail: 0 },
-  medium: { dpr: 1.5, bloom: true, shadows: true, shadowSize: 1024, detail: 1 },
-  high: { dpr: 2.0, bloom: true, shadows: true, shadowSize: 2048, detail: 2 },
+  // post: HDR pipeline with bloom + grade · dof: depth of field · msaa: samples in the HDR target
+  low: { dpr: 1.0, bloom: false, post: false, dof: false, msaa: 0, shadows: false, shadowSize: 0, detail: 0 },
+  medium: { dpr: 1.5, bloom: true, post: true, dof: false, msaa: 2, shadows: true, shadowSize: 1024, detail: 1 },
+  high: { dpr: 2.0, bloom: true, post: true, dof: true, msaa: 4, shadows: true, shadowSize: 2048, detail: 2 },
 };
 
 export class Engine {
@@ -43,7 +41,9 @@ export class Engine {
     this.qualityName = this.autoQuality ? this._guessQuality() : settings.quality;
     this._fpsLow = 0;
 
-    this.composer = null;
+    this.post = null;
+    // the shared "camera look"; worlds tweak it (see PostFX.js), survives quality changes
+    this.grade = cloneGrade(DEFAULT_GRADE);
     this._applyQuality();
     window.addEventListener('resize', () => this.resize());
     window.visualViewport?.addEventListener('resize', () => this.resize());
@@ -85,15 +85,23 @@ export class Engine {
 
   _buildComposer() {
     const q = this.quality;
-    if (this.composer) { this.composer.dispose(); this.composer = null; }
-    if (!q.bloom) return;
-    const size = this.renderer.getSize(new THREE.Vector2());
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.view.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.35, 0.6, 0.82);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    const strength = this.bloom?.strength;
+    if (this.post) { this.post.dispose(); this.post = null; }
+    this.bloom = null;
+    if (!q.post) return;
+    try {
+      this.post = new PostFX(this.renderer, { msaa: q.msaa, dof: q.dof, bloom: q.bloom });
+      this.post.grade = this.grade;
+      this.bloom = this.post.bloom; // worlds may set engine.bloom.strength / radius / threshold
+      if (this.bloom && strength !== undefined) this.bloom.strength = strength;
+    } catch (e) {
+      console.warn('[PocketWorlds] post-processing unavailable', e);
+      this.post = null;
+    }
   }
+
+  /** kept for older world code: the post chain used to be an EffectComposer */
+  get composer() { return this.post; }
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -102,10 +110,7 @@ export class Engine {
     this.canvas.style.height = h + 'px';
     this.view.setAspect(w / h);
     this.view.update();
-    if (this.composer) {
-      this.composer.setPixelRatio(this.renderer.getPixelRatio());
-      this.composer.setSize(w, h);
-    }
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.world?.onResize?.(this.view.windowWidth, this.view.windowHeight);
   }
 
@@ -135,7 +140,7 @@ export class Engine {
     this.view.setEyeOffset(this.motion.offset.x * d, this.motion.offset.y * d, this.motion.zScale);
 
     this.world?.update(dt, this.time);
-    if (this.composer) this.composer.render(dt);
+    if (this.post) this.post.render(this.scene, this.view.camera, this.time, this.view.eye.z);
     else this.renderer.render(this.scene, this.view.camera);
     if (!this._firstFrame) { this._firstFrame = true; this.onFirstFrame?.(); }
   };
@@ -162,4 +167,10 @@ export class Engine {
       }
     } else this._fpsLow = 0;
   }
+}
+
+function cloneGrade(g) {
+  const out = {};
+  for (const [k, v] of Object.entries(g)) out[k] = v?.isColor ? v.clone() : (v && typeof v === 'object' ? { ...v } : v);
+  return out;
 }
