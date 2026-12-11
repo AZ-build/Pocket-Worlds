@@ -335,6 +335,7 @@ export class Fish extends Mover {
     } else if (!finger.active) { this._fingerMode = undefined; this._fingerOffset = null; }
 
     if (!handled) {
+      if (this.activity?.type === 'sleep' && ctx.night < 0.3) this.activity.until = now; // morning: wake up
       if (!this.activity || now > this.activity.until) this.chooseActivity();
       const a = this.activity;
       let target = a.target;

@@ -213,7 +213,7 @@ export class GlassOverlay {
             float age = uTime - r.z;
             if (age < 0.0 || age > 1.6) continue;
             float d = length(p - r.xy);
-            float rad = age * 3.2;
+            float rad = age * 3.2 * (0.35 + 0.65 * r.w);
             float fade = (1.0 - age / 1.6) * r.w;
             ring += exp(-pow((d - rad) * 5.0, 2.0)) * fade * 0.55;
             dark += exp(-pow((d - rad + 0.35) * 5.0, 2.0)) * fade * 0.25;
@@ -221,7 +221,7 @@ export class GlassOverlay {
           }
           // faint sheen on the glass that slides as you move
           vec2 q = vUv + uEye * 0.12;
-          float sheen = smoothstep(0.02, 0.0, abs(q.x + q.y * 0.55 - 0.95)) * 0.05 + smoothstep(0.08, 0.0, abs(q.x + q.y * 0.55 - 1.08)) * 0.025;
+          float sheen = smoothstep(0.22, 0.0, abs(q.x + q.y * 0.55 - 1.0)) * 0.018;
           // vignette: the window frame is slightly darker
           vec2 v = vUv - 0.5;
           float vig = smoothstep(0.3, 0.72, length(v * vec2(1.05, 0.8))) * uVignette;

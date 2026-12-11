@@ -260,7 +260,8 @@ export class AquariumWorld {
       this._lastMode = this.lightMode;
     }
     const L = this.lighting, T = this.lightTarget;
-    const k = 1 - Math.exp(-dt * 0.8); // gradual transitions
+    const k = this._lightInit ? 1 - Math.exp(-dt * 0.8) : 1; // gradual transitions (snap on first frame)
+    this._lightInit = true;
     for (const key of Object.keys(T)) {
       if (typeof T[key] === 'number') L[key] += (T[key] - L[key]) * k;
       else L[key].lerp(T[key], k);
