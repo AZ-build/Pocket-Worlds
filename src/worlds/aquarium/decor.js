@@ -260,7 +260,7 @@ export function glowMaterial(params, variant, { pores = 0, poreScale = 2.6 } = {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTip = aTip;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uGlow;\nvarying float vTip;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.04 + uGlow * 1.4) * pow(vTip, 3.0);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.03 + uGlow * 1.25) * pow(vTip, 3.0);');
   };
   return underwater(mat, { causticAmount: 0.9 });
 }

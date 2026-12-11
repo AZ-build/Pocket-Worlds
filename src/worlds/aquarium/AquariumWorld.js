@@ -308,7 +308,7 @@ export class AquariumWorld {
     if (this.engine.bloom) {
       this.engine.bloom.strength = 0.28 + L.glow * 0.35;
       // at night the fluorescent corals and polyps should glow, so lower the bloom threshold
-      if (this.engine.post?.hdr) this.engine.bloom.threshold = 1.4 - L.glow * 1.05;
+      if (this.engine.post?.hdr) this.engine.bloom.threshold = 1.4 - L.glow * 0.85;
     }
     this.ctx.night = L.glow;
   }
