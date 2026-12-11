@@ -10,6 +10,7 @@ const BUILDERS = { ...DECOR_BUILDERS, ...FLORA_BUILDERS };
 import { Bubbles, Motes, Food, GlassOverlay } from './particles.js';
 import { FishModel } from './fish/FishModel.js';
 import { SPECIES } from './fish/species.js';
+import { preloadSculpts } from './fish/sculpts.js';
 import { Fish, School, TRAIT_WORDS } from './fish/creatures.js';
 import { AquariumAudio } from './audio.js';
 
@@ -18,6 +19,9 @@ const _v = new THREE.Vector3();
 const _c = new THREE.Color();
 
 export class AquariumWorld {
+  /** the sculpted fish meshes download while the loading card shows */
+  preload() { return preloadSculpts(); }
+
   constructor(config) {
     this.config = config;
     this.id = config.id;

@@ -18,4 +18,5 @@ No build step. Serve the folder with any static server, e.g. `npx http-server -c
 - `src/worlds/jungle` Jungle Treehouse (Mango the lemur), `den` Dragon's Den (Cinder), `glowmoon` Glowmoon Terrarium (Lumi, Wisp, Nim), `grotto` Mossglow Hollow (Pip the fox-moth; reuses the dragon brain with its own body)
 - `src/ui/WorldSwitcher.js` the world picker (globe button in the dock); `thumbs/` holds its card images
 - `src/worlds/aquarium` World 01: config, tank, decor, flora (plants, moss, polyps), caustics, particles, fish (models, species, behaviour), audio
+- `assets/fish` the five aquarium fish, sculpted in Blender by `tools/fish/build_fish.py` (rebuild with `tools/fish/pack.sh`; preview them side by side at `tools/fish/studio.html`, `?procfish` for the old procedural ones)
 - `docs/` decisions and backlog
