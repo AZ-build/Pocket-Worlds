@@ -4,7 +4,7 @@
  * ring-tailed lemur. Pure data; behaviour lives in JungleWorld.js / Lemur.js.
  */
 const night = { sun: '#8aa8f0', sunI: 0.95, sky: '#34507f', ground: '#0c1410', hemiI: 0.95, fill: 0.22, bg: '#0a1612', fog: '#0b1a1a', exposure: 1.35, env: 0.25, bloom: 0.55, night: 1, backdrop: '#26385a', shafts: 0.0, lantern: 1.0, fireflies: 1, motes: 0.0, water: '#24496a' };
-const day = { sun: '#fff1d0', sunI: 3.6, sky: '#e4f6d4', ground: '#5a4a30', hemiI: 1.5, fill: 0.6, bg: '#7fa86b', fog: '#a8c896', exposure: 1.12, env: 0.6, bloom: 0.18, night: 0, backdrop: '#ffffff', shafts: 0.55, lantern: 0.0, fireflies: 0, motes: 1, water: '#5fb7b0' };
+const day = { sun: '#fff1d0', sunI: 3.6, sky: '#e4f6d4', ground: '#5a4a30', hemiI: 1.5, fill: 0.6, bg: '#7fa86b', fog: '#a8c896', exposure: 1.12, env: 0.6, bloom: 0.18, night: 0, backdrop: '#ffffff', shafts: 0.55, lantern: 0.0, fireflies: 0, motes: 1, water: '#2f6a66' };
 
 export const jungleConfig = {
   id: 'jungle',
@@ -22,10 +22,10 @@ export const jungleConfig = {
   lighting: [
     { h: 0, ...night },
     { h: 5.3, ...night },
-    { h: 7, ...day, sun: '#ffc690', sunI: 2.2, sky: '#ffd9b0', hemiI: 0.8, bg: '#c49a6e', fog: '#d0a77c', backdrop: '#ffd2a8', bloom: 0.25, shafts: 0.8, lantern: 0.3, motes: 1, water: '#7aa6a4' },
+    { h: 7, ...day, sun: '#ffc690', sunI: 2.2, sky: '#ffd9b0', hemiI: 0.8, bg: '#c49a6e', fog: '#d0a77c', backdrop: '#ffd2a8', bloom: 0.25, shafts: 0.8, lantern: 0.3, motes: 1, water: '#4a7a78' },
     { h: 10, ...day },
     { h: 16.5, ...day },
-    { h: 18.6, ...day, sun: '#ffa860', sunI: 2.4, sky: '#ffc9a0', hemiI: 0.75, bg: '#b5835c', fog: '#c0875e', backdrop: '#ffb98c', bloom: 0.3, shafts: 0.9, lantern: 0.5, water: '#6f8f98' },
+    { h: 18.6, ...day, sun: '#ffa860', sunI: 2.4, sky: '#ffc9a0', hemiI: 0.75, bg: '#b5835c', fog: '#c0875e', backdrop: '#ffb98c', bloom: 0.3, shafts: 0.9, lantern: 0.5, water: '#3f6068' },
     { h: 20.3, ...night, sunI: 0.6, sky: '#4a4f80', hemiI: 0.6, bg: '#1a2034', fog: '#1d2436', backdrop: '#5b5f99', lantern: 0.9, fireflies: 0.6 },
     { h: 22, ...night },
     { h: 24, ...night },
