@@ -117,6 +117,14 @@ export class Rig {
     this.look.pitch += (this.look.targetPitch - this.look.pitch) * lk;
     this.look.weight += (this.look.targetWeight - this.look.weight) * lk;
     const lw = this.look.weight;
+    // turning: measure how fast the whole body is swinging round, so the head can lead the
+    // turn and the body can lean into it (stops turns reading as a stiff turntable spin)
+    const gy = this.group.rotation.y;
+    if (this._gy === undefined) this._gy = gy;
+    let dgy = gy - this._gy; dgy = Math.atan2(Math.sin(dgy), Math.cos(dgy)); this._gy = gy;
+    const wRaw = dt > 0 ? THREE.MathUtils.clamp(dgy / dt, -8, 8) : 0;
+    this._turnW = (this._turnW || 0) + (wRaw - (this._turnW || 0)) * (1 - Math.exp(-dt * 8));
+    const turnLead = THREE.MathUtils.clamp(this._turnW * 0.16, -0.45, 0.45);
 
     // gait overlay
     const G = this.gait;
@@ -164,8 +172,11 @@ export class Rig {
     this._tilt += ((this._tiltT || 0) - this._tilt) * Math.min(1, dt * 4);
     this._tiltTimer -= dt;
     if (this._tiltTimer < 0) { this._tiltTimer = 3 + Math.random() * 6; this._tiltT = Math.random() < 0.35 ? (Math.random() - 0.5) * 0.7 : 0; }
-    this.head.rotation.set(-(c.headPitch * (1 - lw) + this.look.pitch * lw) + nPitch, c.headYaw * (1 - lw) + this.look.yaw * lw + nYaw * (1 - lw * 0.7), c.headRoll + this._tilt * idle, 'YXZ');
+    this.head.rotation.set(-(c.headPitch * (1 - lw) + this.look.pitch * lw) + nPitch, c.headYaw * (1 - lw) + this.look.yaw * lw + nYaw * (1 - lw * 0.7) + turnLead * (1 - lw * 0.8), c.headRoll + this._tilt * idle, 'YXZ');
     this.body.rotation.z += Math.sin(tt * 0.37) * 0.03 * idle;
+    // lean into the turn while moving, a little twist of the neck toward it when standing
+    this.body.rotation.z += THREE.MathUtils.clamp(-this._turnW * 0.05 * Math.min(1, a * 2), -0.18, 0.18);
+    this.neck.rotation.y = turnLead * 0.5;
     const L = this.limbs;
     L.fl.root.rotation.set(c.fSL + fsl, 0, -c.fZL); L.fl.joint.rotation.x = c.fEL + fel;
     L.fr.root.rotation.set(c.fSR + fsr, 0, c.fZR); L.fr.joint.rotation.x = c.fER + fer;
