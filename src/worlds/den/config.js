@@ -8,6 +8,7 @@ const day = { sun: '#ffb070', sunI: 1.4, sky: '#b8c4d8', ground: '#3a2a1c', hemi
 
 export const denConfig = {
   id: 'den',
+  grade: { contrast: 1.1, saturation: 1.1, vignette: 0.78, vignetteColor: '#140804', lift: [0.012, 0.004, 0.0], gain: [1.05, 0.99, 0.9], grain: 0.014, dof: { focus: 3.5, range: 8, far: 6, amount: 0.7 } },
   bodies: ['./assets/creatures/dragon.bin'],
   name: "Dragon's Den",
   saveVersion: 1,

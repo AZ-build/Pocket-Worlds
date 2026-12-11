@@ -8,6 +8,7 @@ const day = { sun: '#ffc8e8', sunI: 1.4, sky: '#a898ff', ground: '#2a1a40', hemi
 
 export const glowmoonConfig = {
   id: 'glowmoon',
+  grade: { contrast: 1.1, saturation: 1.22, vignette: 0.72, vignetteColor: '#0a0420', aberration: 0.008, lift: [0.006, 0.0, 0.016], grain: 0.012, dof: { focus: 3, range: 10, far: 7, amount: 0.7 } },
   name: 'Glowmoon Terrarium',
   saveVersion: 1,
   depth: 14,
