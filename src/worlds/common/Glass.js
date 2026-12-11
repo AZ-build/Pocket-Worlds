@@ -85,12 +85,13 @@ export class Glass {
     this.uniforms.uTime.value = t;
     this.uniforms.uEye.value.set(eye.x, eye.y);
     if (!this.fogEnabled) return;
-    // fog slowly evaporates
+    // fog evaporates
     this._evap = (this._evap || 0) + dt;
     if (this._evap > 0.1) {
       const d = this.fogData;
       let any = false;
-      for (let i = 0; i < d.length; i++) if (d[i]) { d[i] = Math.max(0, d[i] - 1); any = true; }
+      // thin edges vanish first, so a breath patch shrinks the way real condensation does (~8 s)
+      for (let i = 0; i < d.length; i++) if (d[i]) { d[i] = Math.max(0, Math.floor(d[i] * 0.965) - 1); any = true; }
       this._evap = 0;
       if (any) this._fogDirty = true;
     }
