@@ -32,20 +32,47 @@ let _layers = null;
 function forestLayers() {
   if (_layers) return _layers;
   const rnd = mulberry32(55);
-  const mk = (draw) => { const c = canvas(256, 256), g = c.getContext('2d'); draw(g); const t = toTex(c, { repeat: false }); return t; };
-  const trees = (g, n, col, w, top, canopy) => {
+  const S = 512;
+  const mk = (draw) => { const c = canvas(S, S), g = c.getContext('2d'); g.scale(S / 256, S / 256); draw(g); const t = toTex(c, { repeat: false }); return t; };
+  const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
+  // soft round trees: tapered trunk shaded across its width, roots flaring at the base,
+  // a canopy built from many overlapping leaf clumps lit from above
+  const trees = (g, n, col, leaf, w, top, canopy, ground) => {
     for (let i = 0; i < n; i++) {
-      const x = rnd() * 256, ww = w * (0.7 + rnd() * 0.6);
-      g.fillStyle = col; g.fillRect(x - ww / 2, top + rnd() * 30, ww, 256);
-      g.globalAlpha *= 0.95;
-      for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x + (rnd() - 0.5) * ww * 4, top - 10 + rnd() * 30, ww * canopy * (0.6 + rnd() * 0.6), ww * canopy * 0.5, 0, 0, 7); g.fill(); }
+      const x = (i + 0.2 + rnd() * 0.6) * (256 / n), ww = w * (0.7 + rnd() * 0.6), lean = (rnd() - 0.5) * ww * 0.6;
+      const t0 = top + rnd() * 30;
+      const tg = g.createLinearGradient(x - ww, 0, x + ww, 0);
+      tg.addColorStop(0, shade(col, 0.7)); tg.addColorStop(0.45, shade(col, 1.12)); tg.addColorStop(1, shade(col, 0.62));
+      g.fillStyle = tg; g.beginPath();
+      g.moveTo(x + lean - ww * 0.32, t0);
+      g.quadraticCurveTo(x - ww * 0.45, (t0 + ground) / 2, x - ww * 0.55, ground - 6);
+      g.quadraticCurveTo(x - ww * 1.1, ground, x - ww * 1.4, ground + 4); g.lineTo(x + ww * 1.4, ground + 4);
+      g.quadraticCurveTo(x + ww * 1.1, ground, x + ww * 0.55, ground - 6);
+      g.quadraticCurveTo(x + ww * 0.45, (t0 + ground) / 2, x + lean + ww * 0.32, t0); g.fill();
+      // bark furrows
+      g.strokeStyle = shade(col, 0.55); g.globalAlpha = 0.35; g.lineWidth = 0.6;
+      for (let k = 0; k < 4; k++) { const fx = x + (rnd() - 0.5) * ww * 0.6; g.beginPath(); g.moveTo(fx + lean * 0.8, t0 + 10); g.lineTo(fx, ground - 4); g.stroke(); }
       g.globalAlpha = 1;
+      // canopy
+      const R = ww * canopy;
+      for (let k = 0; k < 16; k++) {
+        const cx = x + lean + (rnd() - 0.5) * R * 2.2, cy = t0 - R * 0.2 + (rnd() - 0.6) * R * 1.1, r = R * (0.35 + rnd() * 0.35);
+        const lg = g.createRadialGradient(cx - r * 0.3, cy - r * 0.45, r * 0.1, cx, cy, r);
+        lg.addColorStop(0, shade(leaf, 1.25)); lg.addColorStop(0.7, leaf); lg.addColorStop(1, shade(leaf, 0.72));
+        g.fillStyle = lg; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+      }
     }
   };
   _layers = [
     mk((g) => { const sky = g.createLinearGradient(0, 0, 0, 256); sky.addColorStop(0, '#eef8ff'); sky.addColorStop(0.6, '#dcefdc'); sky.addColorStop(1, '#b8d8a8'); g.fillStyle = sky; g.fillRect(0, 0, 256, 256); }),
-    mk((g) => { trees(g, 12, '#b0cca8', 7, 50, 2.6); g.fillStyle = '#a8c8a0'; g.fillRect(0, 196, 256, 60); }),
-    mk((g) => { trees(g, 6, '#5f8a5c', 14, 30, 2.4); g.fillStyle = '#7aa860'; g.fillRect(0, 206, 256, 50); }),
+    mk((g) => { g.fillStyle = '#a8c8a0'; g.fillRect(0, 196, 256, 60); trees(g, 9, '#a8bca4', '#b4d0a8', 6, 92, 2.8, 200); }),
+    mk((g) => {
+      g.fillStyle = '#7aa860'; g.fillRect(0, 206, 256, 50); trees(g, 5, '#6a5a48', '#5f9a50', 12, 78, 2.6, 210);
+      // a few sun shafts slanting down between the trunks
+      g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 4; k++) { const x = 30 + k * 60 + rnd() * 20, sg = g.createLinearGradient(0, 0, 0, 220); sg.addColorStop(0, 'rgba(255,250,210,0.22)'); sg.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = sg; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 14, 0); g.lineTo(x + 44, 220); g.lineTo(x + 22, 220); g.fill(); }
+      g.globalCompositeOperation = 'source-over';
+    }),
     mk((g) => {
       g.fillStyle = '#5e9a44'; g.beginPath(); g.moveTo(0, 214); for (let x = 0; x <= 256; x += 16) g.lineTo(x, 210 + Math.sin(x * 0.05) * 6); g.lineTo(256, 256); g.lineTo(0, 256); g.fill();
       for (let i = 0; i < 90; i++) { g.fillStyle = ['#ffffff', '#ffe08a', '#ffb0c8', '#c8b0ff'][i % 4]; g.beginPath(); g.arc(rnd() * 256, 214 + rnd() * 42, 1.4 + rnd() * 1.6, 0, 7); g.fill(); }

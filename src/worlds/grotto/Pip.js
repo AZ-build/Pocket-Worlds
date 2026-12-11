@@ -87,27 +87,65 @@ function buildPip(rig) {
     l.root.add(limbMesh(l.l1 + 0.06, 0.12, 0.07, body)); l.joint.add(limbMesh(l.l2 + 0.03, 0.065, 0.05, sock));
     const foot = ellipsoid(0.06, 0.04, 0.1, sock, 10); foot.position.set(0, 0, 0.04); l.end.add(foot);
   }
-  // four small moth wings with eye-spots
-  const wc = document.createElement('canvas'); wc.width = wc.height = 128;
+  // four moth wings: soft lilac with dusty veins, a fringed edge and an eye-spot
+  const wc = document.createElement('canvas'); wc.width = wc.height = 256;
   const g = wc.getContext('2d');
-  const grd = g.createRadialGradient(40, 64, 4, 64, 64, 70); grd.addColorStop(0, '#fff6ff'); grd.addColorStop(0.5, '#c8a8f0'); grd.addColorStop(1, '#8a6ad8');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#ffd8a8'; g.beginPath(); g.arc(80, 60, 16, 0, 7); g.fill();
-  g.fillStyle = '#5a3a8a'; g.beginPath(); g.arc(80, 60, 8, 0, 7); g.fill();
-  const wtex = new THREE.CanvasTexture(wc); wtex.colorSpace = THREE.SRGBColorSpace;
-  const wingMat = new THREE.MeshStandardMaterial({ map: wtex, side: THREE.DoubleSide, roughness: 0.6, transparent: true, opacity: 0.88, emissive: '#6a4aaa', emissiveIntensity: 0.25 });
+  const grd = g.createRadialGradient(30, 128, 6, 90, 128, 230);
+  grd.addColorStop(0, '#fff8ff'); grd.addColorStop(0.35, '#e2c8fa'); grd.addColorStop(0.75, '#a888e8'); grd.addColorStop(1, '#6e50c0');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  // veins fanning out from the root
+  g.strokeStyle = 'rgba(80,50,140,0.55)'; g.lineCap = 'round';
+  for (let k = 0; k < 9; k++) {
+    const a = -1.0 + k * 0.25; g.lineWidth = 2.2 - k * 0.12;
+    g.beginPath(); g.moveTo(4, 128);
+    g.quadraticCurveTo(110, 128 + Math.sin(a) * 70, 250, 128 + Math.sin(a) * 150); g.stroke();
+  }
+  // dusty scale speckle
+  for (let k = 0; k < 900; k++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(70,40,130,0.12)';
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  // darker margin band + pale fringe dots
+  const edge = g.createRadialGradient(20, 128, 150, 20, 128, 250); edge.addColorStop(0, 'rgba(60,30,120,0)'); edge.addColorStop(1, 'rgba(60,30,120,0.55)');
+  g.fillStyle = edge; g.fillRect(0, 0, 256, 256);
+  // eye-spot
+  g.fillStyle = '#ffe0b0'; g.beginPath(); g.arc(165, 118, 30, 0, 7); g.fill();
+  g.fillStyle = '#ff9a6a'; g.beginPath(); g.arc(165, 118, 20, 0, 7); g.fill();
+  g.fillStyle = '#3a2070'; g.beginPath(); g.arc(165, 118, 12, 0, 7); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(160, 112, 4, 0, 7); g.fill();
+  const wtex = new THREE.CanvasTexture(wc); wtex.colorSpace = THREE.SRGBColorSpace; wtex.anisotropy = 4;
+  // soft alpha: fade the very edge so the outline isn't a hard cut-out
+  const ac = document.createElement('canvas'); ac.width = ac.height = 64;
+  const ag = ac.getContext('2d'); ag.fillStyle = '#000'; ag.fillRect(0, 0, 64, 64);
+  const ar = ag.createRadialGradient(0, 32, 0, 0, 32, 64); ar.addColorStop(0, '#fff'); ar.addColorStop(0.86, '#eee'); ar.addColorStop(1, '#000');
+  ag.fillStyle = ar; ag.fillRect(0, 0, 64, 64);
+  const atex = new THREE.CanvasTexture(ac);
+  const wingMat = new THREE.MeshPhysicalMaterial({
+    map: wtex, alphaMap: atex, side: THREE.DoubleSide, roughness: 0.45, transparent: true, opacity: 0.92, depthWrite: false,
+    emissive: '#8a6ad8', emissiveIntensity: 0.3, emissiveMap: wtex,
+    iridescence: 0.8, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520, sheen: 0.6, sheenColor: new THREE.Color('#e8d8ff'),
+  });
+  rig.wingMat = wingMat;
   const mkWing = (len, wid) => {
-    const sh = new THREE.Shape();
-    sh.moveTo(0, 0); sh.bezierCurveTo(len * 0.3, wid, len * 0.95, wid * 0.9, len, 0); sh.bezierCurveTo(len * 0.9, -wid * 0.7, len * 0.3, -wid * 0.6, 0, 0);
-    const geo = new THREE.ShapeGeometry(sh, 12);
+    const pts = [];
+    for (let k = 0; k <= 40; k++) {
+      const u = k / 40, a = u * Math.PI * 2;
+      // teardrop: wide near the tip, narrow at the root, with a scalloped trailing edge
+      const r = Math.pow(Math.sin(a / 2), 0.7);
+      let x = len * (0.5 - 0.5 * Math.cos(a)) , y = Math.sin(a) * wid * (0.35 + 0.65 * r);
+      if (y < 0) y *= 0.8 + 0.08 * Math.sin(u * 60);
+      pts.push(new THREE.Vector2(x, y));
+    }
+    const sh = new THREE.Shape(pts);
+    const geo = new THREE.ShapeGeometry(sh, 16);
     const uv = geo.attributes.uv, p = geo.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / len, p.getY(i) / (wid * 2) + 0.5);
     geo.rotateX(P / 2);
     return geo;
   };
   for (const s of [-1, 1]) {
-    for (const [i, len, wid, z, back] of [[0, 0.55, 0.3, 0.42, 0.25], [1, 0.4, 0.22, 0.28, -0.35]]) {
-      const root = new THREE.Group(); root.position.set(s * 0.12, 0.22, z); rig.body.add(root);
+    for (const [i, len, wid, z, back] of [[0, 0.78, 0.4, 0.4, 0.25], [1, 0.56, 0.3, 0.26, -0.35]]) {
+      const root = new THREE.Group(); root.position.set(s * 0.1, 0.27, z); rig.body.add(root);
       const geo = mkWing(len, wid); if (s < 0) geo.scale(-1, 1, 1);
       const m = new THREE.Mesh(geo, wingMat); root.add(m);
       rig.wings.push({
@@ -117,6 +155,8 @@ function buildPip(rig) {
           const f = Math.sin((rig.flapPhase || 0) * 1.4 + i * 0.6) * flap;
           root.rotation.set(0, s * (back + (1 - spread) * 0.9), s * (0.5 + spread * 0.5 + f * 0.9 + Math.sin(t * 2 + i) * 0.05), 'YXZ');
           root.scale.setScalar(0.65 + 0.35 * Math.min(1, spread + flap));
+          // the scales catch the light as the wings beat
+          if (i === 0 && s > 0) wingMat.emissiveIntensity = 0.28 + 0.25 * Math.max(0, f) + 0.06 * Math.sin(t * 1.3);
         },
       });
     }
