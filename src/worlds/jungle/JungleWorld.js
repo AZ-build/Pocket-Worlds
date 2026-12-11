@@ -331,8 +331,10 @@ export class JungleWorld extends RoomWorld {
     const f = this.floorY;
     // cliff of mossy boulders in the back-right corner
     const stone = stoneTextures({ key: 'jungleBoulder', lo: '#3a3b33', hi: '#8f8f80', moss: '#557d2b' });
-    const rockMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#c8c8b8' });
-    const wetMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.35, color: '#8a8a80' });
+    // green forest light bounces into the shaded rocks (see applyLighting)
+    const rockMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d0d0c0', emissiveMap: stone.map, emissive: '#000000' });
+    const wetMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.35, color: '#8a8a80', emissiveMap: stone.map, emissive: '#000000' });
+    this.rockMats = [rockMat, wetMat];
     const L = P.lip;
     // boulders behind and beside the fall (never in front of it)
     const rocks = [
@@ -679,6 +681,7 @@ export class JungleWorld extends RoomWorld {
     if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
     if (this.fallUniforms) this.fallUniforms.uLight.value = 0.35 + (1 - L.night) * 0.65;
     if (this.poolMat) this.poolMat.color.copy(L.water);
+    this.rockMats?.forEach((m) => m.emissive.setRGB(0.55, 0.7, 0.45).multiplyScalar(0.06 + (1 - L.night) * 0.32));
   }
 
   /* ================================================================ objects */
