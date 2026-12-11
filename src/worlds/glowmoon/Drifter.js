@@ -80,6 +80,7 @@ function ribbonMaterial(color) {
   return new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.0), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 }
 
+const _pool = new THREE.Vector3();
 export class Drifter {
   constructor(world, s, def) {
     this.world = world;
@@ -184,6 +185,8 @@ export class Drifter {
     if (t > (this.coolGlass || 0)) opts.push(['glass', 0.25 + T.curiosity * 0.5 + this.trust * 0.5]);
     if (t > (this.coolSocial || 0)) opts.push(['social', 0.3 + T.sociability * 0.8]);
     if (t > (this.coolCrystal || 0)) opts.push(['crystal', 0.3]);
+    if (w.pool && t > (this.coolPool || 0)) opts.push(['pool', 0.35 + T.curiosity * 0.3]);
+    if (t > (this.coolTwirl || 0)) opts.push(['twirl', 0.2 + T.boldness * 0.4 + this.energy * 0.3]);
     const pick = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1])[0][0];
     this.start(pick);
   }
@@ -211,6 +214,15 @@ export class Drifter {
     } else if (kind === 'crystal') {
       this.coolCrystal = t + 50;
       this.until = t + 8;
+    } else if (kind === 'pool') {
+      this.coolPool = t + 45 + Math.random() * 30;
+      this.until = t + 9 + Math.random() * 6;
+      this.poolAng = Math.random() * 6.3;
+    } else if (kind === 'twirl') {
+      this.coolTwirl = t + 35 + Math.random() * 40;
+      this.until = t + 4.5;
+      this.twirlFrom = this.pos.clone(); this.twirlT0 = t; this.twirlDir = Math.random() < 0.5 ? -1 : 1;
+      this.flash = Math.max(this.flash || 0, 0.4);
     } else if (kind === 'feed') {
       this.until = t + 15;
     } else if (kind === 'follow') {
@@ -298,6 +310,21 @@ export class Drifter {
         break;
       }
       case 'startle': tgt.copy(this.pos).addScaledVector(this.vel, 0.5); speed = 2.2; break;
+      case 'pool': {
+        // drift low over the moon-pool, circling slowly and gazing down at its reflection
+        const P = w.pool; this.poolAng += dt * 0.25;
+        tgt.set(P.x + Math.cos(this.poolAng) * P.r * 0.5, w.floorY + 1.1 + this.size * 0.6 + Math.sin(t * 0.9 + this.id) * 0.2, P.z + Math.sin(this.poolAng) * P.r * 0.4);
+        this.lookAt = _pool.set(P.x, w.floorY, P.z); this.lookUntil = t + 0.5; speed = 0.6;
+        if (this.pos.distanceTo(tgt) < 0.8) swim = 0.3;
+        break;
+      }
+      case 'twirl': {
+        // a happy corkscrew upward, glowing a touch brighter
+        const k = t - this.twirlT0, a = k * 2.6 * this.twirlDir;
+        tgt.copy(this.twirlFrom).add(_v.set(Math.cos(a) * 0.9 - 0.9, k * 0.4, Math.sin(a) * 0.9));
+        speed = 1.7; this.flash = Math.max(this.flash || 0, 0.15);
+        break;
+      }
     }
     tgt.x = THREE.MathUtils.clamp(tgt.x, b.minX, b.maxX); tgt.y = THREE.MathUtils.clamp(tgt.y, b.minY, b.maxY); tgt.z = THREE.MathUtils.clamp(tgt.z, b.minZ, b.maxZ);
 
@@ -387,7 +414,7 @@ export class Drifter {
     return {
       id: this.id, name: this.name, species: 'Moon drifter', traits: words.slice(0, 4),
       meters: [{ label: 'Full', value: 1 - this.hunger }, { label: 'Energy', value: this.energy }, { label: 'Trust', value: Math.max(0.03, this.trust) }],
-      mood: moods[this.activity] || 'Drifting around the terrarium.',
+      mood: moods[this.activity] || ({ pool: 'Admiring its reflection in the moon-pool.', twirl: 'Twirling for joy.' })[this.activity] || 'Drifting around the terrarium.',
     };
   }
   serialize() { return { id: this.id, name: this.name, traits: this.traits, hunger: this.hunger, energy: this.energy, trust: this.trust }; }
