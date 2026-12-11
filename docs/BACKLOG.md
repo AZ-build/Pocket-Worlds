@@ -43,9 +43,16 @@ HDR post (bloom, depth of field, grade), new water surface and glass walls, dist
 sword plants, stem plants, sea grass, zoanthids, moss, brain coral, plumper anemone, fish eyes/gills/rim light/backlit fins,
 real air bubbles, moonlit night with fluorescent corals, quality tiers for all of it.
 
+## Four more worlds (Dec 11) ✅
+Jungle Treehouse (lemur, rope swing, waterfall, fruit), Dragon's Den (fire that burns down, hoard, yarn, foggy glass),
+Glowmoon Terrarium (floating islands, three glowing drifters, energy crystal), Mossglow Hollow (fox-moth, moon lantern,
+teacup bed, treasure nook, glowing mushrooms). World picker with thumbnails. All creatures are original designs.
+
 ## Next up (proposed)
 1. Real-phone tuning of tilt feel (sensitivity, recenter speed, eye distance) and frame-rate check on iPhone
 2. Sculpted fish models (glTF) to replace procedural bodies: the main gap left versus the mockups
 3. Movable toy / decoration (US-13, US-18)
 4. Face-tracking experiment for true head-coupled parallax (opt-in camera)
 5. Ambient music + per-fish sounds
+6. Land creatures: sculpted bodies and fur (they share one procedural rig today)
+7. Per-world grade tuning in the new PostFX (only the aquarium sets one so far)

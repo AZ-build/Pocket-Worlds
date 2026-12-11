@@ -130,11 +130,11 @@ input[type=range] { width: 140px; max-width: 100%; accent-color: var(--accent); 
 /* ---------- world picker ---------- */
 .world-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .world-card { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 2px; padding: 0 0 10px; border: 1px solid var(--line); background: rgba(255,255,255,.05); border-radius: 18px; overflow: hidden; color: var(--ink); cursor: pointer; font: inherit; }
-.world-card .thumb { display: block; aspect-ratio: 3 / 4; background-size: cover; background-position: center; margin-bottom: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 -30px 40px rgba(0,0,0,.25); }
+.world-card .thumb { display: block; aspect-ratio: 1 / 1; background-size: cover; background-position: center 70%; margin-bottom: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 -30px 40px rgba(0,0,0,.25); }
 .world-card .wname { font: 600 15px var(--display); padding: 0 10px; }
 .world-card .wsub { font-size: 12px; color: var(--ink-soft); padding: 0 10px; line-height: 1.3; }
 .world-card.here { border-color: rgba(127,227,255,.6); box-shadow: 0 0 0 1px rgba(127,227,255,.35); }
 .world-card:active { transform: scale(0.98); }
-.worlds-sheet { max-height: 86vh; }
+.worlds-sheet { max-height: 86vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .world-fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; transition: opacity .5s ease; }
 .world-fade.on { opacity: 1; pointer-events: auto; }

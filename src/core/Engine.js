@@ -114,6 +114,17 @@ export class Engine {
     this.world?.onResize?.(this.view.windowWidth, this.view.windowHeight);
   }
 
+  /** back to the default camera look (used when switching worlds) */
+  resetGrade() {
+    const d = cloneGrade(DEFAULT_GRADE);
+    for (const [k, v] of Object.entries(d)) {
+      if (this.grade[k]?.isColor) this.grade[k].copy(v);
+      else if (v && typeof v === 'object') Object.assign(this.grade[k] || (this.grade[k] = {}), v);
+      else this.grade[k] = v;
+    }
+    if (this.bloom) { this.bloom.threshold = this.post?.hdr ? 1.4 : 0.85; this.bloom.radius = 0.55; }
+  }
+
   setWorld(world) {
     this.world = world;
     world.attach(this);
