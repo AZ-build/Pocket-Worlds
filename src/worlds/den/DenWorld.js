@@ -1,0 +1,538 @@
+import * as THREE from 'three';
+import { RoomWorld } from '../common/RoomWorld.js';
+import { plankTextures, stoneTextures, canvas, toTex } from '../common/tex.js';
+import { Motes, buildShafts } from '../common/Particles.js';
+import { flameUniforms, flameMaterial, flameMesh, candle } from '../common/fire.js';
+import { Ambience } from '../common/Ambience.js';
+import { mulberry32 } from '../../core/textures.js';
+import { haptic } from '../../core/haptics.js';
+import { Dragon } from './Dragon.js';
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+
+export class DenWorld extends RoomWorld {
+  setup() {
+    this.audio = new Ambience({
+      beds: [{ color: 'brown', freq: 260, gain: 0.35, lfo: 0.3 }, { color: 'white', type: 'bandpass', freq: 3000, q: 1, gain: 0.02 }],
+      events: [{ kind: 'crackle', every: [0.3, 1.6], gain: 0.2, when: () => this.fire > 0.2 }, { kind: 'chime', every: [9, 18], gain: 0.012, scale: [392, 523, 587, 659] }],
+    });
+    this.flameU = flameUniforms();
+    this.candleU = flameUniforms();
+    this.fire = 1;          // fireplace intensity, slowly burns down
+    this.items = [];        // shiny things & treats on the floor
+    this.hoardCount = 0;
+    this.yarn = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), r: 0.26, mesh: null };
+    this.flash = new THREE.PointLight('#ff8a3a', 0, 6, 1.5);
+    this.scene.add(this.flash);
+  }
+
+  build(W, H, group) {
+    const D = this.D, f = (this.floorY = -H / 2 + 1.6);
+    const rnd = mulberry32(5);
+    this.floorAt = () => f;
+    const P = (this.places = {
+      hearth: new THREE.Vector3(-0.17 * W, f, -D + 0.3),
+      fireW: Math.min(2.6, W * 0.36), fireH: 2.5,
+      ledge: { y: f + 3.4, x0: 0.02 * W, z0: -D + 3.4 },
+      hoard: new THREE.Vector3(0.27 * W, f + 3.4, -D + 1.7), hoardR: 1.35,
+      cushion: new THREE.Vector3(-0.2 * W, f, -5.2),
+      rug: new THREE.Vector3(0.02 * W, f, -6.4),
+      beam: { y: f + 7.4, z: -7.6 },
+      window: new THREE.Vector3(0.2 * W, f + 8.4, -D + 0.02),
+    });
+
+    this._buildShell(W, H, D, group, f);
+    this._buildFireplace(group, P, f, D);
+    this._buildHoard(group, P, f, rnd);
+    this._buildFurniture(group, P, W, H, D, f, rnd);
+
+    // window light from the right wall
+    if (!this.winLight) { this.winLight = new THREE.DirectionalLight('#cfe6ff', 1); this.scene.add(this.winLight, this.winLight.target); }
+    this.winLight.position.set(P.window.x, P.window.y + 6, -D - 10);
+    this.winLight.target.position.set(0, f, -4);
+    this.shafts = buildShafts(3, { from: new THREE.Vector3(P.window.x, P.window.y + 0.6, -D + 0.3), spread: new THREE.Vector3(1.0, 0, 0.1), length: 11, width: 1.0, color: '#e8f2ff', seed: 9 });
+    this.shafts.children.forEach((m) => { m.rotation.set(-0.95, (Math.random() - 0.5) * 0.3, 0, 'YXZ'); });
+    group.add(this.shafts);
+
+    // the fire is the key light and casts the shadows
+    this.sun.position.set(P.hearth.x, f + 2.6, P.hearth.z + 1.4);
+    this.sun.target.position.set(P.hearth.x * 0.3, f, -1);
+    if (!this.fireLight) { this.fireLight = new THREE.PointLight('#ff8a3a', 0, 14, 1.4); this.scene.add(this.fireLight); }
+    this.fireLight.position.set(P.hearth.x, f + 1.0, P.hearth.z + 1.2);
+
+    if (this.embers) this.scene.remove(this.embers.points, this.dust.points);
+    this.embers = new Motes(50, new THREE.Box3(new THREE.Vector3(P.hearth.x - 1, f + 0.5, P.hearth.z), new THREE.Vector3(P.hearth.x + 1, f + 6, P.hearth.z + 2)), { color: '#ffa040', size: 0.05, speed: 0.4, rise: 1.0, opacity: 1, blink: 0.5, glow: 2 });
+    this.dust = new Motes(120, new THREE.Box3(new THREE.Vector3(-W / 2, f, -D), new THREE.Vector3(W / 2, H / 2, -1)), { color: '#ffe8c8', size: 0.04, speed: 0.08, opacity: 0.4 });
+    this.scene.add(this.embers.points, this.dust.points);
+
+    this.nav = {
+      f, W, D,
+      bounds: { minX: -W / 2 + 0.8, maxX: W / 2 - 0.8, minZ: -D + 1.6, maxZ: -1.1 },
+      obstacles: [
+        { x: W / 4 + 0.2, z: -D + 1.7, r: 2.0 },
+        { x: P.hearth.x, z: P.hearth.z + 0.4, r: 1.2 },
+        { x: -W / 2 + 0.5, z: -9.5, r: 0.6 },
+      ],
+      hearthFront: new THREE.Vector3(P.hearth.x + 0.2, f, P.hearth.z + 2.6),
+      hoardTop: new THREE.Vector3(P.hoard.x - 0.1, P.hoard.y + 0.55, P.hoard.z + 0.3),
+      hoardEdge: new THREE.Vector3(P.hoard.x - 0.4, f, -D + 3.4 + 1.3),
+      cushion: P.cushion.clone().setY(f + 0.28),
+      beam: [new THREE.Vector3(-0.15 * W, P.beam.y + 0.22, P.beam.z), new THREE.Vector3(0.2 * W, P.beam.y + 0.22, P.beam.z)],
+    };
+  }
+
+  relayout() { this.dragon?.relayout(this.nav); }
+
+  _buildShell(W, H, D, group, f) {
+    const brick = stoneTextures({ key: 'denBrick', lo: '#5a4a3e', hi: '#a08a74', bricks: true, mortar: '#2a201a' });
+    const flag = stoneTextures({ key: 'denFlag', lo: '#4a4038', hi: '#8a7a68', bricks: true, mortar: '#211a15' });
+    const wallMap = brick.map.clone(); wallMap.needsUpdate = true;
+    const mk = (w, h, map, normal, rep) => {
+      const m = map.clone(); m.needsUpdate = true; m.repeat.set(rep[0], rep[1]);
+      const n = normal.clone(); n.needsUpdate = true; n.repeat.set(rep[0], rep[1]);
+      return new THREE.MeshStandardMaterial({ map: m, normalMap: n, roughness: 0.92, color: '#e8dcd0' });
+    };
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mk(W, D, flag.map, flag.normal, [W / 3.2, D / 3.2]));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, f, -D / 2);
+    group.add(floor);
+    // floor slab cross-section at the glass
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(W, f + H / 2), mk(W, 1, brick.map, brick.normal, [W / 2.5, 0.5]));
+    slab.position.set(0, (f - H / 2) / 2, -0.15);
+    group.add(slab);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mk(W, H, brick.map, brick.normal, [W / 2.6, H / 2.6]));
+    back.position.set(0, 0, -D);
+    group.add(back);
+    for (const s of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(D, H), mk(D, H, brick.map, brick.normal, [D / 2.6, H / 2.6]));
+      wall.rotation.y = -s * Math.PI / 2; wall.position.set(s * W / 2, 0, -D / 2);
+      group.add(wall);
+    }
+    // timber ceiling with beams
+    const planks = plankTextures('#6a4a30');
+    const ceilMap = planks.map.clone(); ceilMap.needsUpdate = true; ceilMap.repeat.set(W / 3, D / 3);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: ceilMap, roughness: 0.9, color: '#a08070' }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H / 2, -D / 2);
+    group.add(ceil);
+    const beamMat = new THREE.MeshStandardMaterial({ map: planks.map, color: '#8a6040', roughness: 0.85 });
+    for (const z of [-3, -7.6, -11.5]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, 0.5), beamMat);
+      b.position.set(0, H / 2 - 0.3, z); b.castShadow = true; group.add(b);
+    }
+    // the perch beam the dragon likes to sit on
+    const perch = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.45, 0.55), beamMat);
+    perch.position.set(0, this.places.beam.y, this.places.beam.z); perch.castShadow = true;
+    group.add(perch);
+    for (const s of [-1, 1]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.3), beamMat);
+      brace.position.set(s * (W / 2 - 0.55), this.places.beam.y - 0.55, this.places.beam.z); brace.rotation.z = s * 0.7;
+      group.add(brace);
+    }
+    // a tall arched window high on the back wall
+    const P = this.places;
+    this.windowMat = new THREE.MeshBasicMaterial({ map: windowSkyTexture(), color: '#cfe6ff', fog: false });
+    const ww = 1.5, wh = 2.6;
+    const shape = new THREE.Shape();
+    shape.moveTo(-ww / 2, -wh / 2); shape.lineTo(ww / 2, -wh / 2); shape.lineTo(ww / 2, wh / 2 - ww / 2); shape.absarc(0, wh / 2 - ww / 2, ww / 2, 0, Math.PI, false); shape.lineTo(-ww / 2, -wh / 2);
+    const wg = new THREE.ShapeGeometry(shape, 16);
+    const uvs = wg.attributes.uv, wp = wg.attributes.position;
+    for (let i = 0; i < uvs.count; i++) uvs.setXY(i, wp.getX(i) / ww + 0.5, wp.getY(i) / wh + 0.5);
+    const win = new THREE.Mesh(wg, this.windowMat);
+    win.position.copy(P.window); win.position.z += 0.03;
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#3a2618', roughness: 0.8 });
+    const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false, curveSegments: 16 }), new THREE.MeshStandardMaterial({ color: '#6a5a4a', roughness: 0.95 }));
+    edge.scale.set(1.18, 1.1, 1); edge.position.copy(P.window); edge.position.z -= 0.2;
+    const bars = new THREE.Group();
+    for (const x of [-0.25, 0.25]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, wh, 0.05), frameMat); b.position.set(x, 0, 0.06); bars.add(b); }
+    for (const y of [-0.5, 0.3]) { const b = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.05, 0.05), frameMat); b.position.set(0, y, 0.06); bars.add(b); }
+    bars.position.copy(P.window);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.5, 0.14, 0.5), new THREE.MeshStandardMaterial({ color: '#7a6a5a', roughness: 0.9 }));
+    sill.position.set(P.window.x, P.window.y - wh / 2 - 0.07, -D + 0.25);
+    group.add(edge, win, bars, sill);
+    // a stitched banner with a little flame emblem
+    const bc = canvas(256, 512), bgx = bc.getContext('2d');
+    bgx.fillStyle = '#6a1e22'; bgx.fillRect(0, 0, 256, 512);
+    bgx.strokeStyle = '#d8a84a'; bgx.lineWidth = 10; bgx.strokeRect(14, 14, 228, 484);
+    bgx.fillStyle = '#e8b44a'; bgx.beginPath(); bgx.moveTo(128, 120); bgx.bezierCurveTo(200, 210, 190, 300, 128, 330); bgx.bezierCurveTo(66, 300, 56, 210, 128, 120); bgx.fill();
+    bgx.fillStyle = '#ff7a2a'; bgx.beginPath(); bgx.moveTo(128, 190); bgx.bezierCurveTo(165, 240, 160, 290, 128, 305); bgx.bezierCurveTo(96, 290, 91, 240, 128, 190); bgx.fill();
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2, 1, 8), new THREE.MeshStandardMaterial({ map: toTex(bc, { repeat: false }), roughness: 0.95, side: THREE.DoubleSide }));
+    const bp = banner.geometry.attributes.position;
+    for (let i = 0; i < bp.count; i++) bp.setZ(i, Math.sin(bp.getY(i) * 3) * 0.05);
+    banner.geometry.computeVertexNormals();
+    banner.position.set(this.places.hearth.x, f + 6.6, -D + 0.84);
+    group.add(banner);
+    // hanging iron candle ring from the ceiling
+    this.chandelier = new THREE.Group();
+    const iron = new THREE.MeshStandardMaterial({ color: '#2a2622', metalness: 0.6, roughness: 0.5 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 8, 32), iron); ring.rotation.x = Math.PI / 2;
+    this.chandelier.add(ring);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 3.2, 4), iron);
+      ch.position.set(Math.cos(a) * 0.35, 1.6, Math.sin(a) * 0.35); ch.rotation.set(Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2);
+      this.chandelier.add(ch);
+    }
+    this.chandelier.position.set(-0.05 * W, H / 2 - 3.4, -6.8);
+    this.chandelierSpots = [];
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; this.chandelierSpots.push(new THREE.Vector3(Math.cos(a) * 0.7, 0.04, Math.sin(a) * 0.7)); }
+    group.add(this.chandelier);
+  }
+
+  _buildFireplace(group, P, f, D) {
+    const stone = stoneTextures({ key: 'denHearth', lo: '#4a423c', hi: '#9a8e82', bricks: true, mortar: '#1e1814' });
+    const mat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d8cfc4' });
+    const fw = P.fireW, fh = P.fireH, x = P.hearth.x, z = -D;
+    const g = new THREE.Group();
+    // surround: two pillars, a lintel, chimney breast
+    const pillarW = 0.55, depth = 1.1;
+    for (const s of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(pillarW, fh + 0.4, depth), mat);
+      p.position.set(x + s * (fw / 2 + pillarW / 2), f + (fh + 0.4) / 2, z + depth / 2); g.add(p);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(fw + pillarW * 2 + 0.3, 0.5, depth + 0.15), mat);
+    lintel.position.set(x, f + fh + 0.6, z + depth / 2 + 0.05); g.add(lintel);
+    const mantel = new THREE.Mesh(new THREE.BoxGeometry(fw + pillarW * 2 + 0.6, 0.16, depth + 0.4), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.7 }));
+    mantel.position.set(x, f + fh + 0.93, z + depth / 2 + 0.15); g.add(mantel);
+    this.mantelY = f + fh + 1.01; this.mantelZ = z + depth / 2 + 0.25;
+    const breast = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.6, 30, 0.8), mat);
+    breast.position.set(x, f + fh + 1 + 15, z + 0.4); g.add(breast);
+    // the dark firebox and soot-stained back
+    const box = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ color: '#120a06', roughness: 1 }));
+    box.position.set(x, f + fh / 2, z + 0.02); g.add(box);
+    const hearthSlab = new THREE.Mesh(new THREE.BoxGeometry(fw + pillarW * 2 + 0.6, 0.14, 1.8), mat);
+    hearthSlab.position.set(x, f + 0.07, z + 1.1); g.add(hearthSlab);
+    // logs + coals
+    const logMat = new THREE.MeshStandardMaterial({ color: '#3a2416', roughness: 0.95 });
+    for (const [lx, ly, lz, rz, ry] of [[-0.3, 0.22, 0.6, 0.1, 0.3], [0.35, 0.22, 0.55, -0.1, -0.35], [0, 0.48, 0.55, 0, 0.05]]) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, fw * 0.6, 10), logMat);
+      log.rotation.set(0, ry, Math.PI / 2 + rz); log.position.set(x + lx, f + ly, z + lz); g.add(log);
+    }
+    this.coalMat = new THREE.MeshStandardMaterial({ color: '#2a1208', emissive: '#ff5a10', emissiveIntensity: 1, roughness: 1 });
+    const coals = new THREE.Mesh(new THREE.CylinderGeometry(fw * 0.35, fw * 0.4, 0.12, 16), this.coalMat);
+    coals.position.set(x, f + 0.08, z + 0.6); g.add(coals);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = o !== breast; o.receiveShadow = true; } });
+    const fmat = flameMaterial(this.flameU, { boost: 1.5 });
+    for (const [dx, s] of [[-0.45, 0.7], [0.1, 0.95], [0.5, 0.65], [-0.1, 0.6]]) {
+      const fl = flameMesh(fmat, 0.8 * s, 1.6 * s, 3, dx * 7 + 3);
+      fl.position.set(x + dx, f + 0.3, z + 0.6);
+      g.add(fl);
+    }
+    group.add(g);
+    this.firePos = new THREE.Vector3(x, f + 0.6, z + 0.6);
+  }
+
+  _buildHoard(group, P, f, rnd) {
+    const W = this.W, D = this.D;
+    const stone = stoneTextures({ key: 'denLedge', lo: '#4e4238', hi: '#9a8a78', bricks: true, mortar: '#231b16' });
+    const lw = W / 2 - P.ledge.x0, ld = P.ledge.z0 + D, lh = P.ledge.y - f;
+    const lm = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d8ccc0' });
+    const block = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, ld), lm);
+    block.position.set(P.ledge.x0 + lw / 2, f + lh / 2, -D + ld / 2); block.castShadow = true; block.receiveShadow = true;
+    group.add(block);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.15, 0.18, ld + 0.15), new THREE.MeshStandardMaterial({ color: '#6a5a4a', roughness: 0.9 }));
+    lip.position.set(P.ledge.x0 + lw / 2, P.ledge.y + 0.02, -D + ld / 2); group.add(lip);
+    f = P.ledge.y + 0.1;
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#d8a23a', metalness: 0.85, roughness: 0.38, envMapIntensity: 0.6 });
+    this.goldMat = goldMat;
+    // the mound itself
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(P.hoardR, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#a8741a', metalness: 0.8, roughness: 0.5, envMapIntensity: 0.5 }));
+    mound.scale.y = 0.45; mound.position.copy(P.hoard); mound.position.y = f;
+    group.add(mound);
+    // coins scattered over it (instanced)
+    const coinGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.022, 14);
+    const n = 520;
+    const coins = new THREE.InstancedMesh(coinGeo, goldMat, n);
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * (P.hoardR + 0.35);
+      const hy = r < P.hoardR ? Math.sqrt(1 - (r / P.hoardR) ** 2) * P.hoardR * 0.45 : 0;
+      _v.set(P.hoard.x + Math.cos(a) * r, f + hy + 0.01, P.hoard.z + Math.sin(a) * r);
+      _q.setFromEuler(new THREE.Euler((rnd() - 0.5) * 1.2, rnd() * 6, (rnd() - 0.5) * 1.2));
+      _s.setScalar(0.8 + rnd() * 0.5);
+      coins.setMatrixAt(i, _m.compose(_v, _q, _s));
+    }
+    coins.castShadow = true; coins.receiveShadow = true;
+    group.add(coins);
+    // gems, a goblet and a little crown
+    const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
+    this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.2, clearcoat: 1 }));
+    for (let i = 0; i < 12; i++) {
+      const a = rnd() * Math.PI * 2, r = rnd() * P.hoardR * 0.9;
+      const hy = Math.sqrt(Math.max(0, 1 - (r / P.hoardR) ** 2)) * P.hoardR * 0.45;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11 + rnd() * 0.06, 0), this.gemMats[i % gemCols.length]);
+      gem.position.set(P.hoard.x + Math.cos(a) * r, f + hy + 0.06, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
+      group.add(gem);
+    }
+    const goblet = new THREE.Group();
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.25, 16, 1, true), goldMat); cup.position.y = 0.38;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8), goldMat); stem.position.y = 0.15;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.04, 16), goldMat); base.position.y = 0.02;
+    goblet.add(cup, stem, base); goblet.position.set(P.hoard.x + 0.7, f + 0.45, P.hoard.z + 0.4); goblet.rotation.z = 0.3;
+    group.add(goblet);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 10, 1, true), goldMat);
+    crown.position.set(P.hoard.x - 0.5, f + 0.62, P.hoard.z - 0.2); crown.rotation.set(0.4, 0, 0.2);
+    group.add(crown);
+    // collected treasure gets piled on top
+    this.pileGroup = new THREE.Group(); group.add(this.pileGroup);
+    this._rebuildPile();
+  }
+
+  _rebuildPile() {
+    if (!this.pileGroup) return;
+    this.pileGroup.clear();
+    const P = this.places, f = P.ledge.y + 0.1;
+    const rnd = mulberry32(99);
+    for (let i = 0; i < Math.min(this.hoardCount, 40); i++) {
+      const a = rnd() * Math.PI * 2, r = rnd() * 0.7;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), this.gemMats[i % this.gemMats.length]);
+      gem.position.set(P.hoard.x + Math.cos(a) * r, f + 0.6 + rnd() * 0.1 + i * 0.002, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
+      this.pileGroup.add(gem);
+    }
+  }
+
+  _buildFurniture(group, P, W, H, D, f, rnd) {
+    // round rug
+    const rugTex = canvas(512, 512); {
+      const g = rugTex.getContext('2d');
+      const rings = ['#7a2a2a', '#c8903a', '#7a2a2a', '#2a4a5a', '#c8903a', '#5a2020', '#d8b070'];
+      rings.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(256, 256, 256 - i * 34, 0, Math.PI * 2); g.fill(); });
+      g.strokeStyle = 'rgba(255,230,180,0.35)'; g.lineWidth = 3;
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.beginPath(); g.arc(256 + Math.cos(a) * 150, 256 + Math.sin(a) * 150, 18, 0, Math.PI * 2); g.stroke(); }
+      const img = g.getImageData(0, 0, 512, 512);
+      for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - 0.5) * 30; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }
+      g.putImageData(img, 0, 0);
+    }
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.1, 48), new THREE.MeshStandardMaterial({ map: toTex(rugTex, { repeat: false }), roughness: 1 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(P.rug.x, f + 0.015, P.rug.z); rug.scale.y = 0.85;
+    group.add(rug);
+    // cushion bed
+    const cush = new THREE.Mesh(new THREE.SphereGeometry(0.9, 28, 14), new THREE.MeshStandardMaterial({ color: '#7a3a6a', roughness: 0.85 }));
+    cush.scale.set(1, 0.3, 0.85); cush.position.set(P.cushion.x, f + 0.18, P.cushion.z);
+    const tuft = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.14, 10, 30), new THREE.MeshStandardMaterial({ color: '#c8903a', roughness: 0.7 }));
+    tuft.rotation.x = Math.PI / 2; tuft.scale.y = 0.85; tuft.position.set(P.cushion.x, f + 0.16, P.cushion.z);
+    group.add(cush, tuft);
+
+    // shelves on the left wall: books and glowing potions
+    const wood = new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 });
+    const bookCols = ['#7a2a2a', '#2a4a7a', '#3a6a3a', '#8a6a2a', '#5a2a5a', '#2a2a2a', '#9a4a2a'];
+    this.potionMats = [];
+    for (const [y, z0, z1] of [[f + 4.2, -2.8, -6.2], [f + 5.9, -3.2, -6.8], [f + 2.4, -8.2, -10.8]]) {
+      const len = z0 - z1;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, len), wood);
+      shelf.position.set(-W / 2 + 0.38, y, (z0 + z1) / 2); shelf.castShadow = true; group.add(shelf);
+      let z = z0 - 0.15;
+      while (z > z1 + 0.2) {
+        if (rnd() < 0.3) {
+          // potion bottle
+          const c = new THREE.Color().setHSL(rnd(), 0.8, 0.55);
+          const pm = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.2, transparent: true, opacity: 0.85 });
+          this.potionMats.push(pm);
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), pm); b.position.set(-W / 2 + 0.38, y + 0.18, z);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.14, 8), pm); neck.position.set(-W / 2 + 0.38, y + 0.34, z);
+          const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.06, 8), wood); cork.position.set(-W / 2 + 0.38, y + 0.43, z);
+          group.add(b, neck, cork);
+          z -= 0.36;
+        } else {
+          const th = 0.08 + rnd() * 0.08, bh = 0.4 + rnd() * 0.25;
+          const bk = new THREE.Mesh(new THREE.BoxGeometry(0.42 + rnd() * 0.1, bh, th), new THREE.MeshStandardMaterial({ color: bookCols[Math.floor(rnd() * bookCols.length)], roughness: 0.75 }));
+          bk.position.set(-W / 2 + 0.36, y + 0.05 + bh / 2, z); bk.rotation.x = rnd() < 0.15 ? 0.25 : 0; bk.castShadow = true;
+          group.add(bk);
+          z -= th + 0.015;
+        }
+      }
+    }
+    // candles: mantel, shelves, a cluster by the hoard
+    const waxMat = new THREE.MeshStandardMaterial({ color: '#f2e6cc', roughness: 0.6, emissive: '#ff9a4a', emissiveIntensity: 0.15 });
+    const cmat = flameMaterial(this.candleU, { boost: 2.6 });
+    const spots = [[P.hearth.x - 1.2, this.mantelY, this.mantelZ, 0.42], [P.hearth.x - 0.9, this.mantelY, this.mantelZ, 0.3], [P.hearth.x + 1.1, this.mantelY, this.mantelZ, 0.36],
+      [-W / 2 + 0.4, f + 4.25, -5.9, 0.3], [P.hoard.x - 1.15, P.ledge.y + 0.1, P.ledge.z0 - 0.35, 0.55], [P.hoard.x - 0.85, P.ledge.y + 0.1, P.ledge.z0 - 0.25, 0.38], [this.W / 2 - 0.4, P.ledge.y + 0.1, P.ledge.z0 - 0.3, 0.3]];
+    this.candleLights = [];
+    spots.forEach(([x, y, z, h], i) => {
+      const c = candle(cmat, waxMat, { r: 0.07, h, seed: i + 1 });
+      c.position.set(x, y, z); group.add(c);
+    });
+    this.chandelierSpots.forEach((p, i) => { const c = candle(cmat, waxMat, { r: 0.06, h: 0.25, seed: 20 + i }); c.position.copy(p); this.chandelier.add(c); });
+    if (!this.chandLight) { this.chandLight = new THREE.PointLight('#ffb070', 0, 10, 1.5); this.scene.add(this.chandLight); }
+    this.chandLight.position.copy(this.chandelier.position).add(new THREE.Vector3(0, 0.3, 0));
+    // mantel trinkets: a little hourglass and a skull-free bowl of acorns
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.32, 14), new THREE.MeshPhysicalMaterial({ color: '#a8d0c0', roughness: 0.1, transparent: true, opacity: 0.5 }));
+    jar.position.set(P.hearth.x + 0.4, this.mantelY + 0.16, this.mantelZ); group.add(jar);
+    // yarn ball toy
+    const Y = this.yarn;
+    if (!Y.mesh) {
+      const yc = canvas(128, 64), g = yc.getContext('2d');
+      g.fillStyle = '#c84a3a'; g.fillRect(0, 0, 128, 64);
+      g.strokeStyle = 'rgba(255,190,170,0.6)'; g.lineWidth = 2;
+      for (let i = 0; i < 40; i++) { g.beginPath(); g.moveTo(Math.random() * 128, 0); g.bezierCurveTo(Math.random() * 128, 20, Math.random() * 128, 44, Math.random() * 128, 64); g.stroke(); }
+      Y.mesh = new THREE.Mesh(new THREE.SphereGeometry(Y.r, 20, 14), new THREE.MeshStandardMaterial({ map: toTex(yc), roughness: 0.95 }));
+      Y.mesh.castShadow = true;
+      this.root.add(Y.mesh);
+      Y.pos.set(0.15 * W, f + Y.r, -4.2);
+    }
+  }
+
+  spawn(saved) {
+    const s = saved?.creatures?.[0];
+    this.hoardCount = saved?.extra?.hoard || 0;
+    this._rebuildPile();
+    this.dragon = new Dragon(this, this.nav, { id: 1, name: this.config.dragon.name, ...(s || {}) });
+    this.root.add(this.dragon.rig.group, this.dragon.rig.tail.mesh);
+    this.creatures = [this.dragon];
+  }
+
+  serializeExtra() { return { hoard: this.hoardCount }; }
+  resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.dragon?.dispose(); }
+
+  tick(dt, t) {
+    this.flameU.uTime.value = t; this.candleU.uTime.value = t;
+    this.fire = Math.max(0.12, this.fire - dt / 260);
+    const flick = 0.85 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05 + Math.sin(t * 5.1) * 0.06;
+    this.flameU.uI.value = this.fire;
+    const L = this.lighting;
+    this.sun.intensity = L.sunI * (0.3 + this.fire * 0.9) * flick;
+    if (this.fireLight) this.fireLight.intensity = (3 + L.night * 5) * this.fire * flick;
+    this.coalMat.emissiveIntensity = 0.6 + this.fire * 1.4 * flick;
+    this.candleU.uI.value = 0.85 + Math.sin(t * 9) * 0.05;
+    this.flash.intensity *= Math.exp(-dt * 6);
+    this.embers?.update(t); this.dust?.update(t);
+    if (this.embers) this.embers.uniforms.uLight.value = this.fire;
+    this._updateYarn(dt);
+    this._updateItems(dt);
+    if (this.fire > 0.3 && Math.random() < dt * 4 * this.fire) {
+      const fp = this.firePos;
+      this.sparks.spawn(_v.set(fp.x + (Math.random() - 0.5) * 1.2, fp.y + 0.6, fp.z), _v2.set((Math.random() - 0.5) * 0.3, 1.2 + Math.random(), 0.2), { life: 1.6, size: 0.06, color: '#ffb050', alpha: 1, drag: 0.4 });
+    }
+  }
+
+  applyLighting(L) {
+    if (this.winLight) this.winLight.intensity = L.winI;
+    if (this.windowMat) this.windowMat.color.copy(L.window);
+    if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
+    if (this.dust) this.dust.uniforms.uLight.value = 0.4 + (1 - L.night) * 0.6;
+    if (this.chandLight) this.chandLight.intensity = L.candles * 3;
+    this.potionMats?.forEach((m) => (m.emissiveIntensity = 0.5 + L.night * 1.4));
+  }
+
+  /** breath fire: a cone of sparks from the mouth, a flash of light */
+  breathe(from, dir, power = 1) {
+    for (let i = 0; i < 26 * power; i++) {
+      const v = _v2.copy(dir).multiplyScalar(2.5 + Math.random() * 2.5).add(_v.set((Math.random() - 0.5) * 0.9, (Math.random() - 0.3) * 0.7, (Math.random() - 0.5) * 0.9));
+      const hot = Math.random();
+      this.sparks.spawn(from, v, { life: 0.45 + Math.random() * 0.4, size: 0.18 + Math.random() * 0.25, grow: 0.8, color: hot < 0.4 ? '#fff0a0' : hot < 0.8 ? '#ff9a2a' : '#ff4a10', alpha: 0.9, drag: 2.2, gravity: -1.5 });
+    }
+    this.flash.position.copy(from).addScaledVector(dir, 0.8);
+    this.flash.intensity = 6 * power;
+    this.audio?.whoosh({ freq: 500, dur: 0.6, gain: 0.18 * power, type: 'lowpass' });
+    haptic(12);
+  }
+
+  smoke(from, n = 2) {
+    for (let i = 0; i < n; i++) this.puffs.spawn(from, _v.set((Math.random() - 0.5) * 0.15, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.15), { life: 2.2, size: 0.12, grow: 0.35, color: '#9a928a', alpha: 0.35, drag: 0.6 });
+  }
+
+  relight() { this.fire = 1; for (let i = 0; i < 30; i++) this.sparks.spawn(this.firePos, _v.set((Math.random() - 0.5) * 2, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 1), { life: 1.2, size: 0.1, color: '#ffc060', alpha: 1, drag: 0.8 }); }
+
+  /* -------------------------------------------------------------- toys & items */
+  _updateYarn(dt) {
+    const Y = this.yarn, n = this.nav;
+    if (!Y.mesh || !n) return;
+    Y.vel.y -= 9.8 * dt; Y.pos.addScaledVector(Y.vel, dt);
+    const gy = this.floorY + Y.r;
+    if (Y.pos.y < gy) { Y.pos.y = gy; Y.vel.y = Y.vel.y < -1 ? -Y.vel.y * 0.35 : 0; Y.vel.x *= Math.exp(-dt * 1.6); Y.vel.z *= Math.exp(-dt * 1.6); }
+    const b = n.bounds;
+    if (Y.pos.x < b.minX - 0.4 || Y.pos.x > b.maxX + 0.4) { Y.vel.x *= -0.5; Y.pos.x = THREE.MathUtils.clamp(Y.pos.x, b.minX - 0.4, b.maxX + 0.4); }
+    if (Y.pos.z < b.minZ || Y.pos.z > -0.5) { Y.vel.z *= -0.5; Y.pos.z = THREE.MathUtils.clamp(Y.pos.z, b.minZ, -0.5); }
+    for (const o of n.obstacles) {
+      const dx = Y.pos.x - o.x, dz = Y.pos.z - o.z, d = Math.hypot(dx, dz), r = o.r * 0.85 + Y.r;
+      if (d < r && d > 1e-4) { Y.pos.x = o.x + dx / d * r; Y.pos.z = o.z + dz / d * r; const vn = (Y.vel.x * dx + Y.vel.z * dz) / d; if (vn < 0) { Y.vel.x -= 1.5 * vn * dx / d; Y.vel.z -= 1.5 * vn * dz / d; } }
+    }
+    const sp = Math.hypot(Y.vel.x, Y.vel.z);
+    if (sp > 0.01) Y.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(_v.set(Y.vel.z, 0, -Y.vel.x).normalize(), sp * dt / Y.r));
+    Y.mesh.position.copy(Y.pos);
+  }
+  kickYarn(dir, power) { const Y = this.yarn; Y.vel.x += dir.x * power; Y.vel.z += dir.z * power; Y.vel.y += power * 0.4; this.audio?.tap(260); }
+
+  /** drop something from the top: a gem/coin (shiny) or a chili (treat) */
+  dropItem(kind, x, z) {
+    if (this.items.length >= 4) { this.engine.ui?.toast(`${this.dragon.name} is busy with all that already`); return; }
+    if (x === undefined) { x = (Math.random() - 0.5) * this.W * 0.6; z = -2.5 - Math.random() * 4.5; }
+    let mesh;
+    if (kind === 'chili') {
+      mesh = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.26, 4, 10), new THREE.MeshStandardMaterial({ color: '#e0281a', roughness: 0.3 }));
+      body.rotation.z = 0.3;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.1, 6), new THREE.MeshStandardMaterial({ color: '#3a8a2a' })); stem.position.set(-0.05, 0.2, 0);
+      mesh.add(body, stem);
+    } else {
+      const m = this.gemMats[Math.floor(Math.random() * this.gemMats.length)];
+      mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), Math.random() < 0.4 ? this.goldMat : m);
+    }
+    mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const it = { kind, mesh, pos: new THREE.Vector3(x, this.H / 2 - 0.6, z), vel: new THREE.Vector3(0, 0, 0), landed: false, held: false, spin: (Math.random() - 0.5) * 8 };
+    mesh.position.copy(it.pos);
+    this.root.add(mesh);
+    this.items.push(it);
+    this.sparks.spawn(it.pos, _v.set(0, -0.5, 0), { life: 0.8, size: 0.3, color: kind === 'chili' ? '#ff6a3a' : '#ffe08a', alpha: 0.6 });
+    this.audio?.chime({ gain: 0.03 });
+    haptic(6);
+  }
+
+  _updateItems(dt) {
+    for (const it of this.items) {
+      if (it.held) continue;
+      if (!it.landed) {
+        it.vel.y -= 9.8 * dt; it.pos.addScaledVector(it.vel, dt);
+        it.mesh.rotation.y += it.spin * dt; it.mesh.rotation.x += it.spin * 0.5 * dt;
+        if (it.pos.y < this.floorY + 0.12) {
+          it.pos.y = this.floorY + 0.12;
+          if (it.vel.y < -2) { it.vel.y *= -0.35; it.vel.x = (Math.random() - 0.5) * 1.2; it.vel.z = (Math.random() - 0.5) * 1.2; this.audio?.tap(it.kind === 'chili' ? 200 : 900); }
+          else { it.landed = true; it.mesh.rotation.set(it.kind === 'chili' ? Math.PI / 2 : 0.3, it.mesh.rotation.y, 0); }
+        }
+        it.mesh.position.copy(it.pos);
+      } else if (it.kind !== 'chili') it.mesh.rotation.y += dt * 0.8; // gems glint as they turn
+    }
+  }
+
+  removeItem(it) {
+    it.mesh.parent?.remove(it.mesh);
+    it.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+    this.items = this.items.filter((x) => x !== it);
+  }
+
+  addToHoard() { this.hoardCount++; this._rebuildPile(); this.save(); }
+
+  onFeed(x, z) { this.dropItem('chili', x, z); }
+
+  handleTap(info) {
+    const ray = info.ray;
+    const c = this.creatureAtRay(ray, 1.0);
+    if (c) { c.onPoked(); haptic(10); return true; }
+    if (this.rayDist(ray, this.yarn.pos) < this.yarn.r + 0.35) { this.kickYarn(_v.copy(ray.dir).setY(0).normalize(), 3); this.dragon?.notice(this.yarn.pos, 'yarn'); return true; }
+    // the fireplace: poke the fire
+    if (this.rayDist(ray, this.firePos) < 1.2) {
+      this.fire = Math.min(1, this.fire + 0.08);
+      for (let i = 0; i < 20; i++) this.sparks.spawn(this.firePos, _v.set((Math.random() - 0.5) * 1.5, 1 + Math.random() * 2, 0.3), { life: 1.2, size: 0.07, color: '#ffb050', alpha: 1, drag: 0.6 });
+      this.audio?.crackle({ gain: 0.3 });
+      haptic(8);
+      return true;
+    }
+    if (info.ndc.y > 0.8) {
+      const p = this.pointAtDepth(ray, -2.5 - Math.random() * 4);
+      this.dropItem('gem', THREE.MathUtils.clamp(p.x, -this.W / 2 + 0.8, this.W / 2 - 0.8), p.z);
+      return true;
+    }
+    return false;
+  }
+}
+
+let _sky = null;
+function windowSkyTexture() {
+  if (_sky) return _sky;
+  const c = canvas(128, 128), g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, '#ffffff'); grd.addColorStop(1, '#b8c8d8');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i = 0; i < 30; i++) { g.beginPath(); g.arc(Math.random() * 128, Math.random() * 60, 1 + Math.random() * 10, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(80,110,90,0.8)';
+  for (let i = 0; i < 12; i++) { g.beginPath(); g.ellipse(Math.random() * 128, 110 + Math.random() * 18, 20, 12, 0, 0, 7); g.fill(); }
+  _sky = toTex(c, { repeat: false });
+  return _sky;
+}

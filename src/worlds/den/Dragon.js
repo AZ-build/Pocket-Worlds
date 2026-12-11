@@ -1,0 +1,592 @@
+import * as THREE from 'three';
+import { Rig, pose, ellipsoid, limbMesh } from '../common/Rig.js';
+import { scaleNormal, gradientTex } from '../common/tex.js';
+import { haptic } from '../../core/haptics.js';
+
+/**
+ * Cinder: an original, pocket-sized dragon. Teal scales, a golden belly,
+ * coral wings, cream horns and very large golden eyes. Keeps the fire lit,
+ * hoards anything shiny, loves spicy chilies (they give it the hiccups),
+ * perches on the beam, naps on the gold and fogs up the glass to say hello.
+ */
+const P = Math.PI;
+export const DRAGON_POSES = {
+  stand: pose({ hipH: 0.46, pitch: 0.06, fS: 0.1, fE: -0.2, bS: -0.3, bK: 0.55, neckPitch: 0.35, headPitch: -0.3, tailLift: -0.15, tailCurl: 0.25, tailDroop: 0.5, wing: 0.05 }),
+  sit: pose({ hipH: 0.24, pitch: 0.8, fS: 0.8, fE: -0.15, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.1, headPitch: -0.75, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7, wing: 0.05 }),
+  proud: pose({ hipH: 0.26, pitch: 0.95, fS: 0.95, fE: -0.1, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.0, headPitch: -0.7, tailLift: -0.5, tailSide: -1.4, tailDroop: 0.7, wing: 0.75 }),
+  sleep: pose({ hipH: 0.2, pitch: -0.06, fS: -1.1, fE: 2.2, bS: -1.25, bK: 2.5, neckPitch: -0.25, headPitch: -0.2, headYaw: 1.15, tailLift: -0.2, tailSide: 2.7, tailDroop: 0.3, eyesOpen: 0, wing: 0.15, squash: 0.93 }),
+  fly: pose({ hipH: 0.5, pitch: 0.18, fS: -0.6, fE: 1.2, bS: 0.7, bK: 0.6, neckPitch: 0.25, headPitch: -0.25, tailLift: 0.05, tailCurl: 0.1, tailDroop: 0.2, wing: 1 }),
+  glass: pose({ hipH: 0.48, pitch: 1.3, fSL: -0.35, fSR: -0.5, fE: -0.2, fZ: 0.2, bS: -0.2, bK: 0.35, neckPitch: 0.0, headPitch: -1.1, tailLift: -0.7, tailDroop: 0.9, wing: 0.25 }),
+  breathe: pose({ hipH: 0.4, pitch: -0.05, fS: -0.15, fE: 0.2, bS: -0.6, bK: 1.1, neckPitch: 0.15, headPitch: 0.05, jaw: 1, tailLift: 0.3, tailCurl: 0.6, wing: 0.55 }),
+  crouch: pose({ hipH: 0.32, pitch: -0.1, fS: -0.3, fE: 0.5, bS: -0.9, bK: 1.6, neckPitch: 0.1, headPitch: -0.1, tailLift: 0.3, tailCurl: 0.5, wing: 0.2 }),
+  pounce: pose({ hipH: 0.38, pitch: 0.3, fS: -1.1, fE: 0.2, bS: -0.5, bK: 1.0, neckPitch: 0.3, tailLift: 0.4, wing: 0.6 }),
+  eat: pose({ hipH: 0.24, pitch: 0.8, fSL: 0.2, fSR: 0.25, fEL: -1.7, fER: -1.6, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.0, headPitch: -0.5, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7 }),
+  land: pose({ hipH: 0.3, pitch: 0.05, fS: -0.2, fE: 0.5, bS: -1.0, bK: 1.8, wing: 0.7, squash: 0.9, tailLift: 0.2 }),
+};
+
+function buildDragon(rig) {
+  const bodyMap = gradientTex([[0, '#226a5e'], [0.45, '#2f9a82'], [0.62, '#e8b85a'], [1, '#f6d58a']]);
+  const scales = scaleNormal();
+  const skin = (map, color = '#ffffff') => new THREE.MeshPhysicalMaterial({ color, map, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.5, normalMap: scales, normalScale: new THREE.Vector2(0.45, 0.45), sheen: 0.4, sheenColor: new THREE.Color('#9affe0') });
+  const body = skin(bodyMap);
+  const teal = skin(null, '#2f9a82');
+  const belly = skin(null, '#f2c870');
+  const horn = new THREE.MeshStandardMaterial({ color: '#f4e6cc', roughness: 0.45 });
+  const wingMat = new THREE.MeshPhysicalMaterial({ color: '#f26a3a', roughness: 0.55, side: THREE.DoubleSide, sheen: 0.6, sheenColor: new THREE.Color('#ffd0b0'), emissive: '#7a1a00', emissiveIntensity: 0.25 });
+  const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffc838', roughness: 0.1, clearcoat: 1, emissive: '#ff9a00', emissiveIntensity: 0.35 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: '#060403' });
+  const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const dark = new THREE.MeshStandardMaterial({ color: '#10241f', roughness: 0.6 });
+
+  const torso = ellipsoid(0.33, 0.31, 0.44, body, 28); torso.position.set(0, 0.02, 0.28); rig.body.add(torso);
+  const rump = ellipsoid(0.3, 0.29, 0.3, body, 24); rump.position.set(0, 0.0, 0.02); rig.body.add(rump);
+  const plate = ellipsoid(0.24, 0.2, 0.42, belly, 20); plate.position.set(0, -0.12, 0.3); rig.body.add(plate);
+  // spine spikes
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(new THREE.ConeGeometry(0.045 - i * 0.004, 0.13, 6), horn);
+    s.position.set(0, 0.3 - Math.abs(i - 2) * 0.02, 0.5 - i * 0.14); s.rotation.x = -0.4; rig.body.add(s);
+  }
+  // neck
+  const neck = ellipsoid(0.17, 0.2, 0.22, body, 18); neck.position.set(0, 0.08, 0.02); neck.rotation.x = -0.5; rig.chest.add(neck);
+  const neckSpike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 6), horn); neckSpike.position.set(0, 0.27, -0.02); neckSpike.rotation.x = -0.5; rig.chest.add(neckSpike);
+
+  const H = rig.head;
+  const skull = ellipsoid(0.22, 0.2, 0.21, teal, 24); skull.position.set(0, 0.04, 0); H.add(skull);
+  const snout = ellipsoid(0.15, 0.11, 0.18, teal, 20); snout.position.set(0, -0.03, 0.18); H.add(snout);
+  for (const s of [-1, 1]) {
+    const nos = ellipsoid(0.018, 0.014, 0.01, dark, 8); nos.position.set(s * 0.05, 0.0, 0.345); H.add(nos);
+  }
+  rig.jaw = new THREE.Group(); rig.jaw.position.set(0, -0.08, 0.06); H.add(rig.jaw);
+  const lower = ellipsoid(0.12, 0.05, 0.18, belly, 16); lower.position.set(0, -0.01, 0.12); rig.jaw.add(lower);
+  rig.mouth = new THREE.Group(); rig.mouth.position.set(0, 0.0, 0.26); rig.jaw.add(rig.mouth);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group(); eye.position.set(s * 0.115, 0.07, 0.14); H.add(eye);
+    const ball = ellipsoid(0.075, 0.08, 0.055, eyeMat, 20); eye.add(ball);
+    const pupil = ellipsoid(0.045, 0.055, 0.02, pupilMat, 14); pupil.position.set(0, 0, 0.045); eye.add(pupil);
+    const glint = ellipsoid(0.014, 0.014, 0.005, white, 6); glint.position.set(-0.02, 0.025, 0.062); eye.add(glint);
+    const glint2 = ellipsoid(0.007, 0.007, 0.004, white, 6); glint2.position.set(0.018, -0.02, 0.06); eye.add(glint2);
+    eye.rotation.y = s * 0.35;
+    rig.eyes.push({ group: eye, baseYaw: s * 0.35 });
+    rig.lids.push(eye);
+    const brow = ellipsoid(0.07, 0.03, 0.05, teal, 10); brow.position.set(s * 0.11, 0.15, 0.13); brow.rotation.z = s * -0.3; H.add(brow);
+    // horns sweep back
+    const hornG = new THREE.Group(); hornG.position.set(s * 0.1, 0.19, -0.05); H.add(hornG);
+    const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 8), horn); h1.position.y = 0.1; hornG.add(h1);
+    hornG.rotation.set(-0.9, 0, s * -0.25);
+    // ear frills
+    const frill = new THREE.Group(); frill.position.set(s * 0.19, 0.06, -0.04); H.add(frill);
+    const fm = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 3), wingMat); fm.position.y = 0.07; fm.scale.z = 0.25; frill.add(fm);
+    frill.rotation.set(-0.5, 0, s * -1.1);
+    rig.ears.push({ group: frill, base: s * -1.1, side: s });
+  }
+  const L = rig.limbs;
+  for (const k of ['fl', 'fr']) {
+    const l = L[k];
+    l.root.add(limbMesh(l.l1 + 0.05, 0.1, 0.075, body)); l.joint.add(limbMesh(l.l2 + 0.03, 0.075, 0.06, teal));
+    const paw = ellipsoid(0.07, 0.04, 0.08, teal, 10); paw.position.set(0, 0, 0.03); l.end.add(paw);
+    for (const c of [-1, 0, 1]) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 5), horn); cl.position.set(c * 0.035, -0.01, 0.1); cl.rotation.x = P / 2; l.end.add(cl); }
+  }
+  for (const k of ['bl', 'br']) {
+    const l = L[k];
+    l.root.add(limbMesh(l.l1 + 0.08, 0.16, 0.09, body)); l.joint.add(limbMesh(l.l2 + 0.03, 0.085, 0.065, teal));
+    const foot = ellipsoid(0.075, 0.045, 0.12, teal, 10); foot.position.set(0, 0, 0.05); l.end.add(foot);
+    for (const c of [-1, 0, 1]) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.06, 5), horn); cl.position.set(c * 0.04, -0.01, 0.16); cl.rotation.x = P / 2; l.end.add(cl); }
+  }
+  // wings: three finger bones with a scalloped membrane between
+  for (const s of [-1, 1]) {
+    const root = new THREE.Group(); root.position.set(s * 0.2, 0.24, 0.42); rig.body.add(root);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(0.95, 0.18);
+    shape.quadraticCurveTo(0.8, -0.12, 0.85, -0.32);
+    shape.quadraticCurveTo(0.6, -0.25, 0.55, -0.5);
+    shape.quadraticCurveTo(0.35, -0.35, 0.18, -0.52);
+    shape.quadraticCurveTo(0.1, -0.3, 0, -0.2);
+    shape.lineTo(0, 0);
+    const geo = new THREE.ShapeGeometry(shape, 10);
+    geo.rotateX(P / 2); // lie flat (x out, z back)
+    if (s < 0) geo.scale(-1, 1, 1);
+    const mem = new THREE.Mesh(geo, wingMat);
+    root.add(mem);
+    for (const [tx, tz] of [[0.95, -0.18], [0.85, 0.32], [0.55, 0.5]]) {
+      const len = Math.hypot(tx, tz);
+      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.025, len, 5), teal);
+      bone.rotation.z = P / 2; bone.rotation.y = -Math.atan2(tz, tx) * s;
+      bone.position.set(s * tx / 2, 0.005, tz / 2);
+      bone.scale.x = 1;
+      const holder = new THREE.Group(); holder.add(bone); root.add(holder);
+      bone.position.set(s * tx / 2, 0.005, tz / 2);
+      bone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(s * tx, 0, tz).normalize());
+    }
+    rig.wings.push({
+      group: root, side: s,
+      update(spread, t) {
+        const flap = rig.flap || 0;
+        const f = Math.sin((rig.flapPhase || 0)) * flap;
+        root.rotation.set(0, s * (1 - spread) * 1.2, s * (-0.2 + spread * 0.75 + f * 0.9), 'YXZ');
+        root.scale.set(0.35 + 0.65 * Math.min(1, spread + flap), 1, 0.6 + 0.4 * Math.min(1, spread + flap));
+      },
+    });
+  }
+}
+
+export const DRAGON_SPEC = {
+  scale: 1.35, bodyLen: 0.6, chestY: 0.06, shoulderX: 0.17, shoulderY: -0.12, hipX: 0.18, hipZ: 0.0,
+  neck: new THREE.Vector3(0, 0.26, 0.12),
+  tailBase: new THREE.Vector3(0, 0.02, -0.2),
+  front: [0.21, 0.19], back: [0.24, 0.22],
+  poses: DRAGON_POSES, poseRate: 6, lookLimit: 1.5, breathRate: 1.3,
+  build: buildDragon,
+  tail: {
+    count: 16, length: 1.75, stiffness: 7,
+    radius: (u) => 0.15 * (1 - u * 0.82) + 0.012,
+    color: (u) => new THREE.Color('#2f9a82').lerp(new THREE.Color('#1f6a5a'), u),
+    material: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, normalMap: scaleNormal(), normalScale: new THREE.Vector2(0.4, 0.4) }),
+  },
+};
+
+const TRAIT_WORDS = { curiosity: ['Cautious', 'Curious'], playfulness: ['Calm', 'Playful'], boldness: ['Shy', 'Bold'], greed: ['Generous', 'Collector'] };
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+
+export class Dragon {
+  constructor(world, nav, s) {
+    this.world = world; this.nav = nav;
+    this.id = s.id; this.name = s.name; this.speciesId = 'dragon';
+    this.traits = s.traits || { curiosity: 0.5 + Math.random() * 0.5, playfulness: 0.4 + Math.random() * 0.6, boldness: 0.4 + Math.random() * 0.6, greed: 0.5 + Math.random() * 0.5 };
+    this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
+    this.rig = new Rig(DRAGON_SPEC);
+    this.pickRadius = 1.0;
+    this.pos = new THREE.Vector3(nav.cushion.x + 0.8, nav.f, nav.cushion.z + 0.5);
+    this.yaw = 0.4; this.alt = 0; // height above the floor (perched / flying)
+    this.surface = 'floor';
+    this.plan = [{ type: 'pose', pose: 'sit', dur: 2.5, look: 'eye' }];
+    this.activity = 'arrive'; this.cool = {}; this.t = 0; this.taps = [];
+    this.speed = 0; this.carry = null;
+    this.lookAt = null; this.lookUntil = 0;
+    // spade at the tail tip
+    this.spade = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 4), DRAGON_SPEC.tail.material.clone());
+    this.spade.material.vertexColors = false; this.spade.material.color.set('#1f6a5a');
+    this.spade.scale.set(1.3, 1, 0.35); this.spade.castShadow = true;
+    this.rig.group.add(new THREE.Object3D());
+    this.rig.cur = { ...DRAGON_POSES.sit };
+    this._place();
+  }
+
+  get eye() { return this.world.engine.view.eye; }
+  get night() { return this.world.night; }
+  relayout(nav) { this.nav = nav; this.plan = []; this.surface = 'floor'; this.alt = 0; this._clamp(); this._place(); }
+  pickCenter() { return this.rig.pickCenter(_v2); }
+  _place() { this.rig.group.position.set(this.pos.x, this.nav.f + this.alt, this.pos.z); this.rig.group.rotation.y = this.yaw; }
+  _clamp() { const b = this.nav.bounds; this.pos.x = THREE.MathUtils.clamp(this.pos.x, b.minX, b.maxX); this.pos.z = THREE.MathUtils.clamp(this.pos.z, b.minZ, b.maxZ); }
+  _mouth() { return this.rig.mouth.getWorldPosition(new THREE.Vector3()); }
+  _headDir() { const q = new THREE.Quaternion(); this.rig.head.getWorldQuaternion(q); return new THREE.Vector3(0, 0, 1).applyQuaternion(q); }
+  _voice(kind) {
+    const a = this.world.audio;
+    if (kind === 'chirp') a?.voice({ base: 620, slide: 1.5, dur: 0.14, count: 2, gain: 0.04 });
+    else if (kind === 'rumble') a?.voice({ base: 110, slide: 0.8, dur: 0.6, gain: 0.06, type: 'sawtooth' });
+    else if (kind === 'hic') a?.voice({ base: 900, slide: 2, dur: 0.08, gain: 0.05 });
+  }
+
+  randomPoint(front = false) {
+    const b = this.nav.bounds;
+    for (let i = 0; i < 20; i++) {
+      const x = b.minX + Math.random() * (b.maxX - b.minX), z = front ? -1.3 - Math.random() * 4 : b.minZ + Math.random() * (b.maxZ - b.minZ);
+      if (this.nav.obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + 0.3)) return new THREE.Vector3(x, this.nav.f, z);
+    }
+    return new THREE.Vector3(0, this.nav.f, -4);
+  }
+
+  /** get down to the floor first if perched */
+  _down(to) {
+    if (this.alt < 0.05) return [];
+    const land = to || this.randomPoint(true);
+    return [{ type: 'fly', to: land, alt: 0 }];
+  }
+
+  _choose() {
+    const w = this.world, T = this.traits, t = this.t, cd = (k) => (this.cool[k] || 0) < t;
+    const opts = [];
+    const shiny = w.items.find((i) => i.landed && !i.held && i.kind !== 'chili');
+    const chili = w.items.find((i) => i.landed && !i.held && i.kind === 'chili');
+    if (shiny) opts.push(['collect', 1.2 + T.greed]);
+    if (chili) opts.push(['eat', 0.8 + this.hunger * 1.4]);
+    if (w.fire < 0.35) opts.push(['relight', 1.5]);
+    if (this.night > 0.55) opts.push(['sleep', 2.2]);
+    else if (this.energy < 0.2) opts.push(['nap', 1.2]);
+    if (cd('glass')) opts.push(['glass', 0.3 + T.curiosity * 0.4 + this.trust * 0.5]);
+    if (cd('perch') && this.night < 0.6) opts.push(['perch', 0.35 + T.boldness * 0.3]);
+    if (cd('yarn')) opts.push(['yarn', 0.25 + T.playfulness * 0.5]);
+    if (cd('warm')) opts.push(['warm', 0.45]);
+    if (cd('hoard')) opts.push(['admire', 0.3 + T.greed * 0.3]);
+    opts.push(['explore', 0.55]);
+    const scored = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]);
+    this.start(scored[0][0]);
+  }
+
+  start(kind) {
+    const n = this.nav, t = this.t, w = this.world;
+    this.activity = kind;
+    const Pn = [];
+    if (kind === 'explore') {
+      const to = this.randomPoint();
+      Pn.push(...this._down(), { type: 'walk', to }, { type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.6 ? 'eye' : 'around' });
+    } else if (kind === 'warm') {
+      this.cool.warm = t + 60;
+      Pn.push(...this._down(), { type: 'walk', to: n.hearthFront.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, 0.3)) }, { type: 'face', target: w.firePos }, { type: 'pose', pose: 'sit', dur: 6 + Math.random() * 6, look: 'fire' });
+    } else if (kind === 'relight') {
+      Pn.push(...this._down(), { type: 'walk', to: n.hearthFront.clone() }, { type: 'face', target: w.firePos }, { type: 'pose', pose: 'crouch', dur: 0.8, look: 'fire' }, { type: 'breathe', target: w.firePos, relight: true }, { type: 'pose', pose: 'proud', dur: 3, look: 'eye' });
+    } else if (kind === 'glass') {
+      this.cool.glass = t + 55 + Math.random() * 50;
+      const x = THREE.MathUtils.clamp(this.eye.x * 0.3 + (Math.random() - 0.5) * 2, n.bounds.minX + 0.3, n.bounds.maxX - 0.3);
+      Pn.push(...this._down(), { type: 'walk', to: new THREE.Vector3(x, n.f, -1.0) }, { type: 'face', yaw: 0 }, { type: 'pose', pose: 'glass', dur: 7 + Math.random() * 5 + this.trust * 5, look: 'eye', glass: true });
+    } else if (kind === 'perch') {
+      this.cool.perch = t + 70 + Math.random() * 60;
+      const b = n.beam[Math.floor(Math.random() * n.beam.length)];
+      Pn.push({ type: 'pose', pose: 'crouch', dur: 0.5 }, { type: 'fly', to: new THREE.Vector3(b.x, n.f, b.z), alt: b.y - n.f }, { type: 'face', yaw: 0 }, { type: 'pose', pose: 'sit', dur: 8 + Math.random() * 8, look: 'eye' });
+    } else if (kind === 'yarn') {
+      this.cool.yarn = t + 45;
+      Pn.push(...this._down(), { type: 'walk', to: this._yarnApproach() }, { type: 'kick', n: 2 + Math.floor(Math.random() * 3) });
+    } else if (kind === 'admire') {
+      this.cool.hoard = t + 80;
+      Pn.push(...this._down(n.hoardEdge.clone()), { type: 'walk', to: n.hoardEdge.clone() }, { type: 'fly', to: new THREE.Vector3(n.hoardTop.x, n.f, n.hoardTop.z), alt: n.hoardTop.y - n.f, short: true }, { type: 'face', yaw: -0.3 }, { type: 'pose', pose: 'proud', dur: 5, look: 'eye' });
+    } else if (kind === 'collect') {
+      const it = w.items.find((i) => i.landed && !i.held && i.kind !== 'chili');
+      if (!it) return this.start('explore');
+      this.target = it;
+      Pn.push(...this._down(it.pos.clone()), { type: 'walk', to: it.pos.clone(), speed: 2.2 }, { type: 'pickup' }, { type: 'walk', to: n.hoardEdge.clone() }, { type: 'fly', to: new THREE.Vector3(n.hoardTop.x, n.f, n.hoardTop.z), alt: n.hoardTop.y - n.f, short: true }, { type: 'stash' }, { type: 'pose', pose: 'proud', dur: 3, look: 'eye' });
+    } else if (kind === 'eat') {
+      const it = w.items.find((i) => i.landed && !i.held && i.kind === 'chili');
+      if (!it) return this.start('explore');
+      this.target = it;
+      Pn.push(...this._down(it.pos.clone()), { type: 'walk', to: it.pos.clone(), speed: 2.2 }, { type: 'pickup' }, { type: 'eat' }, { type: 'hiccup', n: 2 + Math.floor(Math.random() * 3) });
+    } else if (kind === 'sleep') {
+      Pn.push(...this._down(n.hoardEdge.clone()), { type: 'walk', to: n.hoardEdge.clone() }, { type: 'fly', to: new THREE.Vector3(n.hoardTop.x, n.f, n.hoardTop.z), alt: n.hoardTop.y - n.f, short: true }, { type: 'sleep' });
+    } else if (kind === 'nap') {
+      Pn.push(...this._down(), { type: 'walk', to: new THREE.Vector3(n.cushion.x, n.f, n.cushion.z) }, { type: 'hop', alt: n.cushion.y - n.f }, { type: 'sleep', nap: true });
+    } else if (kind === 'follow') {
+      Pn.push(...this._down(), { type: 'follow' });
+    }
+    this.plan = Pn;
+  }
+
+  _yarnApproach() {
+    const Y = this.world.yarn.pos, n = this.nav;
+    const aim = _v.set(-Y.x * 0.4 + (Math.random() - 0.5) * 2, 0, -5 - Y.z).normalize();
+    const p = new THREE.Vector3(Y.x - aim.x * 0.8, n.f, Y.z - aim.z * 0.8);
+    this.pos.y = n.f;
+    p.x = THREE.MathUtils.clamp(p.x, n.bounds.minX, n.bounds.maxX); p.z = THREE.MathUtils.clamp(p.z, n.bounds.minZ, n.bounds.maxZ);
+    return p;
+  }
+
+  /* ---------------------------------------------------------------- events */
+  _interruptible() { const s = this.plan[0]; if (!s) return true; if (this.alt > 0.05 && s.type !== 'pose' && s.type !== 'sleep') return false; return ['walk', 'pose', 'follow', 'kick', 'sleep'].includes(s.type); }
+  _glance(p, dur) { this.lookAt = p.clone ? p.clone() : p; this.lookUntil = this.t + dur; }
+  _glanceSoft(p) { if (this.lookUntil < this.t) this.lookAt = p; }
+
+  onTap(p) {
+    if (this.plan[0]?.type === 'sleep') { this.plan[0].stir = 2; this.world.smoke(this._mouth(), 3); return; }
+    this._glance(p, 2);
+    this.taps.push(this.t); this.taps = this.taps.filter((x) => x > this.t - 5);
+    if (p.distanceTo(this.rig.group.position) < 3 && this.alt < 0.05 && this._interruptible()) {
+      this.plan.unshift({ type: 'hop', alt: 0, h: 0.3, dur: 0.4 });
+      if (this.traits.boldness < 0.5) this.world.smoke(this._mouth(), 2);
+    }
+    if (this.taps.length >= 3 && this._interruptible() && this.activity !== 'glass') { this.taps = []; this.start('glass'); }
+  }
+
+  onPoked() {
+    this.trust = Math.min(1, this.trust + 0.03);
+    this._voice('chirp');
+    if (this.plan[0]?.type === 'sleep') { this.plan[0].stir = 3; this.world.smoke(this._mouth(), 4); return; }
+    this._glance(this.eye, 3);
+    if (this._interruptible()) this.plan.unshift({ type: 'puff' });
+  }
+
+  notice(p, kind) {
+    this._glance(p, 2.5);
+    if (kind === 'yarn' && this._interruptible() && Math.random() < 0.4 + this.traits.playfulness * 0.5) setTimeout(() => { if (this._interruptible()) this.start('yarn'); }, 600);
+  }
+  greet() { if (this._interruptible()) this.start('glass'); }
+  onFocus() { this._glance(this.eye, 30); }
+  onUnfocus() { this.lookUntil = this.t + 1; }
+
+  /* ---------------------------------------------------------------- frame */
+  update(dt, t) {
+    this.t = t;
+    const w = this.world, n = this.nav;
+    this.hunger = Math.min(1, this.hunger + dt / 900);
+    if (this.activity !== 'sleep' && this.activity !== 'nap') this.energy = Math.max(0, this.energy - dt / 1300);
+
+    if (w.finger.active && w.finger.since > 0.3 && this.activity !== 'follow' && this.plan[0]?.type !== 'sleep' && this._interruptible() && this.alt < 0.05) {
+      if (this.traits.boldness + this.trust > 0.45) this.start('follow'); else this._glance(w.finger.pos, 0.5);
+    } else if (w.finger.active && this.plan[0]?.type === 'sleep') this.plan[0].stir = Math.max(this.plan[0].stir || 0, 0.5);
+    if (this._interruptible() && !['collect', 'eat', 'sleep', 'follow', 'relight'].includes(this.activity)) {
+      if (w.items.some((i) => i.landed && !i.held) && Math.random() < dt * 0.8) this._choose();
+      else if (w.fire < 0.3 && Math.random() < dt * 0.2) this.start('relight');
+    }
+
+    if (!this.plan.length) this._choose();
+    const s = this.plan[0];
+    let done = false, gait = 'none', amp = 0;
+    this.rig.flap = Math.max(0, (this.rig.flap || 0) - dt * 2);
+
+    switch (s.type) {
+      case 'walk': {
+        s.age = (s.age || 0) + dt;
+        const dx = s.to.x - this.pos.x, dz = s.to.z - this.pos.z, dist = Math.hypot(dx, dz);
+        if (dist < 0.1 || s.age > 12) { done = true; break; }
+        let ux = dx / dist, uz = dz / dist;
+        for (const o of n.obstacles) {
+          const ox = this.pos.x - o.x, oz = this.pos.z - o.z, od = Math.hypot(ox, oz), reach = o.r + 0.6;
+          if (od < reach && od > 1e-3) { const k = (reach - od) / reach, side = Math.sign(ox * uz - oz * ux) || 1; ux += ox / od * k * 1.2 - oz / od * side * k * 1.4; uz += oz / od * k * 1.2 + ox / od * side * k * 1.4; }
+        }
+        const want = Math.atan2(ux, uz);
+        let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        this.yaw += THREE.MathUtils.clamp(dy, -dt * 4, dt * 4);
+        const sp = (s.speed || 1.3) * Math.max(0, Math.cos(dy)) * Math.min(1, dist / 0.5 + 0.3);
+        this.speed = sp;
+        this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt;
+        this._clamp();
+        this.rig.setPose(DRAGON_POSES.stand);
+        gait = 'trot'; amp = Math.min(1, sp / 1.1);
+        this._lookIdle();
+        break;
+      }
+      case 'face': {
+        const want = s.target ? Math.atan2(s.target.x - this.pos.x, s.target.z - this.pos.z) : s.yaw;
+        let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        this.yaw += THREE.MathUtils.clamp(dy, -dt * 3.5, dt * 3.5);
+        if (Math.abs(dy) < 0.05) done = true;
+        if (this.alt < 0.05) { gait = 'trot'; amp = Math.min(0.4, Math.abs(dy)); }
+        this.rig.setPose(this.alt > 0.05 ? DRAGON_POSES.sit : DRAGON_POSES.stand);
+        break;
+      }
+      case 'pose': {
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose(DRAGON_POSES[s.pose]);
+        if (s.look === 'eye') this._glanceSoft(this.eye);
+        else if (s.look === 'fire') this._glanceSoft(w.firePos);
+        else if (s.look === 'around') { if (!s.lt || s.lt < s.el) { s.lt = s.el + 1.5 + Math.random() * 2; s.lp = this.pos.clone().add(_v.set((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6)); } this._glanceSoft(s.lp); }
+        else this._lookIdle();
+        if (s.glass) {
+          this.rig.target = { ...DRAGON_POSES.glass, headRoll: Math.sin(s.el * 0.6) * 0.2, jaw: s.fogT > s.el - 0.6 ? 0.5 : 0 };
+          // breathe on the glass: a fog patch you can wipe away
+          if (!s.fogT || s.el - s.fogT > 2.4) {
+            s.fogT = s.el;
+            const m = this._mouth();
+            w.glass.fogAt(m.x, m.y + 0.15, 0.75 + Math.random() * 0.3, 0.9);
+            w.puffs.spawn(m, _v.set(0, 0.1, 0.4), { life: 1, size: 0.2, grow: 0.8, color: '#e8e0d8', alpha: 0.25 });
+          }
+          if (!s.pressed && s.el > 0.8) { s.pressed = true; const h = this.rig.limbs.fl.end.getWorldPosition(_v); w.glass.tap(h.x, h.y, w.time, 0.35); }
+          this.trust = Math.min(1, this.trust + dt * 0.002);
+        }
+        if (s.pose === 'sit' && s.look === 'fire' && Math.random() < dt * 0.2) w.smoke(this._mouth(), 1);
+        if (s.el > s.dur) done = true;
+        break;
+      }
+      case 'hop': {
+        s.el = (s.el || 0) + dt;
+        const dur = s.dur || 0.5;
+        if (s.from === undefined) s.from = this.alt;
+        const k = Math.min(1, s.el / dur);
+        this.alt = s.from + (s.alt - s.from) * k + Math.sin(k * P) * (s.h || 0.4);
+        this.rig.setPose(k < 0.5 ? DRAGON_POSES.pounce : DRAGON_POSES.land);
+        this.rig.flap = 0.6; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 18;
+        if (k >= 1) { done = true; this.alt = s.alt; }
+        break;
+      }
+      case 'fly': {
+        if (!s.from) {
+          s.from = new THREE.Vector3(this.pos.x, this.alt, this.pos.z); s.el = 0;
+          const d = Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z) + Math.abs(s.alt - this.alt);
+          s.dur = s.short ? 0.9 : THREE.MathUtils.clamp(0.8 + d * 0.32, 1.0, 3.2);
+          s.yawTo = d > 0.3 ? Math.atan2(s.to.x - s.from.x, s.to.z - s.from.z) : this.yaw;
+          this.surface = 'air'; this._voice('chirp');
+        }
+        s.el += dt;
+        const k = Math.min(1, s.el / s.dur), e = k * k * (3 - 2 * k);
+        this.pos.x = s.from.x + (s.to.x - s.from.x) * e; this.pos.z = s.from.z + (s.to.z - s.from.z) * e;
+        const arc = Math.sin(k * P) * (s.short ? 0.7 : 1.2);
+        this.alt = s.from.y + (s.alt - s.from.y) * e + arc;
+        let dy = s.yawTo - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
+        this.rig.setPose(k > 0.85 ? DRAGON_POSES.land : DRAGON_POSES.fly);
+        this.rig.flap = 1; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 15;
+        if (Math.random() < dt * 4) w.audio?.whoosh({ freq: 300, dur: 0.25, gain: 0.04 });
+        this._lookIdle();
+        if (k >= 1) { done = true; this.alt = s.alt; this.surface = this.alt > 0.05 ? 'perch' : 'floor'; if (this.alt < 0.05) haptic(5); }
+        break;
+      }
+      case 'breathe': {
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose(DRAGON_POSES.breathe);
+        if (s.target) this._glanceSoft(s.target);
+        if (s.el > 0.35 && s.el < 1.6 && Math.random() < dt * 14) w.breathe(this._mouth(), this._headDir(), 0.35);
+        if (s.el > 1.6) { done = true; if (s.relight) w.relight(); this._voice('rumble'); }
+        break;
+      }
+      case 'puff': {
+        // a happy little smoke ring + spark
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose({ ...DRAGON_POSES[this.alt > 0.05 ? 'sit' : 'stand'], jaw: 0.6, wing: 0.6 });
+        if (!s.did && s.el > 0.3) { s.did = true; w.smoke(this._mouth(), 4); w.sparks.spawn(this._mouth(), this._headDir().multiplyScalar(1.5), { life: 0.6, size: 0.2, color: '#ffb040', alpha: 0.8, drag: 2 }); }
+        if (s.el > 0.9) done = true;
+        break;
+      }
+      case 'pickup': {
+        const it = this.target;
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose({ ...DRAGON_POSES.stand, neckPitch: -0.2, headPitch: -0.7, jaw: s.el < 0.4 ? 0.8 : 0.2 });
+        if (!it || !w.items.includes(it) || it.held) { done = true; this.plan = []; break; }
+        if (s.el > 0.45) {
+          it.held = true; this.carry = it;
+          this.rig.mouth.add(it.mesh); it.mesh.position.set(0, 0, 0.02); it.mesh.rotation.set(0, 0, 0);
+          it.mesh.scale.setScalar(1 / DRAGON_SPEC.scale);
+          done = true; this._voice('chirp');
+        }
+        break;
+      }
+      case 'stash': {
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose({ ...DRAGON_POSES.stand, neckPitch: -0.1, headPitch: -0.6, jaw: s.el > 0.4 ? 0.7 : 0.2 });
+        if (s.el > 0.6) {
+          done = true;
+          if (this.carry) { w.removeItem(this.carry); this.carry = null; w.addToHoard(); this.trust = Math.min(1, this.trust + 0.03); }
+          for (let i = 0; i < 12; i++) w.sparks.spawn(this._mouth(), _v.set((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2), { life: 0.8, size: 0.08, color: '#ffe08a', alpha: 1, drag: 1.5 });
+          w.audio?.chime({ gain: 0.04 });
+        }
+        break;
+      }
+      case 'eat': {
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose({ ...DRAGON_POSES.eat, jaw: Math.max(0, Math.sin(s.el * 9)) * 0.7 });
+        if (this.carry) this.carry.mesh.scale.setScalar(Math.max(0.2, 1 - s.el / 4) / DRAGON_SPEC.scale);
+        if (s.el > 4) { done = true; if (this.carry) { w.removeItem(this.carry); this.carry = null; } this.hunger = Math.max(0, this.hunger - 0.4); this.trust = Math.min(1, this.trust + 0.04); }
+        break;
+      }
+      case 'hiccup': {
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose(DRAGON_POSES.sit);
+        this._glanceSoft(this.eye);
+        if (!s.next) s.next = 0.6;
+        if (s.el > s.next) {
+          s.next = s.el + 0.9 + Math.random() * 0.8; s.n--;
+          this.rig.cur.squash = 1.12; this.rig.cur.headPitch -= 0.4;
+          const up = this._headDir().add(new THREE.Vector3(0, 0.8, 0)).normalize();
+          w.breathe(this._mouth(), up, 0.45);
+          this._voice('hic');
+          if (s.n <= 0) done = true;
+        }
+        break;
+      }
+      case 'kick': {
+        const Y = w.yarn;
+        s.el = (s.el || 0) + dt;
+        s.phase = s.phase || 'aim';
+        if (s.phase === 'aim') {
+          const dx = Y.pos.x - this.pos.x, dz = Y.pos.z - this.pos.z;
+          if (Math.hypot(dx, dz) > 1.4) { this.plan.unshift({ type: 'walk', to: this._yarnApproach(), speed: 2.0 }); break; }
+          let dy = Math.atan2(dx, dz) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
+          this.rig.setPose({ ...DRAGON_POSES.crouch, tailSide: Math.sin(s.el * 12) * 0.6 });
+          this._glanceSoft(Y.pos);
+          if (Math.abs(dy) < 0.15 && s.el > 0.6) { s.phase = 'pounce'; s.el = 0; }
+        } else if (s.phase === 'pounce') {
+          this.rig.setPose(DRAGON_POSES.pounce); this.rig.flap = 0.5; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 16;
+          const k = Math.min(1, s.el / 0.32);
+          this.pos.x += Math.sin(this.yaw) * dt * 1.8; this.pos.z += Math.cos(this.yaw) * dt * 1.8; this._clamp();
+          this.alt = Math.sin(k * P) * 0.3;
+          if (k >= 1) {
+            this.alt = 0;
+            if (Math.hypot(Y.pos.x - this.pos.x, Y.pos.z - this.pos.z) < 1.1) w.kickYarn(_v.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), 2 + Math.random() * 2);
+            s.n--; s.phase = 'watch'; s.el = 0;
+          }
+        } else {
+          this.rig.setPose(DRAGON_POSES.stand); this._glanceSoft(Y.pos);
+          if (s.el > 0.8) { if (s.n <= 0) done = true; else { s.phase = 'aim'; s.el = 0; } }
+        }
+        break;
+      }
+      case 'sleep': {
+        s.el = (s.el || 0) + dt;
+        this.rig.setPose(DRAGON_POSES.sleep);
+        this.energy = Math.min(1, this.energy + dt / (s.nap ? 120 : 240));
+        if (s.stir > 0) { s.stir -= dt; this.rig.target = { ...DRAGON_POSES.sleep, headPitch: 0.1, headYaw: 0.5, eyesOpen: 0.35 }; this._glanceSoft(this.eye); }
+        else this.lookAt = null;
+        if (Math.random() < dt * 0.35) w.smoke(this._mouth(), 1);
+        const wake = s.nap ? this.energy > 0.9 || this.night > 0.6 : (this.night < 0.35 && this.energy > 0.5);
+        if (wake) { done = true; this.plan.push({ type: 'pose', pose: 'proud', dur: 1.5, look: 'eye' }, { type: 'puff' }); this._voice('rumble'); }
+        break;
+      }
+      case 'follow': {
+        const F = w.finger;
+        s.el = (s.el || 0) + dt;
+        if (!F.active) { s.gone = (s.gone || 0) + dt; if (s.gone > 1.5) { done = true; this.plan.push({ type: 'pose', pose: 'sit', dur: 2, look: 'eye' }); } } else s.gone = 0;
+        const fp = F.pos;
+        const tx = THREE.MathUtils.clamp(fp.x, n.bounds.minX, n.bounds.maxX), tz = THREE.MathUtils.clamp(fp.z - 0.4, n.bounds.minZ, -1.1);
+        const dx = tx - this.pos.x, dz = tz - this.pos.z, dist = Math.hypot(dx, dz);
+        const keep = 0.6 + (1 - this.traits.boldness) * (1 - this.trust) * 1.5;
+        if (dist > keep + 0.25 && F.active) {
+          let dy = Math.atan2(dx, dz) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
+          const sp = 2.0 * Math.max(0, Math.cos(dy)) * Math.min(1, (dist - keep) / 0.6);
+          this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt; this._clamp();
+          this.speed = sp; this.rig.setPose(DRAGON_POSES.stand); gait = 'trot'; amp = Math.min(1, sp / 1.1);
+        } else {
+          const high = fp.y > n.f + 1.8;
+          this.rig.setPose(high ? { ...DRAGON_POSES.glass, wing: 0.7 } : DRAGON_POSES.sit);
+          let dy = Math.atan2(fp.x - this.pos.x, fp.z - this.pos.z) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          this.yaw += THREE.MathUtils.clamp(dy, -dt * 3, dt * 3);
+        }
+        this._glanceSoft(F.active ? fp : this.eye);
+        this.trust = Math.min(1, this.trust + dt * 0.004);
+        break;
+      }
+    }
+    if (done) this.plan.shift();
+    this._place();
+    const g = this.rig.gait;
+    g.kind = gait === 'none' ? g.kind : gait;
+    g.amp += ((gait === 'none' ? 0 : amp) - g.amp) * Math.min(1, dt * 8);
+    g.phase += dt * (5 + this.speed * 5);
+    if (this.lookAt) this.rig.lookAt(this.lookAt, 1); else this.rig.lookAt(null);
+    this.rig.update(dt, t, this.nav.f + (this.alt > 0.05 && this.surface === 'perch' ? this.alt - 0.15 : 0));
+    // spade at the tail tip
+    const pts = this.rig.tailPts;
+    const a = pts[pts.length - 1], b = pts[pts.length - 2];
+    if (!this.spade.parent && this.rig.group.parent) this.rig.group.parent.add(this.spade);
+    this.spade.position.copy(a);
+    this.spade.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _v2.subVectors(a, b).normalize());
+  }
+
+  _lookIdle() {
+    if (this.lookUntil > this.t) return;
+    if (Math.random() < 0.004 * (0.5 + this.traits.curiosity)) { this._glance(this.eye, 1.2 + Math.random() * 1.5); return; }
+    this.lookAt = null;
+  }
+
+  info() {
+    const words = [];
+    for (const [k, [lo, hi]] of Object.entries(TRAIT_WORDS)) { const v = this.traits[k]; if (v >= 0.62) words.push(hi); else if (v <= 0.38) words.push(lo); }
+    if (!words.length) words.push('Easygoing');
+    const moods = {
+      sleep: 'Asleep on the hoard. Little puffs of smoke.', nap: 'Napping on the cushion.', collect: 'Carrying something shiny to the hoard.', eat: 'Eating a chili. Uh oh, hiccups.',
+      glass: 'Fogging up the glass to say hello. Wipe it with a finger.', perch: 'Watching everything from the beam.', yarn: 'Pouncing on the yarn.', warm: 'Warming up by the fire.',
+      relight: 'Relighting the fire.', admire: 'Admiring the hoard.', follow: 'Following your finger.',
+    };
+    let mood = moods[this.activity] || 'Pottering around the den.';
+    if (this.hunger > 0.7 && this.activity !== 'eat') mood = 'Peckish. The treat button drops a chili.';
+    return {
+      id: this.id, name: this.name, species: `Hearth dragon · hoard of ${this.world.hoardCount}`, traits: words.slice(0, 4),
+      meters: [{ label: 'Full', value: 1 - this.hunger }, { label: 'Energy', value: this.energy }, { label: 'Trust', value: Math.max(0.03, this.trust) }],
+      mood,
+    };
+  }
+
+  serialize() { return { id: this.id, name: this.name, traits: this.traits, hunger: this.hunger, energy: this.energy, trust: this.trust }; }
+  dispose() {
+    if (this.carry) { this.world.removeItem(this.carry); this.carry = null; }
+    this.rig.group.parent?.remove(this.rig.group); this.rig.tail.mesh.parent?.remove(this.rig.tail.mesh); this.spade.parent?.remove(this.spade);
+    this.rig.dispose();
+  }
+}
