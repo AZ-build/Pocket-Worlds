@@ -95,10 +95,10 @@ function eyeMask(g, w, H, u, color = 'rgba(0,0,0,0.3)') {
 export const SPECIES = {
   clown: {
     id: 'clown', size: 1.85,
-    profile: [[0, 0.015, 0.015, 0.0], [0.03, 0.09, 0.07, 0.0], [0.1, 0.17, 0.11, 0.005], [0.28, 0.24, 0.135, 0.0], [0.48, 0.235, 0.125, -0.005], [0.68, 0.17, 0.085, 0.0], [0.85, 0.1, 0.05, 0.0], [1.0, 0.085, 0.035, 0.0]],
+    profile: [[0, 0.02, 0.018, -0.01], [0.03, 0.11, 0.075, -0.005], [0.1, 0.2, 0.115, 0.005], [0.28, 0.265, 0.14, 0.0], [0.48, 0.25, 0.128, -0.005], [0.68, 0.18, 0.088, 0.0], [0.85, 0.105, 0.05, 0.0], [1.0, 0.09, 0.035, 0.0]],
     belly: 1.05,
-    eye: { t: 0.11, y: 0.045, r: 0.052, iris: '#e08a2a', ring: '#3a1c06' },
-    pectoralHz: 9, finFlow: 0.02, roughness: 0.38, clearcoat: 0.6, iridescence: 0.1,
+    eye: { t: 0.11, y: 0.05, r: 0.058, iris: '#e8902a', ring: '#3a1c06' },
+    pectoralHz: 9, finFlow: 0.02, roughness: 0.42, clearcoat: 0.45, iridescence: 0.05, finIridescence: 0.0, finGlow: 0.5,
     fins: [
       { base: [[0.28, 0.22], [0.02, 0.24], [-0.36, 0.13]], edge: [[0.27, 0.27], [0.18, 0.37], [0.06, 0.36], [0.0, 0.31], [-0.1, 0.38], [-0.25, 0.35], [-0.37, 0.2]], ns: 6 },
       { base: [[-0.08, -0.22], [-0.36, -0.12]], edge: [[-0.09, -0.27], [-0.17, -0.38], [-0.3, -0.33], [-0.37, -0.17]], ns: 6 },
@@ -124,7 +124,7 @@ export const SPECIES = {
       });
     },
     paintFin(g, w, h) {
-      finBase(g, w, h, { base: '#ff7a1e', mid: '#ff8a2e', edge: '#ff9a40', alphaBase: 0.95, alphaEdge: 0.9, rays: 16, margin: '#120604', marginW: 0.12 });
+      finBase(g, w, h, { base: '#f05a00', mid: '#ff6c0a', edge: '#ff7a18', alphaBase: 0.95, alphaEdge: 0.9, rays: 16, rayColor: 'rgba(120,30,0,0.3)', margin: '#120604', marginW: 0.12 });
       g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(w * 0.975, 0, w * 0.02, h);
     },
   },

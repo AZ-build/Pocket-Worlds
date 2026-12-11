@@ -62,7 +62,7 @@ export class AquariumWorld {
 
     // the camera look for this world (shared PostFX, see core/PostFX.js)
     const g = engine.grade;
-    g.contrast = 1.1; g.saturation = 1.14; g.vignette = 0.7; g.aberration = 0.014; g.grain = 0.01;
+    g.contrast = 1.1; g.saturation = 1.14; g.vignette = 0.7; g.aberration = 0.005; g.grain = 0.01;
     g.vignetteColor.set('#02121c');
     g.lift.setRGB(0.0, 0.012, 0.02);
     g.gain.setRGB(1.0, 1.0, 1.0);
@@ -127,7 +127,8 @@ export class AquariumWorld {
     this.root.add(shell);
 
     if (this.motes) this.scene.remove(this.motes.points);
-    this.motes = new Motes(this.engine.quality.detail >= 1 ? 380 : 200, W, H, D);
+    this.motes = new Motes([200, 380, 600][this.engine.quality.detail] ?? 380, W, H, D);
+    this.motes.uniforms.uSize.value = 46 * this.engine.renderer.getPixelRatio();
     this.scene.add(this.motes.points);
 
     this.glass.resize(W, H);
@@ -162,7 +163,7 @@ export class AquariumWorld {
           // moss tufts on the upward faces of every rock in this piece
           let k = 0;
           built.object.traverse((m) => {
-            if (m.isMesh && m.material === getRockMaterial()) m.add(addMoss(m.geometry, { seed: (d.seed || 1) * 7 + k++, density: d.moss, scale: d.mossScale || 1.25 }));
+            if (m.isMesh && m.material === getRockMaterial()) m.add(addMoss(m.geometry, { seed: (d.seed || 1) * 7 + k++, density: d.moss, scale: d.mossScale || 1.25, max: [350, 800, 1400][this.engine.quality.detail] ?? 800 }));
           });
         }
         this.decorGroup.add(built.object);

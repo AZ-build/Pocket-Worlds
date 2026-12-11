@@ -29,8 +29,8 @@ export const aquariumConfig = {
     { type: 'swordPlant', x: 0.37, z: 0.86, height: 5.5, leaves: 16, width: 0.8, seed: 42, hue: 'olive' },
     { type: 'stemPlant', x: 0.44, z: 0.13, count: 6, height: 4.2, spread: 0.55, seed: 35, hue: 'green' },
     // corals and other reef life
-    { type: 'staghorn', x: 0.33, z: 0.22, scale: 1.05, seed: 2, color: ['#e2577a', '#ffb3c2'] },
-    { type: 'staghorn', x: 0.3, z: 0.88, scale: 1.3, seed: 4, color: ['#e0673f', '#ffc39a'] },
+    { type: 'staghorn', x: 0.33, z: 0.22, scale: 1.05, seed: 2, color: ['#c23a62', '#ff9ab8'] },
+    { type: 'staghorn', x: 0.3, z: 0.88, scale: 1.3, seed: 4, color: ['#b8452a', '#ff9a62'] },
     { type: 'brainCoral', x: -0.04, z: 0.36, scale: 0.75, seed: 6, color: ['#4f6b3a', '#d9c98f'] },
     { type: 'tableCoral', x: -0.3, z: 0.5, y: 1.55, scale: 0.8, seed: 5, color: ['#d4561f', '#ffb36b'] },
     { type: 'anemone', id: 'anemone', x: -0.24, z: 0.2, scale: 1.0, seed: 8, color: ['#b2458f', '#ffc2e6'] },

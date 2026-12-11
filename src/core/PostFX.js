@@ -50,7 +50,7 @@ void main(){
   float r2 = dot(d, d);
 
   // lens: a touch of chromatic fringing toward the edges
-  vec2 ca = d * r2 * uAberration;
+  vec2 ca = d * vec2(1.0, 0.35) * r2 * uAberration;
   vec3 col;
   col.r = texture2D(tColor, uv - ca).r;
   col.g = texture2D(tColor, uv).g;
@@ -101,7 +101,7 @@ void main(){
 const vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 export const DEFAULT_GRADE = {
-  contrast: 1.06, saturation: 1.08, vignette: 0.55, aberration: 0.012, grain: 0.012,
+  contrast: 1.06, saturation: 1.08, vignette: 0.55, aberration: 0.005, grain: 0.012,
   lift: new THREE.Color(0, 0, 0), gamma: new THREE.Color(1, 1, 1), gain: new THREE.Color(1, 1, 1),
   tint: new THREE.Color(1, 1, 1), vignetteColor: new THREE.Color(0.05, 0.08, 0.12),
   dof: { focus: 4, range: 9, far: 8, amount: 0.85 },

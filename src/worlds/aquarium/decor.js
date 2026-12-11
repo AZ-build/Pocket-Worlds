@@ -122,7 +122,7 @@ export function makeRockGeometry(seed, detail = 5, { flat = 0.7, rough = 0.38, m
 }
 
 export function buildRock({ seed = 1, scale = 1 }, q) {
-  const geo = makeRockGeometry(seed, q.detail >= 1 ? 5 : 4);
+  const geo = makeRockGeometry(seed, q.detail >= 2 ? 12 : q.detail >= 1 ? 8 : 5);
   const mesh = new THREE.Mesh(geo, getRockMaterial());
   mesh.scale.setScalar(scale * 1.25);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -138,7 +138,7 @@ export function buildRockArch({ scale = 1, rot = 0 }, q) {
     new THREE.Vector3(-1.9, -0.4, 0.2), new THREE.Vector3(-1.7, 1.2, 0), new THREE.Vector3(-0.8, 2.6, -0.2),
     new THREE.Vector3(0.4, 2.8, 0.1), new THREE.Vector3(1.5, 1.8, 0), new THREE.Vector3(1.9, 0.2, -0.1), new THREE.Vector3(2.0, -0.4, 0.1),
   ]);
-  let geo = new THREE.TubeGeometry(curve, 90, 0.85, 28, false);
+  let geo = new THREE.TubeGeometry(curve, q.detail >= 2 ? 140 : 90, 0.85, q.detail >= 2 ? 40 : 28, false);
   geo = cleanGeo(geo);
   const pos = geo.attributes.position;
   // thicken feet, roughen everything
@@ -168,7 +168,7 @@ export function buildRockArch({ scale = 1, rot = 0 }, q) {
   arch.castShadow = arch.receiveShadow = true;
   group.add(arch);
   // back boulder makes it read as a cave
-  const back = new THREE.Mesh(makeRockGeometry(41, q.detail >= 1 ? 5 : 4, { flat: 0.85 }), getRockMaterial());
+  const back = new THREE.Mesh(makeRockGeometry(41, q.detail >= 2 ? 12 : q.detail >= 1 ? 8 : 5, { flat: 0.85 }), getRockMaterial());
   back.scale.set(1.9, 1.7, 1.3); back.position.set(0.1, 0.2, -1.5);
   back.castShadow = back.receiveShadow = true;
   group.add(back);

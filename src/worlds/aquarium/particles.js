@@ -14,13 +14,16 @@ const bubbleFrag = /* glsl */ `
 uniform vec3 uTint; uniform float uBright;
 varying vec3 vN; varying vec3 vV;
 void main(){
-  float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-  float rim = pow(f, 2.2);
-  vec3 n = normalize(vN);
-  float spec = pow(max(dot(n, normalize(vec3(-0.35, 0.6, 0.7))), 0.0), 60.0);
-  float spec2 = pow(max(dot(n, normalize(vec3(0.4, -0.5, 0.7))), 0.0), 30.0) * 0.4;
-  vec3 col = uTint * (0.25 + rim * 1.3) + vec3(spec * 2.0 + spec2);
-  float a = clamp(0.06 + rim * 0.75 + spec, 0.0, 1.0);
+  vec3 n = normalize(vN), v = normalize(vV);
+  float ndv = abs(dot(n, v));
+  // an air bubble in water: clear middle, a bright mirrored rim (total internal reflection),
+  // a hot specular from the light above and a soft refracted glow on the underside
+  float rim = pow(1.0 - ndv, 2.5);
+  float ring = smoothstep(0.55, 0.95, 1.0 - ndv) * (1.0 - smoothstep(0.95, 1.0, 1.0 - ndv));
+  float spec = pow(max(dot(n, normalize(vec3(-0.35, 0.75, 0.55))), 0.0), 90.0);
+  float under = pow(max(dot(n, normalize(vec3(0.25, -0.8, 0.5))), 0.0), 8.0);
+  vec3 col = uTint * (0.18 + rim * 1.2 + ring * 0.6) + vec3(spec * 6.0) + uTint * under * 0.7;
+  float a = clamp(0.05 + rim * 0.85 + spec + under * 0.3, 0.0, 1.0);
   gl_FragColor = vec4(col * uBright, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -32,7 +35,7 @@ export class Bubbles {
     this.list = [];
     this.uniforms = { uTint: { value: new THREE.Color('#dff8ff') }, uBright: { value: 1 } };
     const mat = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: bubbleVert, fragmentShader: bubbleFrag, transparent: true, depthWrite: false });
-    this.mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), mat, max);
+    this.mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), mat, max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;

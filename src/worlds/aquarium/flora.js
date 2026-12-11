@@ -291,13 +291,13 @@ const ZOA_LOOKS = {
   pink: { stalk: '#5e2a44', rim: '#ff7ab8', disc: '#b04a86', eye: '#ffe14a' },
   teal: { stalk: '#24464e', rim: '#4ad6c8', disc: '#2a7a86', eye: '#ff9a3c' },
 };
-export function buildZoanthids(o) {
+export function buildZoanthids(o, q = { detail: 2 }) {
   const rnd = mulberry32(o.seed || 9);
   const look = ZOA_LOOKS[o.hue] || ZOA_LOOKS.violet;
   const cs = new THREE.Color(look.stalk), cr = new THREE.Color(look.rim), cd = new THREE.Color(look.disc), ce = new THREE.Color(look.eye);
   const group = new THREE.Group();
   // the rock they live on
-  const rockGeo = makeRockGeometry((o.seed || 9) + 70, 4, { flat: 0.62, rough: 0.3, moss: 0.1 });
+  const rockGeo = makeRockGeometry((o.seed || 9) + 70, q.detail >= 1 ? 8 : 4, { flat: 0.62, rough: 0.3, moss: 0.1 });
   const rock = new THREE.Mesh(rockGeo, getRockMaterial());
   rock.castShadow = rock.receiveShadow = true;
   group.add(rock);
@@ -400,9 +400,9 @@ export function buildSeaGrass(o) {
 }
 
 /* ---------------------------------------------------------------- brain coral */
-export function buildBrainCoral(o) {
+export function buildBrainCoral(o, q = { detail: 2 }) {
   const seed = o.seed || 6;
-  const geo = new THREE.IcosahedronGeometry(1, 6);
+  const geo = new THREE.IcosahedronGeometry(1, q.detail >= 2 ? 30 : q.detail >= 1 ? 20 : 10);
   geo.deleteAttribute('uv');
   const pos = geo.attributes.position;
   const col = new Float32Array(pos.count * 3);
