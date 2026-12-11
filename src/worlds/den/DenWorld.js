@@ -277,7 +277,7 @@ export class DenWorld extends RoomWorld {
     coins.castShadow = true; coins.receiveShadow = true;
     group.add(coins);
     // a few coins have spilled over the ledge onto the floor below and rolled about
-    const floorY = this.floorY, ns = 46;
+    const floorY = this.floorY, f0 = this.floorY, ns = 46;
     const spill = new THREE.InstancedMesh(coinGeo, goldMat, ns);
     for (let i = 0; i < ns; i++) {
       const stack = i < 10; // two little stacks, the rest lying flat or leaning
@@ -293,6 +293,37 @@ export class DenWorld extends RoomWorld {
       spill.setMatrixAt(i, _m.compose(_v, q, _s));
     }
     spill.receiveShadow = true; group.add(spill);
+    // a midnight-blue tapestry hangs from the ledge lip: gold border, a curled-up dragon, stars, tasselled hem
+    {
+      const tc = canvas(512, 384), g = tc.getContext('2d');
+      g.fillStyle = '#1c2a52'; g.fillRect(0, 0, 512, 384);
+      for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '120,140,200'},0.08)`; g.fillRect(Math.random() * 512, Math.random() * 384, 2, 1); }
+      g.strokeStyle = '#d8a84a'; g.lineWidth = 12; g.strokeRect(16, 10, 480, 340);
+      g.lineWidth = 3; g.strokeRect(34, 26, 444, 308);
+      g.fillStyle = '#e8c070';
+      for (let i = 0; i < 26; i++) { const x = 50 + Math.random() * 412, y = 40 + Math.random() * 280; if (Math.hypot(x - 256, y - 180) < 100) continue; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, r = k % 2 ? 3 : 8; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
+      // curled sleeping dragon emblem
+      g.strokeStyle = '#e8b44a'; g.lineWidth = 16; g.lineCap = 'round';
+      g.beginPath(); g.arc(256, 185, 70, 0.3, Math.PI * 1.85); g.stroke();
+      g.lineWidth = 9; g.beginPath(); g.arc(256, 185, 38, Math.PI * 1.85, Math.PI * 3.3); g.stroke();
+      g.fillStyle = '#e8b44a'; g.beginPath(); g.ellipse(322, 205, 24, 17, 0.5, 0, 7); g.fill();
+      g.fillStyle = '#ff7a2a'; g.beginPath(); g.moveTo(205, 120); g.lineTo(230, 95); g.lineTo(245, 125); g.fill(); g.beginPath(); g.moveTo(250, 115); g.lineTo(275, 88); g.lineTo(287, 120); g.fill();
+      const tw = Math.min(3.2, (this.W / 2 - P.ledge.x0) * 0.72), th = Math.min(2.2, (P.ledge.y - f0) * 0.75);
+      const geo = new THREE.PlaneGeometry(tw, th, 12, 6), tp = geo.attributes.position;
+      for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), x = tp.getX(i); tp.setZ(i, Math.sin(x * 4.2) * 0.04 * (0.5 - y / th) + (y / th < -0.3 ? 0.02 : 0)); }
+      geo.computeVertexNormals();
+      const tmat = new THREE.MeshStandardMaterial({ map: toTex(tc, { repeat: false }), roughness: 0.95, side: THREE.DoubleSide, emissiveMap: null });
+      const tap = new THREE.Mesh(geo, tmat);
+      const cx = (P.ledge.x0 + this.W / 2) / 2;
+      tap.position.set(cx, P.ledge.y - 0.05 - th / 2, P.ledge.z0 + 0.06); tap.receiveShadow = true;
+      group.add(tap);
+      // tassels along the hem
+      const tasselMat = new THREE.MeshStandardMaterial({ color: '#d8a84a', roughness: 0.6, metalness: 0.3 });
+      const tg = new THREE.ConeGeometry(0.035, 0.16, 6);
+      const tas = new THREE.InstancedMesh(tg, tasselMat, 9);
+      for (let i = 0; i < 9; i++) { _v.set(cx - tw / 2 + 0.12 + (i / 8) * (tw - 0.24), P.ledge.y - 0.05 - th - 0.07, P.ledge.z0 + 0.08); _q.setFromEuler(new THREE.Euler(Math.PI, 0, 0)); _s.setScalar(1); tas.setMatrixAt(i, _m.compose(_v, _q, _s)); }
+      group.add(tas);
+    }
     // gems, a goblet and a little crown
     const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
     this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.2, clearcoat: 1 }));
