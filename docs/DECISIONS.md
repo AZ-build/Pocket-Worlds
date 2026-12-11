@@ -19,3 +19,4 @@
 | 15 | Distant reef drawn on virtual planes behind the back glass (in the shader) | Real parallax depth beyond the tank for almost no cost | Silhouettes only, no detail |
 | 16 | Plants and fish fins let light through from behind (translucency term) | Backlit leaves and fins are a strong realism cue | Approximation of subsurface light |
 
+| 17 | Aquarium fish sculpted in Blender (`tools/fish/`), shipped as meshopt-packed GLBs in `assets/fish/` (~520 KB for all five) | Real mouths and lips, gill covers, eye sockets and pleated, ray-by-ray fins that a loft can't express. Built from the same species profiles, so painted colours, eyes and the swim shader still line up | Rebuilding needs Blender + gltfpack (`tools/fish/pack.sh`). A tiny GLB reader in `fish/sculpts.js` instead of GLTFLoader. If a file fails to load the procedural fish stay; `?procfish` shows them for comparison |
