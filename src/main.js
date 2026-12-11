@@ -9,19 +9,30 @@ if (params.get('quality')) settings.quality = params.get('quality');
 if (params.get('light')) settings.lighting = params.get('light');
 if (params.has('nointro')) settings.seenIntro = true;
 
-const canvas = document.getElementById('world');
-const engine = new Engine(canvas, settings);
-const worldId = params.get('world') && WORLDS[params.get('world')] ? params.get('world') : DEFAULT_WORLD;
-const world = WORLDS[worldId]();
+const showError = (msg) => (window.__pwShowError ? window.__pwShowError(msg) : console.error(msg));
 
-const shell = new Shell(document.getElementById('ui'), engine, settings);
-engine.ui = shell;
-engine.setWorld(world);
-shell.attachWorld(world);
-engine.start();
+try {
+  const canvas = document.getElementById('world');
+  const engine = new Engine(canvas, settings);
+  engine.renderer.debug.onShaderError = (gl, program, vs, fs) => {
+    const log = (gl.getProgramInfoLog(program) || '') + '\n' + (gl.getShaderInfoLog(vs) || '') + '\n' + (gl.getShaderInfoLog(fs) || '');
+    showError('Shader error:\n' + log.trim().slice(0, 1500));
+  };
+  const worldId = params.get('world') && WORLDS[params.get('world')] ? params.get('world') : DEFAULT_WORLD;
+  const world = WORLDS[worldId]();
 
-// test hooks (used by automated screenshots; harmless in production)
-window.__pw = { engine, world, shell };
+  const shell = new Shell(document.getElementById('ui'), engine, settings);
+  engine.ui = shell;
+  engine.setWorld(world);
+  shell.attachWorld(world);
+  engine.onFirstFrame = () => document.getElementById('boot')?.classList.add('done');
+  engine.start();
+
+  // test hooks (used by automated screenshots; harmless in production)
+  window.__pw = { engine, world, shell };
+} catch (e) {
+  showError((e && (e.stack || e.message)) || String(e));
+}
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

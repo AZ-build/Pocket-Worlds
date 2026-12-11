@@ -14,10 +14,34 @@
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
   <link rel="stylesheet" href="./src/ui/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/examples/jsm/": "./vendor/three/examples/jsm/",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <canvas id="world"></canvas>
   <div id="ui"></div>
+  <div id="boot">Filling the tank…</div>
+  <script>
+    // shows any startup error on screen instead of a silent black page
+    (function () {
+      function show(msg) {
+        var b = document.getElementById('boot');
+        if (!b) { b = document.createElement('div'); b.id = 'boot'; document.body.appendChild(b); }
+        b.className = 'err';
+        b.textContent = 'Something went wrong while starting.\n\n' + msg + '\n\n' + navigator.userAgent;
+      }
+      window.__pwShowError = show;
+      window.addEventListener('error', function (e) { show((e.message || 'error') + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+      window.addEventListener('unhandledrejection', function (e) { show(String(e.reason && (e.reason.stack || e.reason))); });
+    })();
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

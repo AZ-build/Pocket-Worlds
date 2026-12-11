@@ -137,6 +137,7 @@ export class Engine {
     this.world?.update(dt, this.time);
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.view.camera);
+    if (!this._firstFrame) { this._firstFrame = true; this.onFirstFrame?.(); }
   };
 
   _trackPerf(dt) {

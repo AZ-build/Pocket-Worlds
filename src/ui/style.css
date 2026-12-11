@@ -122,3 +122,7 @@ input[type=range] { width: 140px; max-width: 100%; accent-color: var(--accent); 
 @media (prefers-reduced-motion: reduce) {
   .sheet, .dock, .hint, .intro { transition: none; }
 }
+
+#boot { position: fixed; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font: 15px var(--font); z-index: 5; pointer-events: none; transition: opacity .8s; white-space: pre-wrap; text-align: center; padding: 24px; }
+#boot.done { opacity: 0; }
+#boot.err { place-items: center start; text-align: left; color: #ffd2c8; background: #120806; font: 13px/1.45 ui-monospace, Menlo, monospace; pointer-events: auto; user-select: text; -webkit-user-select: text; overflow: auto; }

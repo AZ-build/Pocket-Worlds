@@ -8,10 +8,7 @@ A little living world inside your phone. The screen is a window: tilt the phone 
 - `?light=day|night`, `?quality=high|medium|low`, `?nointro` are handy for testing.
 
 ## Run locally
-```
-npm install
-npm run dev
-```
+No build step. Serve the folder with any static server, e.g. `npx http-server -c-1 .`, and open http://localhost:8080. GitHub Pages deploys straight from `main` (root).
 
 ## Structure
 - `src/core` world-agnostic engine: off-axis window camera, device motion, input, persistence, haptics

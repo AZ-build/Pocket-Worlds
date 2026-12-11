@@ -2,16 +2,8 @@
   "name": "pocket-worlds",
   "private": true,
   "version": "0.1.0",
-  "type": "module",
+  "description": "No build step: GitHub Pages serves this folder as-is. three.js is vendored in vendor/three.",
   "scripts": {
-    "dev": "vite --host",
-    "build": "vite build",
-    "preview": "vite preview --host"
-  },
-  "dependencies": {
-    "three": "0.187.0"
-  },
-  "devDependencies": {
-    "vite": "^8.4.2"
+    "start": "npx http-server -c-1 -p 8080 ."
   }
 }
