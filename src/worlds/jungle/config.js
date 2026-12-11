@@ -8,6 +8,7 @@ const day = { sun: '#fff1d0', sunI: 3.6, sky: '#e4f6d4', ground: '#5a4a30', hemi
 
 export const jungleConfig = {
   id: 'jungle',
+  grade: { contrast: 1.12, saturation: 1.16, vignette: 0.62, vignetteColor: '#06120a', lift: [0.0, 0.008, 0.0], gain: [1.04, 1.0, 0.93], grain: 0.012, dof: { focus: 3, range: 9, far: 7, amount: 0.7 } },
   bodies: ['./assets/creatures/lemur.bin'],
   name: 'Jungle Treehouse',
   saveVersion: 1,

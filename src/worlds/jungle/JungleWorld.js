@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
-import { barkTextures, plankTextures, stoneTextures, soilTextures, canvas, toTex } from '../common/tex.js';
+import { barkTextures, plankTextures, stoneTextures, soilTextures, leafAtlas, canvas, toTex } from '../common/tex.js';
 import { swayMaterial } from '../common/sway.js';
 import { Motes, buildShafts } from '../common/Particles.js';
 import { TubeChain } from '../common/Chain.js';
@@ -142,11 +142,28 @@ export class JungleWorld extends RoomWorld {
     }
     group.add(new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: toTex(edgeTex, { repeat: false }), roughness: 1 })));
 
-    // painted misty rainforest on the back wall
-    this.backdropMat = new THREE.MeshBasicMaterial({ map: backdropTexture(), fog: false });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.backdropMat);
-    back.position.set(0, 0, -D);
-    group.add(back);
+    // the rainforest beyond: a hazy sky and four layers of foliage at real depths, so
+    // tilting the phone shows true parallax between near and far trees
+    this.backdropMats = [];
+    const eye = this.engine.view.eyeDistance;
+    const sky = new THREE.MeshBasicMaterial({ map: backdropTexture(), fog: false });
+    this.backdropMats.push(sky);
+    const layerDefs = [[-D - 26, 3, 0.62], [-D - 14, 2, 0.42], [-D - 6, 1, 0.22], [-D - 0.6, 0, 0.0]];
+    const skyZ = -D - 40, sw = W * (eye - skyZ) / eye * 1.6, shh = H * (eye - skyZ) / eye * 1.4;
+    const skyM = new THREE.Mesh(new THREE.PlaneGeometry(sw, shh), sky);
+    skyM.position.set(0, shh * 0.12, skyZ); skyM.userData.noShadow = true; skyM.renderOrder = -10;
+    group.add(skyM);
+    layerDefs.forEach(([z, li, haze], k) => {
+      const fw = W * (eye - z) / eye * 1.5, fh = H * (eye - z) / eye * 1.25;
+      const mat = new THREE.MeshBasicMaterial({ map: forestLayerTexture(li, haze), transparent: true, alphaTest: 0.02, depthWrite: false, fog: false });
+      this.backdropMats.push(mat);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), mat);
+      // keep the bottom of every layer just below the floor line, as seen from the eye
+      const floorAtZ = f * (eye - z) / eye;
+      m.position.set((k % 2 ? 0.08 : -0.06) * fw, floorAtZ - f * 0.0 + fh / 2 - fh * 0.08, z);
+      m.userData.noShadow = true; m.renderOrder = -9 + k;
+      group.add(m);
+    });
     // side walls: mossy rock
     const stone = stoneTextures({ key: 'jungleRock2', lo: '#5a5a48', hi: '#a8a68c', moss: '#6a9a34' });
     const wallMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.95, color: '#d8d8c0' });
@@ -556,7 +573,7 @@ export class JungleWorld extends RoomWorld {
   }
 
   applyLighting(L) {
-    this.backdropMat?.color.copy(L.backdrop);
+    this.backdropMats?.forEach((m) => m.color.copy(L.backdrop));
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.16;
     if (this.motes) { this.motes.uniforms.uLight.value = L.motes; this.flies.uniforms.uLight.value = L.fireflies; }
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
@@ -693,6 +710,59 @@ export class JungleWorld extends RoomWorld {
 }
 
 /* ================================================================== textures */
+const _layers = {};
+/** one layer of rainforest: trunks, then clusters of real leaf shapes from the leaf atlas, fading with distance */
+function forestLayerTexture(li, haze) {
+  if (_layers[li]) return _layers[li];
+  const w = 512, h = 1024;
+  const c = canvas(w, h), g = c.getContext('2d');
+  const rnd = mulberry32(100 + li * 7);
+  const atlas = leafAtlas(), img = atlas.map.image, kinds = ['broad', 'monstera', 'fern', 'palm', 'heart', 'grass'];
+  const cw = img.width / kinds.length, chh = img.height;
+  const stamp = (kind, x, y, size, rot, flip = 1) => {
+    const i = kinds.indexOf(kind);
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(flip, 1);
+    g.drawImage(img, i * cw, 0, cw, chh, -size * 0.25, -size, size * 0.5, size);
+    g.restore();
+  };
+  const sc = [0.45, 0.65, 0.85, 1.1][li];
+  // trunks with simple light/dark shading
+  const nT = [7, 5, 3, 2][li];
+  for (let i = 0; i < nT; i++) {
+    const x = rnd() * w, tw = (10 + rnd() * 18) * sc * (li === 3 ? 2 : 1);
+    const grd = g.createLinearGradient(x - tw, 0, x + tw, 0);
+    grd.addColorStop(0, '#2a2418'); grd.addColorStop(0.45, '#6a5a44'); grd.addColorStop(1, '#1e1a12');
+    g.fillStyle = grd;
+    g.beginPath(); g.moveTo(x - tw, h); g.quadraticCurveTo(x - tw * 0.6 + (rnd() - 0.5) * 30, h * 0.5, x - tw * 0.4, 0); g.lineTo(x + tw * 0.4, 0); g.quadraticCurveTo(x + tw * 0.6 + (rnd() - 0.5) * 30, h * 0.5, x + tw, h); g.fill();
+    // vines down the trunk
+    g.strokeStyle = 'rgba(60,90,40,0.8)'; g.lineWidth = 2 * sc;
+    for (let v = 0; v < 2; v++) { g.beginPath(); g.moveTo(x + (rnd() - 0.5) * tw, 0); g.bezierCurveTo(x + (rnd() - 0.5) * tw * 3, h * 0.3, x + (rnd() - 0.5) * tw * 2, h * 0.6, x + (rnd() - 0.5) * tw, h * (0.6 + rnd() * 0.4)); g.stroke(); }
+  }
+  // canopy clusters (top) and undergrowth (bottom)
+  const clusters = [26, 22, 18, 14][li];
+  for (let i = 0; i < clusters; i++) {
+    const top = rnd() < 0.55;
+    const x = rnd() * w, y = top ? rnd() * h * 0.35 : h * (0.72 + rnd() * 0.3);
+    const n = 8 + Math.floor(rnd() * 8);
+    const kind = top ? (rnd() < 0.5 ? 'broad' : 'palm') : ['fern', 'monstera', 'heart', 'broad', 'grass'][Math.floor(rnd() * 5)];
+    for (let k = 0; k < n; k++) {
+      const size = (60 + rnd() * 90) * sc;
+      const rot = top ? Math.PI + (rnd() - 0.5) * 2.2 : (rnd() - 0.5) * 2.0;
+      stamp(kind, x + (rnd() - 0.5) * size * 0.8, y + (rnd() - 0.5) * size * 0.3, size, rot, rnd() < 0.5 ? -1 : 1);
+    }
+  }
+  // depth: darken near layers a touch, wash far ones into the haze
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = `rgba(10,30,12,${0.25 - li * 0.06})`; g.fillRect(0, 0, w, h);
+  const hz = g.createLinearGradient(0, 0, 0, h);
+  hz.addColorStop(0, `rgba(226,240,206,${haze})`); hz.addColorStop(1, `rgba(170,200,150,${haze * 0.7})`);
+  g.fillStyle = hz; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+  const t = toTex(c, { repeat: false });
+  _layers[li] = t;
+  return t;
+}
+
 let _backdrop = null;
 function backdropTexture() {
   if (_backdrop) return _backdrop;

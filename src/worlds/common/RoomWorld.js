@@ -62,6 +62,15 @@ export class RoomWorld {
     scene.add(this.hemi, this.sun, this.sun.target, this.fill);
     if (this.config.fog) scene.fog = new THREE.Fog(this.config.fog, engine.view.eyeDistance, engine.view.eyeDistance + this.D * this.config.fogFar);
 
+    // this world's camera look (see core/PostFX.js)
+    const gr = this.config.grade, G = engine.grade;
+    if (gr && G) {
+      for (const [k, v] of Object.entries(gr)) {
+        if (k === 'dof') Object.assign(G.dof, v);
+        else if (G[k]?.isColor) Array.isArray(v) ? G[k].setRGB(...v) : G[k].set(v);
+        else G[k] = v;
+      }
+    }
     this.glass = new Glass(this.config.glass || {});
     this.puffs = new Puffs(260);
     this.sparks = new Puffs(200, { additive: true });
@@ -161,7 +170,7 @@ export class RoomWorld {
 
   /* ---------------------------------------------------------------- lighting */
   _hour() { return this.lightMode === 'auto' ? hourNow() : this.config.fixedHours[this.lightMode]; }
-  setLighting(mode) { this.lightMode = mode; this._lightCheck = 0; }
+  setLighting(mode) { this.lightMode = mode; this._lightCheck = 0; if (this.time < 3) this._lightInit = false; }
 
   _updateLighting(dt) {
     if (!this._lightCheck || this.time > this._lightCheck) {
