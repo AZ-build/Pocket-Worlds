@@ -116,13 +116,19 @@ export class GlowmoonWorld extends RoomWorld {
     back.position.set(0, 0, -D); group.add(back);
     // dark rock walls with crystal seams
     const rock = stoneTextures({ key: 'moonRock', lo: '#2e2648', hi: '#7a6aa8' });
+    // walls glow faintly with reflected garden light (rock at low strength) plus bright veins on top
+    const wc = canvas(512, 512), wg = wc.getContext('2d');
+    wg.globalAlpha = 0.35; wg.drawImage(rock.map.image, 0, 0, 512, 512);
+    wg.globalAlpha = 1; wg.globalCompositeOperation = 'lighter'; wg.drawImage(veinC, 0, 0, 512, 512);
+    const wallGlow = toTex(wc);
     for (const s of [-1, 1]) {
       const g = new THREE.PlaneGeometry(D, H, 30, 40);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.35 * Math.sin(x * 0.9 + y * 0.5) + 0.2 * Math.sin(y * 1.7 - x * 1.2)); }
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.7, color: new THREE.Color('#c8c0ff').multiplyScalar(1.6), emissiveMap: veinMap, emissive: '#8a6aff', emissiveIntensity: 0.6 }));
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.7, color: new THREE.Color('#c8c0ff').multiplyScalar(1.6), emissiveMap: wallGlow, emissive: '#9a7aff', emissiveIntensity: 0.8 }));
       m.rotation.y = -s * Math.PI / 2; m.position.set(s * W / 2, 0, -D / 2); m.userData.noShadow = true;
+      m.material.side = THREE.DoubleSide;
       group.add(m);
     }
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: '#08061a' }));

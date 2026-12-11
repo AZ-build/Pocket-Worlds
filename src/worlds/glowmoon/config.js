@@ -3,8 +3,8 @@
  * violet sky with two moons, floating rock islands, bioluminescent plants, an
  * energy crystal, and three drifting jelly-like creatures that glow.
  */
-const night = { sun: '#7a8cff', sunI: 0.6, sky: '#5a4aa8', ground: '#0a0618', hemiI: 0.35, fill: 0.1, bg: '#06041a', fog: '#120a30', exposure: 1.0, env: 0.3, bloom: 0.9, night: 1, skyTint: '#ffffff', glow: 1.0, veins: 1.0 };
-const day = { sun: '#ffc8e8', sunI: 1.4, sky: '#a898ff', ground: '#2a1a40', hemiI: 0.75, fill: 0.25, bg: '#2a1a5a', fog: '#3a2a70', exposure: 1.0, env: 0.5, bloom: 0.55, night: 0.35, skyTint: '#ffd8f0', glow: 0.55, veins: 0.5 };
+const night = { sun: '#7a8cff', sunI: 0.6, sky: '#6a5ac8', ground: '#1a1038', hemiI: 0.9, fill: 0.1, bg: '#06041a', fog: '#120a30', exposure: 1.0, env: 0.3, bloom: 0.9, night: 1, skyTint: '#ffffff', glow: 1.0, veins: 1.0 };
+const day = { sun: '#ffc8e8', sunI: 1.4, sky: '#a898ff', ground: '#2a1a50', hemiI: 1.2, fill: 0.25, bg: '#2a1a5a', fog: '#3a2a70', exposure: 1.0, env: 0.5, bloom: 0.55, night: 0.35, skyTint: '#ffd8f0', glow: 0.55, veins: 0.5 };
 
 export const glowmoonConfig = {
   id: 'glowmoon',
