@@ -183,7 +183,7 @@ function makeEyeGeometry(r) {
   // planar uv facing +z (outwards) so the painted iris sits on the side
   const pos = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / r * 0.5 + 0.5, pos.getY(i) / r * 0.5 + 0.5);
-  g.scale(1, 1, 0.7);
+  g.scale(1, 1, 0.8);
   return g;
 }
 
@@ -206,7 +206,13 @@ function eyeTexture(iris = '#d9a441', ring = '#2a1a08') {
     pg.addColorStop(0, '#020202'); pg.addColorStop(1, 'rgba(2,2,2,0)');
     g.fillStyle = pg; g.beginPath(); g.arc(cx, cy, 30, 0, Math.PI * 2); g.fill();
     // a small painted catch-light keeps it alive in dim light (the clearcoat adds the real one)
-    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.arc(cx - 9, cy + 10, 4.5, 0, Math.PI * 2); g.fill();
+    // crisp catch-lights: the single biggest cue that an eye is wet and alive
+    const cl = g.createRadialGradient(cx - 12, cy + 13, 0, cx - 12, cy + 13, 11);
+    cl.addColorStop(0, 'rgba(255,255,255,1)'); cl.addColorStop(0.55, 'rgba(255,255,255,0.95)'); cl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cl; g.beginPath(); g.arc(cx - 12, cy + 13, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(cx + 10, cy - 11, 3.5, 0, Math.PI * 2); g.fill();
+    // bright lower iris rim where light focuses through the lens
+    g.strokeStyle = 'rgba(255,240,200,0.25)'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 44, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
   });
 }
 
@@ -237,22 +243,27 @@ function paintAnatomy(g, w, h, sp) {
  *  - wrap: soft terminator, like light scattering just under the skin
  *  - trans: fins glow when the sun is behind them
  */
-function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '#ffffff' } = {}) {
+function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '#ffffff', belly = 0 } = {}) {
   const prev = material.onBeforeCompile;
   const skin = (material.userData.skin = { value: new THREE.Vector3(rim, wrap, trans) });
+  const bellyU = { value: belly };
   material.onBeforeCompile = (shader, r) => {
     prev?.(shader, r);
     shader.uniforms.uRimColor = waterUniforms.uRimColor;
     shader.uniforms.uSkin = skin;
     shader.uniforms.uTransColor = { value: new THREE.Color(transColor) };
+    shader.uniforms.uBelly = bellyU;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor, uSkin, uTransColor;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor, uSkin, uTransColor;\nuniform float uBelly;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
         vec3 V = normalize(vViewPosition);
         float ndv = abs(dot(normal, V));
         float fres = pow(1.0 - ndv, 3.0);
         reflectedLight.indirectDiffuse += uRimColor * fres * uSkin.x * 2.0;
+        // countershading: real fish bellies are silvery mirrors that throw back the bright sand and water
+        float down = clamp(-(vec4(normal, 0.0) * viewMatrix).y, 0.0, 1.0);
+        reflectedLight.indirectSpecular += mix(vec3(0.75, 0.85, 0.9), diffuseColor.rgb, 0.5) * down * down * uBelly * (0.4 + fres);
         #if NUM_DIR_LIGHTS > 0
           vec3 L = directionalLights[0].direction;
           float ndl = dot(normal, L);
@@ -305,14 +316,14 @@ export class FishModel {
     const bodyMat = new THREE.MeshPhysicalMaterial({
       map: tex.body, roughness: tex.rough ? 1 : (sp.roughness ?? 0.42), metalness: tex.rough ? 1 : (sp.metalness ?? 0.0),
       roughnessMap: tex.rough, metalnessMap: tex.rough,
-      clearcoat: sp.clearcoat ?? 0.5, clearcoatRoughness: 0.28,
+      clearcoat: sp.clearcoat ?? 0.5, clearcoatRoughness: 0.16, envMapIntensity: 1.3,
       iridescence: sp.iridescence ?? 0.2, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520,
       normalMap: scaleN, normalScale: new THREE.Vector2(sp.scaleDepth ?? 0.55, sp.scaleDepth ?? 0.55),
       sheen: sp.sheen ?? 0.0, sheenColor: new THREE.Color(sp.sheenColor || '#ffffff'), vertexColors: true,
     });
     scaleN.repeat.set(sp.scaleRepeat?.[0] ?? 22, sp.scaleRepeat?.[1] ?? 9);
     underwater(bodyMat, { causticAmount: 0.6, sideCaustics: 0.5 });
-    patchSkin(bodyMat, { rim: sp.rim ?? 0.45, wrap: 0.3, trans: 0.06, transColor: sp.glowColor || '#ffb080' });
+    patchSkin(bodyMat, { rim: sp.rim ?? 0.45, wrap: 0.45, trans: 0.12, transColor: sp.glowColor || '#ffb080', belly: sp.bellySheen ?? 0.35 });
     patchSwim(bodyMat, this.uniforms, 'body');
     this.body = new THREE.Mesh(sculpt.ready ? sculpt.body : buildBodyCached(sp), bodyMat);
     this.body.castShadow = true;
@@ -331,14 +342,16 @@ export class FishModel {
     this.fins.renderOrder = 2;
     this.pivot.add(this.fins);
 
-    const eyeMat = new THREE.MeshPhysicalMaterial({ map: tex.eye, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 });
+    // wet, domed eyes: a mirror-smooth clearcoat picks up the tank's light like a cornea
+    const eyeMat = new THREE.MeshPhysicalMaterial({ map: tex.eye, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.0, envMapIntensity: 2.2, specularIntensity: 1, ior: 1.38 });
     patchSwim(eyeMat, this.uniforms, 'eye');
-    const eg = makeEyeGeometry(sp.eye.r);
+    const eyeR = sp.eye.r * (sp.eye.scale ?? 1.3);
+    const eg = makeEyeGeometry(eyeR);
     eg.setAttribute('aFin', new THREE.Float32BufferAttribute(new Float32Array(eg.attributes.position.count * 2), 2));
     const { hw } = bodyAt(sp, sp.eye.t);
     for (const s of [1, -1]) {
       const e = new THREE.Mesh(eg, eyeMat);
-      e.position.set(0.5 - sp.eye.t, sp.eye.y, s * (hw * 0.86));
+      e.position.set(0.5 - sp.eye.t, sp.eye.y, s * (hw * 0.86 - (eyeR - sp.eye.r) * 0.45));
       if (s < 0) e.rotation.y = Math.PI;
       e.rotation.y += s * (sp.eye.forward ?? 0.25);
       this.pivot.add(e);
