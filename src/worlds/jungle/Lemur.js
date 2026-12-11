@@ -60,9 +60,11 @@ function buildLemur(rig) {
   // head
   const H = rig.head;
   const skull = ellipsoid(0.2, 0.18, 0.19, limbGrey, 24); skull.position.set(0, 0.04, 0.0); H.add(skull);
-  const face = ellipsoid(0.17, 0.15, 0.13, pale, 22); face.position.set(0, 0.0, 0.1); H.add(face);
+  // ring-tail face: a white mask over the brow and cheeks, a white muzzle with a dark tip
+  const face = ellipsoid(0.18, 0.155, 0.14, pale, 22); face.position.set(0, 0.0, 0.105); H.add(face);
   const crown = ellipsoid(0.13, 0.08, 0.13, dark, 16); crown.position.set(0, 0.14, 0.02); H.add(crown);
-  const snout = ellipsoid(0.075, 0.07, 0.16, dark, 16); snout.position.set(0, -0.045, 0.22); H.add(snout);
+  const snout = ellipsoid(0.075, 0.07, 0.16, pale, 16); snout.position.set(0, -0.045, 0.22); H.add(snout);
+  const snoutTip = ellipsoid(0.05, 0.045, 0.06, dark, 12); snoutTip.position.set(0, -0.035, 0.335); H.add(snoutTip);
   const nose = ellipsoid(0.04, 0.03, 0.03, black, 10); nose.position.set(0, -0.025, 0.375); H.add(nose);
   // jaw (opens a little when eating / calling)
   rig.jaw = new THREE.Group(); rig.jaw.position.set(0, -0.08, 0.14); H.add(rig.jaw);
