@@ -25,6 +25,9 @@ export const DRAGON_POSES = {
   pounce: pose({ hipH: 0.38, pitch: 0.3, fS: -1.1, fE: 0.2, bS: -0.5, bK: 1.0, neckPitch: 0.3, tailLift: 0.4, wing: 0.6 }),
   eat: pose({ hipH: 0.24, pitch: 0.8, fSL: 0.2, fSR: 0.25, fEL: -1.7, fER: -1.6, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.0, headPitch: -0.5, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7 }),
   land: pose({ hipH: 0.3, pitch: 0.05, fS: -0.2, fE: 0.5, bS: -1.0, bK: 1.8, wing: 0.7, squash: 0.9, tailLift: 0.2 }),
+  // idle moments: a long front stretch with the rump in the air, and a big jaw-cracking yawn
+  stretch: pose({ hipH: 0.5, pitch: -0.42, fS: -1.15, fE: 0.1, bS: -0.05, bK: 0.25, neckPitch: -0.1, headPitch: 0.15, tailLift: 0.7, tailCurl: 0.2, tailDroop: 0.1, wing: 0.85 }),
+  yawn: pose({ hipH: 0.24, pitch: 0.85, fS: 0.8, fE: -0.15, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: -0.15, headPitch: 0.35, jaw: 1.2, eyesOpen: 0.15, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7, wing: 0.35, squash: 1.04 }),
   bind: pose({ hipH: 0.46, pitch: 0.06, fS: 0.1, fE: -0.2, bS: -0.3, bK: 0.55, neckPitch: 0.35, headPitch: -0.3, tailLift: 0.15, tailCurl: 0, tailDroop: 0, wing: 0.05 }),
 };
 
@@ -246,7 +249,10 @@ export class Dragon {
     const Pn = [];
     if (kind === 'explore') {
       const to = this.randomPoint();
-      Pn.push(...this._down(), { type: 'walk', to }, { type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.6 ? 'eye' : 'around' });
+      const r = Math.random(), idle = [];
+      if (r < 0.18 && this.poses.stretch) idle.push({ type: 'pose', pose: 'stretch', dur: 2.2, look: 'none' }, { type: 'pose', pose: 'stand', dur: 0.6 });
+      Pn.push(...this._down(), ...idle, { type: 'walk', to }, { type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.6 ? 'eye' : 'around' });
+      if (r > 0.82 && this.poses.yawn) Pn.push({ type: 'pose', pose: 'yawn', dur: 1.8, look: 'none' }, { type: 'pose', pose: 'sit', dur: 1.5 });
     } else if (kind === 'warm') {
       this.cool.warm = t + 60;
       Pn.push(...this._down(), { type: 'walk', to: n.hearthFront.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, 0.3)) }, { type: 'face', target: w.firePos }, { type: 'pose', pose: 'sit', dur: 6 + Math.random() * 6, look: 'fire' });
