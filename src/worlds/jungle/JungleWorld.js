@@ -79,7 +79,7 @@ export class JungleWorld extends RoomWorld {
     if (this.motes) { this.scene.remove(this.motes.points, this.flies.points); }
     const box = new THREE.Box3(new THREE.Vector3(-W / 2 + 0.3, f + 0.2, -D + 0.5), new THREE.Vector3(W / 2 - 0.3, H / 2 - 1, -0.8));
     this.motes = new Motes(this.engine.quality.detail >= 1 ? 220 : 120, box, { color: '#fff4c8', size: 0.05, speed: 0.12, opacity: 0.5, rise: 0.05 });
-    this.flies = new Motes(40, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f + 0.3, -D + 1), new THREE.Vector3(W / 2 - 0.5, 2, -1.5)), { color: '#d8ff7a', size: 0.12, speed: 0.25, blink: 1, opacity: 1, glow: 2.2 });
+    this.flies = new Motes(this.engine.quality.detail >= 1 ? 60 : 40, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f + 0.3, -D + 1), new THREE.Vector3(W / 2 - 0.5, 2, -1.5)), { color: '#d8ff7a', size: 0.17, speed: 0.25, blink: 1, opacity: 1, glow: 3.2 });
     this.scene.add(this.motes.points, this.flies.points);
     // butterflies by day, settling on the red flowers now and then; leaves letting go of the canopy
     const perches = [[W / 2 - 0.9, -6.4], [-W / 2 + 1.1, -8.2], [P.pool.x - 1.2, P.pool.z + 1.6]].map(([x, z]) => new THREE.Vector3(x, this.floorAt(x, z) + 1.0, z));
@@ -694,7 +694,7 @@ export class JungleWorld extends RoomWorld {
 
   applyLighting(L) {
     this.backdropMats?.forEach((m) => m.color.copy(L.backdrop));
-    if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.16;
+    if (this.shafts) { const u = this.shafts.userData.uniforms; u.uI.value = L.shafts * 0.16 + L.night * 0.07; u.uColor.value.set('#fff3cf').lerp(_moonTint, L.night); }
     if (this.motes) { this.motes.uniforms.uLight.value = L.motes; this.flies.uniforms.uLight.value = L.fireflies; }
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
     if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
