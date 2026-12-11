@@ -14,3 +14,8 @@
 | 10 | Minimal UI: one auto-hiding dock; long-press a fish for its card; tap surface to feed | "Immersion over interface" | Some features are discovered rather than shown; first-run hints help |
 | 11 | Auto quality: starts high on modern phones, steps down if FPS < 40 | 60 fps target with graceful degradation (PRD §11) | Brief hitch when it switches |
 | 12 | Time passes gently while away: hunger rises but caps at 85%, nobody dies | "Relaxing, not demanding" | Less stakes, by design |
+| 13 | Shared HDR camera pipeline (`core/PostFX.js`): half-float MSAA target → bloom → depth of field → filmic tone map + grade + vignette + grain | Every world gets the same "real camera" look; worlds only tweak `engine.grade` | Costs a few full-screen passes; low quality skips it entirely |
+| 14 | Water surface seen from below is a rippling mirror (total internal reflection) with sky breaking through where ripples tilt | That is what a real tank surface looks like from inside, and it's what makes the mockups glow | Reflection is approximated, not a true mirror render |
+| 15 | Distant reef drawn on virtual planes behind the back glass (in the shader) | Real parallax depth beyond the tank for almost no cost | Silhouettes only, no detail |
+| 16 | Plants and fish fins let light through from behind (translucency term) | Backlit leaves and fins are a strong realism cue | Approximation of subsurface light |
+

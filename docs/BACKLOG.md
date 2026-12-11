@@ -38,9 +38,14 @@ Status: ✅ done · 🟡 partial · ⬜ not started
 - ✅ US-23 Ambient display: keep-awake toggle (Wake Lock), pauses when hidden
 - ✅ US-24 Quality & sensitivity settings + auto quality
 
+## Realism pass 2 (Dec 11) ✅
+HDR post (bloom, depth of field, grade), new water surface and glass walls, distant reef behind the back glass,
+sword plants, stem plants, sea grass, zoanthids, moss, brain coral, plumper anemone, fish eyes/gills/rim light/backlit fins,
+real air bubbles, moonlit night with fluorescent corals, quality tiers for all of it.
+
 ## Next up (proposed)
-1. Real-phone tuning of tilt feel (sensitivity, recenter speed, eye distance)
-2. Realism pass 2: richer coral shapes, plant leaves, fish skin detail, water-surface reflections
+1. Real-phone tuning of tilt feel (sensitivity, recenter speed, eye distance) and frame-rate check on iPhone
+2. Sculpted fish models (glTF) to replace procedural bodies: the main gap left versus the mockups
 3. Movable toy / decoration (US-13, US-18)
 4. Face-tracking experiment for true head-coupled parallax (opt-in camera)
 5. Ambient music + per-fish sounds

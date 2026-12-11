@@ -98,6 +98,8 @@ export const waterUniforms = {
   uTime: { value: 0 },
   uWaterTint: { value: new THREE.Color('#3aa7c4') },
   uAbsorb: { value: 0.03 },
+  // light scattered by the water around a creature: tints its silhouette edge
+  uRimColor: { value: new THREE.Color('#2a8fb0') },
 };
 
 /**

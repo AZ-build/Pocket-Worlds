@@ -180,27 +180,90 @@ function makeEyeGeometry(r) {
 }
 
 function eyeTexture(iris = '#d9a441', ring = '#2a1a08') {
+  // fish have no visible white: the iris fills the eye, around a big pupil
   return canvasTexture(128, 128, (g, w) => {
-    g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, w, w);
     const cx = w / 2, cy = w / 2;
-    const grd = g.createRadialGradient(cx, cy, 6, cx, cy, 42);
-    grd.addColorStop(0, iris); grd.addColorStop(0.75, iris); grd.addColorStop(1, ring);
-    g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, 44, 0, Math.PI * 2); g.fill();
-    // iris fibres
-    g.globalAlpha = 0.25; g.strokeStyle = ring;
-    for (let a = 0; a < 40; a++) { const t = (a / 40) * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(t) * 20, cy + Math.sin(t) * 20); g.lineTo(cx + Math.cos(t) * 42, cy + Math.sin(t) * 42); g.stroke(); }
+    g.fillStyle = ring; g.fillRect(0, 0, w, w);
+    const grd = g.createRadialGradient(cx, cy, 18, cx, cy, 60);
+    grd.addColorStop(0, iris); grd.addColorStop(0.55, iris); grd.addColorStop(0.85, ring); grd.addColorStop(1, '#050505');
+    g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, 62, 0, Math.PI * 2); g.fill();
+    // flecks and fibres in the iris
+    g.globalAlpha = 0.35; g.strokeStyle = ring; g.lineWidth = 1.5;
+    for (let a = 0; a < 56; a++) { const t = (a / 56) * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(t) * 30, cy + Math.sin(t) * 30); g.lineTo(cx + Math.cos(t) * 50, cy + Math.sin(t) * 50); g.stroke(); }
+    g.globalAlpha = 0.25; g.fillStyle = '#fff6d0';
+    for (let a = 0; a < 24; a++) { const t = a * 2.4; g.beginPath(); g.arc(cx + Math.cos(t) * (34 + (a % 5) * 3), cy + Math.sin(t) * (34 + (a % 5) * 3), 1.5, 0, Math.PI * 2); g.fill(); }
     g.globalAlpha = 1;
-    g.fillStyle = '#050505'; g.beginPath(); g.arc(cx, cy, 25, 0, Math.PI * 2); g.fill();
-    // painted catch-light keeps the eye alive even in dim light
-    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(cx - 10, cy + 11, 7, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(cx + 9, cy - 9, 3, 0, Math.PI * 2); g.fill();
+    // pupil with a soft edge
+    const pg = g.createRadialGradient(cx, cy, 22, cx, cy, 30);
+    pg.addColorStop(0, '#020202'); pg.addColorStop(1, 'rgba(2,2,2,0)');
+    g.fillStyle = pg; g.beginPath(); g.arc(cx, cy, 30, 0, Math.PI * 2); g.fill();
+    // a small painted catch-light keeps it alive in dim light (the clearcoat adds the real one)
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.arc(cx - 9, cy + 10, 4.5, 0, Math.PI * 2); g.fill();
   });
+}
+
+/** Anatomy every species shares, painted over its colours: gill cover, lips. */
+function paintAnatomy(g, w, h, sp) {
+  const u = (sp.gill ?? sp.eye.t + 0.11) * w;
+  for (const flip of [false, true]) {
+    g.save();
+    if (flip) { g.translate(0, h); g.scale(1, -1); }
+    const H = h / 2;
+    const arc = (dx, color, lw) => {
+      g.strokeStyle = color; g.lineWidth = lw; g.beginPath();
+      g.moveTo(u + dx, H * 0.1); g.quadraticCurveTo(u + dx + w * 0.045, H * 0.55, u + dx - w * 0.01, H * 0.98); g.stroke();
+    };
+    arc(0, 'rgba(0,0,0,0.22)', 4);
+    arc(4, 'rgba(255,255,255,0.12)', 3);
+    g.restore();
+  }
+  // darker lips at the very nose
+  const lg = g.createLinearGradient(0, 0, w * 0.035, 0);
+  lg.addColorStop(0, 'rgba(20,10,5,0.55)'); lg.addColorStop(1, 'rgba(20,10,5,0)');
+  g.fillStyle = lg; g.fillRect(0, 0, w * 0.035, h);
+}
+
+/**
+ * Skin & fin shading on top of the physical material:
+ *  - rim: water-coloured light wrapping the silhouette (they sit *in* water)
+ *  - wrap: soft terminator, like light scattering just under the skin
+ *  - trans: fins glow when the sun is behind them
+ */
+function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '#ffffff' } = {}) {
+  const prev = material.onBeforeCompile;
+  const skin = (material.userData.skin = { value: new THREE.Vector3(rim, wrap, trans) });
+  material.onBeforeCompile = (shader, r) => {
+    prev?.(shader, r);
+    shader.uniforms.uRimColor = waterUniforms.uRimColor;
+    shader.uniforms.uSkin = skin;
+    shader.uniforms.uTransColor = { value: new THREE.Color(transColor) };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor, uSkin, uTransColor;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      {
+        vec3 V = normalize(vViewPosition);
+        float ndv = abs(dot(normal, V));
+        float fres = pow(1.0 - ndv, 3.0);
+        reflectedLight.indirectDiffuse += uRimColor * fres * uSkin.x * 2.0;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 L = directionalLights[0].direction;
+          float ndl = dot(normal, L);
+          float w = max(0.0, (ndl + 0.5) / 1.5); w *= w;
+          reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * (w - max(ndl, 0.0)) * uSkin.y;
+          float through = max(0.0, -ndl) + pow(max(0.0, dot(V, L)), 4.0) * 0.6;
+          reflectedLight.directDiffuse += diffuseColor.rgb * uTransColor * directionalLights[0].color * through * uSkin.z;
+        #endif
+      }`);
+  };
+  const base = material.customProgramCacheKey?.bind(material);
+  material.customProgramCacheKey = () => 'skin-' + (base ? base() : '');
+  return material;
 }
 
 const texCache = new Map();
 function speciesTextures(sp) {
   if (texCache.has(sp.id)) return texCache.get(sp.id);
-  const body = canvasTexture(1024, 512, (g, w, h) => sp.paintBody(g, w, h));
+  const body = canvasTexture(1024, 512, (g, w, h) => { sp.paintBody(g, w, h); paintAnatomy(g, w, h, sp); });
   const fin = canvasTexture(512, 256, (g, w, h) => sp.paintFin(g, w, h));
   const eye = eyeTexture(sp.eye.iris, sp.eye.ring);
   const rough = sp.paintRough ? canvasTexture(512, 256, (g, w, h) => sp.paintRough(g, w, h), { srgb: false }) : null;
@@ -231,11 +294,12 @@ export class FishModel {
       roughnessMap: tex.rough, metalnessMap: tex.rough,
       clearcoat: sp.clearcoat ?? 0.5, clearcoatRoughness: 0.28,
       iridescence: sp.iridescence ?? 0.2, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520,
-      normalMap: scaleN, normalScale: new THREE.Vector2(0.35, 0.35),
+      normalMap: scaleN, normalScale: new THREE.Vector2(sp.scaleDepth ?? 0.55, sp.scaleDepth ?? 0.55),
       sheen: sp.sheen ?? 0.0, sheenColor: new THREE.Color(sp.sheenColor || '#ffffff'),
     });
     scaleN.repeat.set(sp.scaleRepeat?.[0] ?? 22, sp.scaleRepeat?.[1] ?? 9);
     underwater(bodyMat, { causticAmount: 0.6, sideCaustics: 0.5 });
+    patchSkin(bodyMat, { rim: sp.rim ?? 0.45, wrap: 0.3, trans: 0.06, transColor: sp.glowColor || '#ffb080' });
     patchSwim(bodyMat, this.uniforms, 'body');
     this.body = new THREE.Mesh(buildBodyCached(sp), bodyMat);
     this.body.castShadow = true;
@@ -247,6 +311,7 @@ export class FishModel {
       alphaTest: 0.02, iridescence: sp.finIridescence ?? 0.15, iridescenceIOR: 1.5, clearcoat: 0.2,
     });
     underwater(finMat, { causticAmount: 0.5, sideCaustics: 0.6 });
+    patchSkin(finMat, { rim: 0.3, wrap: 0.5, trans: sp.finGlow ?? 0.9 });
     patchSwim(finMat, this.uniforms, 'fin');
     this.fins = new THREE.Mesh(buildFinsCached(sp), finMat);
     this.fins.castShadow = true;

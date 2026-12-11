@@ -21,7 +21,7 @@ export const swayUniforms = {
   uGlow: { value: 0 },
 };
 
-function fbm3(x, y, z, oct = 4) {
+export function fbm3(x, y, z, oct = 4) {
   let a = 1, f = 1, s = 0, t = 0;
   for (let i = 0; i < oct; i++) { s += a * noise.noise(x * f, y * f, z * f); t += a; a *= 0.5; f *= 2.03; }
   return s / t;
@@ -62,7 +62,7 @@ function colorRock(geo, seed, { moss = 0.35, coralline = 0.4 } = {}) {
 }
 
 let rockMat = null, rockDetail = null;
-function getRockMaterial() {
+export function getRockMaterial() {
   if (rockMat) return rockMat;
   // tiling detail normal, applied tri-planar in world space (rocks have no UVs)
   const size = 256;
@@ -122,7 +122,7 @@ export function makeRockGeometry(seed, detail = 5, { flat = 0.7, rough = 0.38, m
 }
 
 export function buildRock({ seed = 1, scale = 1 }, q) {
-  const geo = makeRockGeometry(seed, q.detail >= 1 ? 5 : 4);
+  const geo = makeRockGeometry(seed, q.detail >= 2 ? 12 : q.detail >= 1 ? 8 : 5);
   const mesh = new THREE.Mesh(geo, getRockMaterial());
   mesh.scale.setScalar(scale * 1.25);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -138,7 +138,7 @@ export function buildRockArch({ scale = 1, rot = 0 }, q) {
     new THREE.Vector3(-1.9, -0.4, 0.2), new THREE.Vector3(-1.7, 1.2, 0), new THREE.Vector3(-0.8, 2.6, -0.2),
     new THREE.Vector3(0.4, 2.8, 0.1), new THREE.Vector3(1.5, 1.8, 0), new THREE.Vector3(1.9, 0.2, -0.1), new THREE.Vector3(2.0, -0.4, 0.1),
   ]);
-  let geo = new THREE.TubeGeometry(curve, 90, 0.85, 28, false);
+  let geo = new THREE.TubeGeometry(curve, q.detail >= 2 ? 140 : 90, 0.85, q.detail >= 2 ? 40 : 28, false);
   geo = cleanGeo(geo);
   const pos = geo.attributes.position;
   // thicken feet, roughen everything
@@ -168,7 +168,7 @@ export function buildRockArch({ scale = 1, rot = 0 }, q) {
   arch.castShadow = arch.receiveShadow = true;
   group.add(arch);
   // back boulder makes it read as a cave
-  const back = new THREE.Mesh(makeRockGeometry(41, q.detail >= 1 ? 5 : 4, { flat: 0.85 }), getRockMaterial());
+  const back = new THREE.Mesh(makeRockGeometry(41, q.detail >= 2 ? 12 : q.detail >= 1 ? 8 : 5, { flat: 0.85 }), getRockMaterial());
   back.scale.set(1.9, 1.7, 1.3); back.position.set(0.1, 0.2, -1.5);
   back.castShadow = back.receiveShadow = true;
   group.add(back);
@@ -229,17 +229,38 @@ export function buildPebbles({ count = 120 }, { W, D, sandHeight }) {
 }
 
 /* ---------------------------------------------------------------- corals */
-function glowMaterial(params, variant) {
+export function glowMaterial(params, variant, { pores = 0, poreScale = 2.6 } = {}) {
   const mat = new THREE.MeshStandardMaterial(params);
-  mat.userData.variant = variant;
+  mat.userData.variant = variant + (pores ? '-p' : '');
+  if (pores) getRockMaterial(); // builds the shared detail texture
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uGlow = swayUniforms.uGlow;
+    if (pores) {
+      // living tissue: fine polyp pits, tri-planar so branches need no UVs
+      shader.uniforms.uDetail = { value: rockDetail };
+      shader.uniforms.uPores = { value: pores };
+      shader.uniforms.uPoreScale = { value: poreScale };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uPores, uPoreScale;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 wn = normalize(vWNormal);
+          vec3 bw = pow(abs(wn), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+          vec3 tx = texture2D(uDetail, vWPos.zy * uPoreScale).xyz * 2.0 - 1.0;
+          vec3 ty = texture2D(uDetail, vWPos.xz * uPoreScale).xyz * 2.0 - 1.0;
+          vec3 tz = texture2D(uDetail, vWPos.xy * uPoreScale).xyz * 2.0 - 1.0;
+          vec3 pert = vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z;
+          normal = normalize((viewMatrix * vec4(normalize(wn + pert * uPores), 0.0)).xyz);
+          float cav = tz.z * bw.z + ty.z * bw.y + tx.z * bw.x;
+          diffuseColor.rgb *= 0.82 + 0.26 * cav;
+        }`);
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aTip;\nvarying float vTip;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTip = aTip;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uGlow;\nvarying float vTip;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.04 + uGlow * 0.55) * pow(vTip, 2.0);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.03 + uGlow * 1.25) * pow(vTip, 3.0);');
   };
   return underwater(mat, { causticAmount: 0.9 });
 }
@@ -261,12 +282,12 @@ function branchCoral({ seed, scale, color, depth = 4, spread = 0.55, branches = 
       const qq = new THREE.Quaternion().setFromUnitVectors(up, d);
       g.applyQuaternion(qq); g.translate(p.x, p.y, p.z);
       const tip = (depth - lvl + (s + 1) / segs) / (depth + 1);
-      const tipAttr = new Float32Array(g.attributes.position.count).fill(THREE.MathUtils.clamp(1 - tip, 0, 1));
+      const tipAttr = new Float32Array(g.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1));
       g.setAttribute('aTip', new THREE.BufferAttribute(tipAttr, 1));
       parts.push(g);
       // joint ball
       const j = new THREE.SphereGeometry(r1 * 1.02, 9, 6); j.translate(p.x + d.x * segL, p.y + d.y * segL, p.z + d.z * segL);
-      j.setAttribute('aTip', new THREE.BufferAttribute(new Float32Array(j.attributes.position.count).fill(THREE.MathUtils.clamp(1 - tip, 0, 1)), 1));
+      j.setAttribute('aTip', new THREE.BufferAttribute(new Float32Array(j.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1)), 1));
       parts.push(j);
       p.addScaledVector(d, segL);
     }
@@ -299,7 +320,7 @@ function branchCoral({ seed, scale, color, depth = 4, spread = 0.55, branches = 
     col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mesh = new THREE.Mesh(geo, glowMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }, 'coral'));
+  const mesh = new THREE.Mesh(geo, glowMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }, 'coral', { pores: 0.8, poreScale: 3.2 }));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.scale.setScalar(scale);
   return mesh;
@@ -359,13 +380,30 @@ export function buildTableCoral(o) {
 }
 
 /* ---------------------------------------------------------------- swaying (anemone, plants) */
-function swayMaterial(params, variant, amp = 1) {
+/**
+ * trans: how much sunlight passes through (leaves glow when lit from behind)
+ */
+export function swayMaterial(params, variant, amp = 1, trans = 0) {
   const mat = new THREE.MeshStandardMaterial(params);
-  mat.userData.variant = variant;
+  mat.userData.variant = variant + (trans > 0 ? '-t' : '');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, swayUniforms);
     shader.uniforms.uTime = waterUniforms.uTime;
     shader.uniforms.uAmp = { value: amp };
+    shader.uniforms.uTrans = { value: trans };
+    if (trans > 0) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uTrans;')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          // thin leaves: light arriving on the far side shines through, warmer and greener
+          float through = max(0.0, -dot(normal, directionalLights[0].direction));
+          float facing = pow(max(0.0, dot(normalize(vViewPosition), directionalLights[0].direction) * -1.0 + 0.6), 2.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * (through * 0.75 + facing * 0.25) * uTrans * vec3(1.0, 1.08, 0.72);
+        }
+        #endif`);
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float aT; attribute float aPhase;
@@ -404,13 +442,13 @@ export function buildAnemone(o) {
   const prof = [];
   for (let i = 0; i <= 9; i++) {
     const t = i / 9;
-    let r = 0.042 * (1 - 0.4 * t);
-    if (t > 0.78) r += Math.sin(((t - 0.78) / 0.22) * Math.PI) * 0.03;
+    let r = 0.06 * (1 - 0.35 * t);
+    if (t > 0.72) r += Math.sin(((t - 0.72) / 0.28) * Math.PI) * 0.035;
     if (i === 9) r = 0.001;
     prof.push(new THREE.Vector2(r, t * 0.9));
   }
-  const tentacle = new THREE.LatheGeometry(prof, 7);
-  const N = 240;
+  const tentacle = new THREE.LatheGeometry(prof, 8);
+  const N = 300;
   const up = new THREE.Vector3(0, 1, 0);
   for (let k = 0; k < N; k++) {
     const g = tentacle.clone();
@@ -462,7 +500,7 @@ export function buildAnemone(o) {
   parts.push(col.toNonIndexed());
   const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, swayMaterial({ vertexColors: true, roughness: 0.4, metalness: 0 }, 'anemone', 0.7));
+  const mesh = new THREE.Mesh(geo, swayMaterial({ vertexColors: true, roughness: 0.32, metalness: 0 }, 'anemone', 0.7, 0.7));
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.scale.setScalar(o.scale * 1.15);
   return { object: mesh, colliders: [], spots: { home: [new THREE.Vector3(0, 0.95 * o.scale, 0)] } };
