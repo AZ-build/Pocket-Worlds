@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import { TubeChain } from '../common/Chain.js';
+
+/**
+ * A drifter: an original, jelly-like moon creature. A glowing bell with two
+ * big dark eyes, a bright core and six trailing tentacles. It swims in soft
+ * pulses, loves light (fingers, spores, the crystal) and its friends: when
+ * two meet they circle each other and their glows fall into step.
+ */
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+const TRAIT_WORDS = { curiosity: ['Cautious', 'Curious'], sociability: ['Loner', 'Social'], boldness: ['Shy', 'Bold'], appetite: ['Picky', 'Hungry'] };
+
+function bellMaterial(color, accent) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uAccent: { value: new THREE.Color(accent) }, uTime: { value: 0 }, uGlow: { value: 1 }, uFlash: { value: 0 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying vec3 vP;
+      void main(){ vUv = uv; vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor, uAccent; uniform float uTime, uGlow, uFlash; varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying vec3 vP;
+      void main(){
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float rim = pow(f, 2.2);
+        float bands = 0.5 + 0.5 * sin(vUv.y * 26.0 - uTime * 2.0);
+        float spots = smoothstep(0.75, 0.95, sin(vUv.x * 50.0) * sin(vUv.y * 30.0));
+        vec3 col = uColor * (0.25 + rim * 1.6) + uAccent * (bands * 0.15 + spots * 0.5) * uGlow;
+        col *= (0.55 + 0.6 * uGlow) * (1.0 + uFlash * 2.0);
+        float a = clamp(0.28 + rim * 0.65 + spots * 0.2, 0.0, 0.95);
+        gl_FragColor = vec4(col * a, a);
+      }`,
+  });
+}
+
+export class Drifter {
+  constructor(world, s, def) {
+    this.world = world;
+    this.id = s.id; this.name = s.name; this.speciesId = 'drifter';
+    this.color = new THREE.Color(def.color); this.accent = new THREE.Color(def.accent);
+    this.traits = s.traits || { curiosity: Math.random(), sociability: 0.4 + Math.random() * 0.6, boldness: Math.random(), appetite: 0.3 + Math.random() * 0.7 };
+    this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
+    this.size = 0.55 + (s.id % 3) * 0.08;
+    this.pickRadius = this.size * 1.6;
+    const b = world.bounds;
+    this.pos = new THREE.Vector3((Math.random() - 0.5) * world.W * 0.5, world.floorY + 3 + Math.random() * 6, -3 - Math.random() * 7);
+    this.vel = new THREE.Vector3();
+    this.heading = new THREE.Vector3(0, 1, 0);
+    this.target = this.pos.clone();
+    this.activity = 'wander'; this.until = 0; this.t = 0;
+    this.pulse = Math.random() * 6; this.glow = 1; this.flash = 0;
+    this.lookAt = null;
+
+    const g = (this.group = new THREE.Group());
+    const r = this.size;
+    this.bellMat = bellMaterial(def.color, def.accent);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), this.bellMat);
+    bell.renderOrder = 8;
+    this.bell = bell;
+    const coreMat = new THREE.MeshBasicMaterial({ color: this.accent.clone().multiplyScalar(2.2) });
+    this.core = new THREE.Mesh(new THREE.SphereGeometry(r * 0.15, 16, 12), coreMat);
+    this.core.position.set(0, r * 0.45, -r * 0.2);
+    this.coreMat = coreMat;
+    const frillMat = new THREE.MeshBasicMaterial({ color: this.color.clone().multiplyScalar(1.4), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+    const frill = new THREE.Mesh(new THREE.TorusGeometry(r * 0.86, r * 0.06, 8, 40), frillMat);
+    frill.rotation.x = Math.PI / 2; frill.position.y = r * 0.24;
+    this.frill = frill;
+    // face: two big glossy eyes on the front of the bell
+    this.face = new THREE.Group();
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#05030c', roughness: 0.1, metalness: 0.2, emissive: '#000000' });
+    const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    this.eyes = [];
+    for (const sx of [-1, 1]) {
+      const e = new THREE.Group();
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(r * 0.18, 16, 12), eyeMat); ball.scale.set(1, 1.2, 0.55); ball.renderOrder = 9;
+      const gl = new THREE.Mesh(new THREE.SphereGeometry(r * 0.05, 8, 6), glintMat); gl.position.set(-r * 0.05, r * 0.08, r * 0.1); gl.renderOrder = 10;
+      e.add(ball, gl);
+      e.position.set(sx * r * 0.32, r * 0.42, r * 0.8);
+      e.lookAt(e.position.clone().multiplyScalar(3));
+      this.face.add(e); this.eyes.push(e);
+    }
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(r * 0.08, r * 0.018, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: '#05030c' }));
+    mouth.position.set(0, r * 0.22, r * 0.88); mouth.renderOrder = 9; mouth.rotation.set(-0.3, 0, Math.PI);
+    this.face.add(mouth);
+    g.add(bell, this.core, frill, this.face);
+
+    // tentacles
+    this.tentMat = new THREE.MeshBasicMaterial({ color: this.color.clone().multiplyScalar(1.1), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.tents = [];
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const len = r * (1.6 + (i % 3) * 0.5);
+      const pts = Array.from({ length: 9 }, () => this.pos.clone());
+      const tube = new TubeChain(9, { radial: 5, radius: (u) => r * 0.06 * (1 - u * 0.8), material: this.tentMat, smooth: 2 });
+      tube.mesh.castShadow = false;
+      this.tents.push({ a, len, pts, tube, ph: Math.random() * 6 });
+    }
+  }
+
+  addTo(parent) { parent.add(this.group); for (const t of this.tents) parent.add(t.tube.mesh); }
+
+  get eye() { return this.world.engine.view.eye; }
+  pickCenter() { return this.group.position; }
+
+  /* ------------------------------------------------------------ choices */
+  _choose() {
+    const w = this.world, T = this.traits, t = this.t;
+    const opts = [['wander', 1.0]];
+    if (w.spores.some((s) => !s.eaten)) opts.push(['feed', 1 + this.hunger * 2 + T.appetite]);
+    opts.push(['rest', 0.3 + (1 - this.energy) * 1.2 + (1 - w.night) * 0.6]);
+    if (t > (this.coolGlass || 0)) opts.push(['glass', 0.25 + T.curiosity * 0.5 + this.trust * 0.5]);
+    if (t > (this.coolSocial || 0)) opts.push(['social', 0.3 + T.sociability * 0.8]);
+    if (t > (this.coolCrystal || 0)) opts.push(['crystal', 0.3]);
+    const pick = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1])[0][0];
+    this.start(pick);
+  }
+
+  start(kind, arg) {
+    const w = this.world, t = this.t, b = w.bounds;
+    this.activity = kind; this.partner = null; this.spot = null;
+    if (kind === 'wander') {
+      this.target.set(b.minX + Math.random() * (b.maxX - b.minX), b.minY + 1 + Math.random() * (b.maxY - b.minY - 2), b.minZ + Math.random() * (b.maxZ - b.minZ));
+      this.until = t + 5 + Math.random() * 6;
+    } else if (kind === 'rest') {
+      const free = w.restSpots.filter((s) => !s.taken);
+      this.spot = free[Math.floor(Math.random() * free.length)] || null;
+      if (this.spot) this.spot.taken = this;
+      this.until = t + 14 + Math.random() * 16;
+    } else if (kind === 'glass') {
+      this.coolGlass = t + 40 + Math.random() * 40;
+      this.target.set(THREE.MathUtils.clamp(this.eye.x * 0.3 + (Math.random() - 0.5) * 2, b.minX + 0.5, b.maxX - 0.5), THREE.MathUtils.clamp(this.eye.y * 0.3 + (Math.random() - 0.5) * 3, b.minY + 2, b.maxY - 2), -1.4);
+      this.until = t + 8 + this.trust * 6;
+    } else if (kind === 'social') {
+      this.coolSocial = t + 30 + Math.random() * 30;
+      const others = w.creatures.filter((c) => c !== this);
+      this.partner = arg || others[Math.floor(Math.random() * others.length)];
+      this.until = t + 10;
+    } else if (kind === 'crystal') {
+      this.coolCrystal = t + 50;
+      this.until = t + 8;
+    } else if (kind === 'feed') {
+      this.until = t + 15;
+    } else if (kind === 'follow') {
+      this.until = t + 999;
+    } else if (kind === 'startle') {
+      this.until = t + 1.5;
+    }
+  }
+
+  onTap(p, strength) {
+    const d = p.distanceTo(this.pos);
+    if (d < 4) {
+      this.flash = 1;
+      if (this.traits.boldness < 0.6 || d < 2) {
+        this.vel.add(_v.subVectors(this.pos, p).normalize().multiplyScalar(3 * strength));
+        if (this.activity === 'rest' && this.spot) { this.spot.taken = null; }
+        this.start('startle');
+      }
+    }
+    this.lookAt = p.clone(); this.lookUntil = this.t + 2;
+  }
+  onPoked() { this.flash = 1.3; this.trust = Math.min(1, this.trust + 0.03); this.world.audio?.voice({ base: 1200 + this.id * 200, slide: 1.3, dur: 0.2, gain: 0.03, type: 'sine' }); this.lookAt = this.eye; this.lookUntil = this.t + 3; this.vel.y += 1.2; }
+  greet() { this.start('glass'); }
+  onFocus() { this.start('glass'); this.until = this.t + 30; }
+  onUnfocus() { this.until = this.t + 1; }
+  energize() { this.flash = 1.6; this.energy = 1; }
+
+  /* ------------------------------------------------------------ frame */
+  update(dt, t) {
+    this.t = t;
+    const w = this.world, b = w.bounds, T = this.traits;
+    this.hunger = Math.min(1, this.hunger + dt / 700);
+    this.energy = this.activity === 'rest' ? Math.min(1, this.energy + dt / 60) : Math.max(0, this.energy - dt / 500);
+    this.flash = Math.max(0, this.flash - dt * 1.5);
+
+    // light is irresistible: a held finger pulls them in
+    if (w.finger.active && w.finger.since > 0.25 && this.activity !== 'follow' && (T.boldness + this.trust > 0.4 || w.finger.since > 2.5)) {
+      if (this.spot) this.spot.taken = null;
+      this.start('follow');
+    }
+    if (this.activity === 'follow' && !w.finger.active) { this.trust = Math.min(1, this.trust + 0.02); this.start('wander'); }
+    if (this.activity !== 'feed' && this.activity !== 'follow' && w.spores.some((s) => !s.eaten) && this.hunger > 0.25 && Math.random() < dt * 0.6) this.start('feed');
+    if (t > this.until) this._choose();
+
+    // where do I want to be?
+    let speed = 0.9, swim = 1;
+    const tgt = _v2;
+    switch (this.activity) {
+      case 'wander': tgt.copy(this.target); if (this.pos.distanceTo(this.target) < 0.8) this.until = Math.min(this.until, t + 1); break;
+      case 'rest': {
+        if (this.spot) { tgt.copy(this.spot.pos).add(_v.set(0, this.size * 0.65, 0)); speed = 0.7; if (this.pos.distanceTo(tgt) < 0.25) { swim = 0.15; } }
+        else tgt.copy(this.pos);
+        break;
+      }
+      case 'glass': tgt.copy(this.target); this.lookAt = this.eye; this.lookUntil = t + 0.5; speed = 1.1; if (this.pos.distanceTo(tgt) < 0.5) swim = 0.35; this.trust = Math.min(1, this.trust + dt * 0.002); break;
+      case 'social': {
+        const p = this.partner;
+        if (!p) { this.until = 0; tgt.copy(this.pos); break; }
+        // circle around a shared centre
+        const mid = _v.addVectors(this.pos, p.pos).multiplyScalar(0.5);
+        const ang = t * 0.9 + (this.id < p.id ? 0 : Math.PI);
+        tgt.set(mid.x + Math.cos(ang) * 0.9, mid.y + Math.sin(t * 0.7) * 0.3, mid.z + Math.sin(ang) * 0.9);
+        this.lookAt = p.pos; this.lookUntil = t + 0.5;
+        if (this.pos.distanceTo(p.pos) < 2) { this.pulse += (p.pulse - this.pulse) * dt * 0.8; this.synced = 1; }
+        break;
+      }
+      case 'crystal': tgt.copy(w.crystalTop).add(_v.set(Math.cos(t * 0.8 + this.id * 2) * 1.2, Math.sin(t * 0.6 + this.id) * 0.4 + 0.4, Math.sin(t * 0.8 + this.id * 2) * 1.2)); break;
+      case 'feed': {
+        let best = null, bd = Infinity;
+        for (const s of w.spores) { if (s.eaten) continue; const d = s.pos.distanceTo(this.pos); if (d < bd) { bd = d; best = s; } }
+        if (!best) { this.until = 0; tgt.copy(this.pos); break; }
+        tgt.copy(best.pos); speed = 1.7;
+        this.lookAt = best.pos; this.lookUntil = t + 0.3;
+        if (bd < this.size * 0.9) { w.eatSpore(best, this); this.hunger = Math.max(0, this.hunger - 0.18); this.flash = 0.8; }
+        break;
+      }
+      case 'follow': {
+        const F = w.finger.pos;
+        const keep = 0.9 + (1 - T.boldness) * (1 - this.trust) * 1.6;
+        const ang = t * 0.7 + this.id * 2.1;
+        tgt.set(F.x + Math.cos(ang) * keep, F.y + Math.sin(ang * 1.3) * keep * 0.5, F.z - 0.6 + Math.sin(ang) * keep * 0.6);
+        this.lookAt = this.eye; this.lookUntil = t + 0.3;
+        speed = 1.6;
+        this.trust = Math.min(1, this.trust + dt * 0.003);
+        break;
+      }
+      case 'startle': tgt.copy(this.pos).addScaledVector(this.vel, 0.5); speed = 2.2; break;
+    }
+    tgt.x = THREE.MathUtils.clamp(tgt.x, b.minX, b.maxX); tgt.y = THREE.MathUtils.clamp(tgt.y, b.minY, b.maxY); tgt.z = THREE.MathUtils.clamp(tgt.z, b.minZ, b.maxZ);
+
+    // swim in pulses: thrust while the bell squeezes
+    this.pulse += dt * (1.6 + speed * 0.9) * (0.4 + swim * 0.6);
+    const squeeze = Math.max(0, Math.sin(this.pulse));
+    const want = _v.subVectors(tgt, this.pos);
+    const dist = want.length();
+    if (dist > 0.01) want.multiplyScalar(1 / dist);
+    this.heading.lerp(want.lengthSq() > 0 ? want : _up, Math.min(1, dt * 1.6)).normalize();
+    const thrust = squeeze * speed * 2.6 * Math.min(1, dist / 1.2) * swim;
+    this.vel.addScaledVector(this.heading, thrust * dt);
+    // keep a polite distance from friends
+    for (const o of w.creatures) {
+      if (o === this) continue;
+      const d = _v.subVectors(this.pos, o.pos); const l = d.length();
+      const min = (this.size + o.size) * 1.1;
+      if (l < min && l > 1e-3) this.vel.addScaledVector(d, ((min - l) / l) * dt * 4);
+    }
+    // gentle buoyancy, drag
+    this.vel.y += Math.sin(t * 0.5 + this.id) * dt * 0.05;
+    this.vel.multiplyScalar(Math.exp(-dt * 1.1));
+    this.pos.addScaledVector(this.vel, dt);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, b.minX, b.maxX); this.pos.y = THREE.MathUtils.clamp(this.pos.y, b.minY, b.maxY); this.pos.z = THREE.MathUtils.clamp(this.pos.z, b.minZ, b.maxZ);
+
+    // pose: bell points along motion, but leans upright when slow; turns its face to what it looks at
+    const sp = this.vel.length();
+    const dir = _v.copy(this.vel).normalize();
+    const upright = THREE.MathUtils.clamp(1 - sp * 0.8, 0.2, 1);
+    const axis = _v.lerpVectors(sp > 0.02 ? dir : _up, _up, upright).normalize();
+    _q.setFromUnitVectors(_up, axis);
+    this.group.quaternion.slerp(_q, Math.min(1, dt * 3));
+    // face yaw toward look target
+    const look = this.lookUntil > t && this.lookAt ? this.lookAt : null;
+    const lp = look ? _v.subVectors(look, this.pos) : _v.copy(this.vel).setY(0).lengthSq() > 0.001 ? _v.copy(this.vel) : null;
+    if (lp) { const yaw = Math.atan2(lp.x, lp.z); let d = yaw - this.face.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.face.rotation.y += d * Math.min(1, dt * 3); this.bell.rotation.y = this.face.rotation.y; }
+
+    // bell squeeze animation + glow
+    const sq = squeeze * 0.16 * (0.3 + swim * 0.7);
+    this.bell.scale.set(1 - sq, 1 + sq * 0.6, 1 - sq);
+    this.frill.scale.setScalar(1 - sq * 1.2);
+    this.group.position.copy(this.pos);
+    const restDim = this.activity === 'rest' && swim < 0.5 ? 0.45 : 1;
+    this.glow += ((w.lighting.glow * restDim + (this.synced ? 0.2 : 0)) - this.glow) * Math.min(1, dt * 1.5);
+    this.synced = 0;
+    const beat = 0.75 + 0.25 * Math.sin(this.pulse);
+    this.bellMat.uniforms.uTime.value = t;
+    this.bellMat.uniforms.uGlow.value = this.glow * beat;
+    this.bellMat.uniforms.uFlash.value = this.flash;
+    this.coreMat.color.copy(this.accent).multiplyScalar((1.2 + this.glow * 1.8 * beat) * (1 + this.flash * 2));
+    // blink
+    if (Math.random() < dt * 0.25) this._blink = 0.15;
+    this._blink = Math.max(0, (this._blink || 0) - dt);
+    for (const e of this.eyes) e.scale.y = this._blink > 0 ? 0.1 : 1;
+
+    this._tentacles(dt, t);
+  }
+
+  _tentacles(dt, t) {
+    const r = this.size;
+    const q = this.group.quaternion;
+    for (const T of this.tents) {
+      const P = T.pts;
+      P[0].set(Math.cos(T.a) * r * 0.62, r * 0.18, Math.sin(T.a) * r * 0.62).applyQuaternion(q).add(this.pos);
+      const seg = T.len / (P.length - 1);
+      const down = _v.set(0, -1, 0).applyQuaternion(q);
+      for (let i = 1; i < P.length; i++) {
+        // each point trails behind, with a lazy wave
+        const w = Math.sin(t * 1.8 + T.ph + i * 0.7) * 0.08 * i;
+        _v2.copy(P[i - 1]).addScaledVector(down, seg).add(_v2.set(0, 0, 0));
+        const target = P[i - 1].clone().addScaledVector(down, seg);
+        target.x += Math.cos(T.a + 1.57) * w; target.z += Math.sin(T.a + 1.57) * w;
+        P[i].lerp(target, Math.min(1, dt * (6 - i * 0.5)));
+        const d = _v2.subVectors(P[i], P[i - 1]); const l = d.length() || 1e-4;
+        P[i].copy(P[i - 1]).addScaledVector(d, seg / l);
+      }
+      T.tube.update(P);
+    }
+  }
+
+  info() {
+    const words = [];
+    for (const [k, [lo, hi]] of Object.entries(TRAIT_WORDS)) { const v = this.traits[k]; if (v >= 0.62) words.push(hi); else if (v <= 0.38) words.push(lo); }
+    if (!words.length) words.push('Easygoing');
+    const moods = { rest: 'Resting on a glow-plant, dimmed right down.', glass: 'Floating right up to the glass to look at you.', social: 'Circling a friend. Their glows are falling into step.', crystal: 'Bathing in the crystal’s hum.', feed: 'Chasing glow-spores.', follow: 'Drawn to your finger’s light.', startle: 'Startled! It’ll calm down.' };
+    return {
+      id: this.id, name: this.name, species: 'Moon drifter', traits: words.slice(0, 4),
+      meters: [{ label: 'Full', value: 1 - this.hunger }, { label: 'Energy', value: this.energy }, { label: 'Trust', value: Math.max(0.03, this.trust) }],
+      mood: moods[this.activity] || 'Drifting around the terrarium.',
+    };
+  }
+  serialize() { return { id: this.id, name: this.name, traits: this.traits, hunger: this.hunger, energy: this.energy, trust: this.trust }; }
+  dispose() { this.group.parent?.remove(this.group); for (const t of this.tents) { t.tube.mesh.parent?.remove(t.tube.mesh); t.tube.geo.dispose(); } if (this.spot) this.spot.taken = null; }
+}
