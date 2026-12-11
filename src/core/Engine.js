@@ -27,6 +27,8 @@ export class Engine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // phones drop the GPU context when they run short of memory: say so instead of going black
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; this.onContextLost?.(); });
     this.scene = new THREE.Scene();
     this.view = new WindowCamera({ height: 16, eyeDistance: 34 });
     this.motion = new DeviceMotion();
@@ -131,6 +133,50 @@ export class Engine {
     this.resize();
   }
 
+  /**
+   * Build a world without freezing the screen: build it, then prepare every
+   * shader in the background (KHR_parallel_shader_compile where the browser
+   * has it) before the first frame. Phones can take many seconds to compile
+   * shaders; doing it here lets the loading bar keep moving instead of the
+   * page sitting black. progress(p, message) is called along the way.
+   */
+  async loadWorld(world, progress = () => {}) {
+    const tick = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    this.paused = true;
+    try {
+      progress(0.08, 'Building the world');
+      await tick();
+      this.world = world;
+      world.attach(this);
+      progress(0.3, 'Growing plants and creatures');
+      await tick();
+      this.resize();
+      world.update?.(0.016, this.time);
+      progress(0.5, 'Preparing light and shadows');
+      await tick();
+      this.view.update();
+      if (this.renderer.compileAsync) {
+        // compile against the same target the frame renders into, so nothing recompiles later
+        const prev = this.renderer.getRenderTarget();
+        if (this.post?.target) this.renderer.setRenderTarget(this.post.target);
+        const done = this.renderer.compileAsync(this.scene, this.view.camera);
+        this.renderer.setRenderTarget(prev);
+        progress(0.55, 'Preparing light and shadows', true);
+        await Promise.race([done, new Promise((r) => setTimeout(r, 60000))]);
+      }
+      progress(0.95, 'Almost there');
+      await tick();
+      // one real frame (also compiles post + shadow shaders) before we reveal
+      if (this.post) this.post.render(this.scene, this.view.camera, this.time, this.view.eye.z);
+      else this.renderer.render(this.scene, this.view.camera);
+      await tick();
+      progress(1, 'Ready');
+    } finally {
+      this.paused = false;
+      this._last = performance.now();
+    }
+  }
+
   start() {
     this.motion.start();
     this._loop();
@@ -150,6 +196,7 @@ export class Engine {
     const d = this.view.eyeDistance;
     this.view.setEyeOffset(this.motion.offset.x * d, this.motion.offset.y * d, this.motion.zScale);
 
+    if (this.paused || this.contextLost) return;
     this.world?.update(dt, this.time);
     if (this.post) this.post.render(this.scene, this.view.camera, this.time, this.view.eye.z);
     else this.renderer.render(this.scene, this.view.camera);

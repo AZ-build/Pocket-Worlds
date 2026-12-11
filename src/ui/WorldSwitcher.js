@@ -8,8 +8,8 @@ import { WORLDS, WORLD_LIST } from '../worlds/index.js';
  * so motion permission, sound and settings carry over.
  */
 export class WorldSwitcher {
-  constructor(shell, engine, settings, onChange) {
-    this.shell = shell; this.engine = engine; this.settings = settings; this.onChange = onChange;
+  constructor(shell, engine, settings, openWorld, onChange, onError) {
+    this.shell = shell; this.engine = engine; this.settings = settings; this.openWorld = openWorld; this.onChange = onChange; this.onError = onError;
     this.busy = false;
     this.fade = document.createElement('div');
     this.fade.className = 'world-fade';
@@ -44,24 +44,25 @@ export class WorldSwitcher {
   async go(id) {
     if (this.busy || !WORLDS[id]) return;
     this.busy = true;
+    this.shell._closeSheets();
     this.fade.classList.add('on');
-    await wait(520);
+    await wait(450);
     try {
       const old = this.engine.world;
+      this.engine.paused = true;
       old?.dispose?.();
       if (old?.audio?.ctx && !old.audio.dispose) { try { old.audio.ctx.close(); } catch { /* ignore */ } }
+      this.engine.world = null;
       clearScene(this.engine);
-      const world = WORLDS[id]();
-      this.engine.setWorld(world);
+      this.fade.classList.remove('on'); // the loading card takes over from here
+      const world = await this.openWorld(id);
       this.current = id;
       this.settings.world = id;
       this.shell.save();
       this.onChange?.(world, id);
-      // let a frame or two render before revealing
-      await wait(160);
     } catch (e) {
       console.error(e);
-      window.__pwShowError?.(String(e.stack || e));
+      this.onError?.(e);
     }
     this.fade.classList.remove('on');
     this.busy = false;

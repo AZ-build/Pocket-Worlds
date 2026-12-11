@@ -1,7 +1,8 @@
 import { Engine } from './core/Engine.js';
 import { Persistence } from './core/Persistence.js';
 import { Shell } from './ui/Shell.js';
-import { WORLDS, DEFAULT_WORLD } from './worlds/index.js';
+import { WORLDS, DEFAULT_WORLD, WORLD_LIST } from './worlds/index.js';
+import { Loader } from './ui/Loader.js';
 import { WorldSwitcher } from './ui/WorldSwitcher.js';
 
 const params = new URLSearchParams(location.search);
@@ -10,41 +11,77 @@ if (params.get('quality')) settings.quality = params.get('quality');
 if (params.get('light')) settings.lighting = params.get('light');
 if (params.has('nointro')) settings.seenIntro = true;
 
-const showError = (msg) => (window.__pwShowError ? window.__pwShowError(msg) : console.error(msg));
+const LOADING_KEY = 'pw-loading';
+const loader = new Loader();
+document.getElementById('boot')?.classList.add('done');
 
-try {
-  const canvas = document.getElementById('world');
-  const engine = new Engine(canvas, settings);
-  engine.renderer.debug.onShaderError = (gl, program, vs, fs) => {
-    const log = (gl.getProgramInfoLog(program) || '') + '\n' + (gl.getShaderInfoLog(vs) || '') + '\n' + (gl.getShaderInfoLog(fs) || '');
-    showError('Shader error:\n' + log.trim().slice(0, 1500));
-  };
-  // ?world= wins, then the last world you visited, then the aquarium
-  const worldId = params.get('world') && WORLDS[params.get('world')] ? params.get('world') : WORLDS[settings.world] ? settings.world : DEFAULT_WORLD;
-  const world = WORLDS[worldId]();
-
-  const shell = new Shell(document.getElementById('ui'), engine, settings);
-  engine.ui = shell;
-  engine.setWorld(world);
-  shell.attachWorld(world);
-  engine.onFirstFrame = () => document.getElementById('boot')?.classList.add('done');
-  engine.start();
-
-  // test hooks (used by automated screenshots; harmless in production)
-  window.__pw = { engine, world, shell };
-
-  const switcher = new WorldSwitcher(shell, engine, settings, (w, id) => {
-    shell.attachWorld(w);
-    window.__pw.world = w;
-    const url = new URL(location.href); url.searchParams.delete('world'); history.replaceState(null, '', url);
-    if (w.config?.arrival) setTimeout(() => shell.hint(w.config.arrival, 4200), 700);
-  });
-  switcher.current = worldId;
-  shell.onWorlds = () => switcher.open();
-  window.__pw.switcher = switcher;
-} catch (e) {
-  showError((e && (e.stack || e.message)) || String(e));
+function failCard(title, err, engine, shell) {
+  const detail = (err && (err.stack || err.message)) || String(err || '');
+  loader.fail(title, (detail ? detail.slice(0, 900) + '\n\n' : '') + navigator.userAgent, [
+    { label: 'Try again', onClick: () => location.reload() },
+    { label: 'Try again, lighter graphics', onClick: () => { settings.quality = engine?.qualityName === 'high' ? 'medium' : 'low'; Persistence.saveSettings(settings); location.reload(); } },
+    { label: 'Go to the aquarium', onClick: () => { settings.world = DEFAULT_WORLD; Persistence.saveSettings(settings); location.href = location.pathname + '?world=' + DEFAULT_WORLD; } },
+  ]);
 }
+
+(async () => {
+  let engine, shell;
+  try {
+    const canvas = document.getElementById('world');
+    engine = new Engine(canvas, settings);
+    engine.renderer.debug.onShaderError = (gl, program, vs, fs) => {
+      const log = (gl.getProgramInfoLog(program) || '') + '\n' + (gl.getShaderInfoLog(vs) || '') + '\n' + (gl.getShaderInfoLog(fs) || '');
+      failCard('A shader failed to build', new Error(log.trim().slice(0, 1500)), engine, shell);
+    };
+    // ?world= wins, then the last world you visited, then the aquarium
+    let worldId = params.get('world') && WORLDS[params.get('world')] ? params.get('world') : WORLDS[settings.world] ? settings.world : DEFAULT_WORLD;
+    // if this world never finished loading last time (e.g. the phone killed the page), open the aquarium instead
+    const stuck = localStorage.getItem(LOADING_KEY);
+    let skipped = null;
+    if (stuck && stuck === worldId && !params.get('world') && worldId !== DEFAULT_WORLD) { skipped = worldId; worldId = DEFAULT_WORLD; localStorage.removeItem(LOADING_KEY); }
+
+    shell = new Shell(document.getElementById('ui'), engine, settings);
+    engine.ui = shell;
+    engine.onFirstFrame = () => document.getElementById('boot')?.classList.add('done');
+    engine.onContextLost = () => failCard('Your phone ran out of graphics memory', new Error('The graphics context was lost. A lighter graphics setting usually fixes this.'), engine, shell);
+    window.__pw = { engine, shell, loader };
+
+    /** build a world behind the loading card; resolves once it is on screen */
+    const openWorld = async (id) => {
+      const meta = WORLD_LIST.find((w) => w.id === id) || { name: 'Pocket Worlds' };
+      loader.show(meta.name);
+      localStorage.setItem(LOADING_KEY, id);
+      const slow = setTimeout(() => loader.set(loader.p, 'Still working. The first visit to a world can take a little while on a phone.'), 15000);
+      let world;
+      try {
+        world = WORLDS[id]();
+        await engine.loadWorld(world, (p, msg, creep) => (creep ? loader.creep(0.92, msg, 25) : loader.set(p, msg)));
+      } finally { clearTimeout(slow); loader.stopCreep(); }
+      shell.attachWorld(world);
+      window.__pw.world = world;
+      loader.hide();
+      setTimeout(() => { if (localStorage.getItem(LOADING_KEY) === id) localStorage.removeItem(LOADING_KEY); }, 5000);
+      return world;
+    };
+
+    engine.start();
+    const switcher = new WorldSwitcher(shell, engine, settings, openWorld, (w) => {
+      const url = new URL(location.href); url.searchParams.delete('world'); history.replaceState(null, '', url);
+      if (w.config?.arrival) setTimeout(() => shell.hint(w.config.arrival, 4200), 700);
+    }, (e) => failCard("That world didn't load", e, engine, shell));
+    switcher.current = worldId;
+    shell.onWorlds = () => switcher.open();
+    window.__pw.switcher = switcher;
+
+    await openWorld(worldId);
+    if (skipped) {
+      const name = WORLD_LIST.find((w) => w.id === skipped)?.name || skipped;
+      setTimeout(() => shell.toast?.(`${name} didn't finish loading last time, so here's the aquarium. Try it again from the globe button.`, 6000), 1200);
+    }
+  } catch (e) {
+    failCard("That world didn't load", e, engine, shell);
+  }
+})();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

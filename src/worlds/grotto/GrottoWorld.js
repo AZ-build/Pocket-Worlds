@@ -185,10 +185,6 @@ export class GrottoWorld extends RoomWorld {
     const step = new THREE.Mesh(rockGeometry(31, { flat: 0.6 }), new THREE.MeshStandardMaterial({ color: '#7a7468', roughness: 0.9 }));
     step.scale.set(0.9, 0.18, 0.5); step.position.set(P.door.x, f + 0.03, -D + 1.6); step.castShadow = true;
     group.add(step);
-    this.doorLight?.removeFromParent();
-    this.doorLight = new THREE.PointLight('#fff0d0', 0, 7, 1.6);
-    this.doorLight.position.set(P.door.x, f + r, -D + 1.6);
-    group.add(this.doorLight);
   }
 
   _buildRoots(group, W, H, D, f, rnd) {
@@ -313,10 +309,6 @@ export class GrottoWorld extends RoomWorld {
     this.mushLight = new THREE.PointLight('#c88aff', 0, 8, 1.5);
     this.mushLight.position.set(P.mush1.x + 0.4, f + P.mush1.h - 0.4, P.mush1.z + 0.8);
     group.add(this.mushLight);
-    this.mushLight2?.removeFromParent();
-    this.mushLight2 = new THREE.PointLight('#5ae8ff', 0, 6, 1.5);
-    this.mushLight2.position.set(P.mush2.x - 0.3, f + P.mush2.h - 0.4, P.mush2.z + 0.6);
-    group.add(this.mushLight2);
   }
 
   _buildStump(group, P, f, rnd) {
@@ -520,7 +512,7 @@ export class GrottoWorld extends RoomWorld {
       if (g.gill) g.mat.color.copy(g.gill).multiplyScalar((0.3 + L.mush * 1.8) * pulse + kick * 1.5);
       else g.mat.emissiveIntensity = g.base * (0.3 + L.mush * 1.6) * pulse + kick * 0.6;
     }
-    if (this.mushLight) { this.mushLight.intensity = (L.mush * 3 + this.mushTaps[0].kick * 6) * pulse; this.mushLight2.intensity = (L.mush * 2 + this.mushTaps[1].kick * 5) * pulse; }
+    if (this.mushLight) this.mushLight.intensity = (L.mush * 3 + this.mushTaps[0].kick * 6 + this.mushTaps[1].kick * 3) * pulse;
     this.flash.intensity *= Math.exp(-dt * 5);
     this.flies?.update(t); this.spores?.update(t); this.dust?.update(t);
     if (this.flies) this.flies.uniforms.uLight.value = 0.25 + L.night * 0.75;
@@ -530,7 +522,6 @@ export class GrottoWorld extends RoomWorld {
 
   applyLighting(L) {
     if (this.doorMat) this.doorMat.color.copy(L.door);
-    if (this.doorLight) this.doorLight.intensity = L.doorI * 1.6;
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.holeShafts) this.holeShafts.userData.uniforms.uI.value = L.shafts * 0.2;
     if (this.holeMat) this.holeMat.color.copy(L.door);

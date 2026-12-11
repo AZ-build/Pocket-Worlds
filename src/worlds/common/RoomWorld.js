@@ -92,11 +92,31 @@ export class RoomWorld {
   /* ---------------------------------------------------------------- layout */
   onResize(W, H) {
     if (this._lastW && Math.abs(this._lastW - W) < 0.02 && this._lastH === H) return;
+    // phones fire many resizes (toolbars sliding in and out); rebuilding the room is heavy,
+    // so the first build happens now and later ones wait until the size settles
+    clearTimeout(this._resizeT);
+    if (this.layout) { this._resizeT = setTimeout(() => this._rebuild(W, H), 400); return; }
+    this._rebuild(W, H);
+  }
+
+  _rebuild(W, H) {
+    if (this.disposed) return;
     this._lastW = W; this._lastH = H;
     this.W = W; this.H = H;
     if (this.layout) {
       this.root.remove(this.layout);
-      this.layout.traverse((o) => { if (o.isMesh || o.isPoints || o.isInstancedMesh) o.geometry?.dispose(); });
+      const mats = new Set();
+      this.layout.traverse((o) => {
+        if (o.isMesh || o.isPoints || o.isInstancedMesh || o.isLine) {
+          o.geometry?.dispose();
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m);
+        }
+        if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+      });
+      for (const m of mats) {
+        for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
+        m.dispose();
+      }
     }
     this.layout = new THREE.Group();
     this.root.add(this.layout);
@@ -286,6 +306,8 @@ export class RoomWorld {
 
   /** leaving this world: stop sound, save. The switcher clears the scene. */
   dispose() {
+    this.disposed = true;
+    clearTimeout(this._resizeT);
     this.save();
     this.audio?.dispose?.();
     this.envRT?.dispose();
