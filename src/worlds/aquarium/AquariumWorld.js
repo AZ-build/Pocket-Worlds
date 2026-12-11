@@ -3,7 +3,10 @@ import { Persistence } from '../../core/Persistence.js';
 import { haptic } from '../../core/haptics.js';
 import { Caustics, waterUniforms } from './caustics.js';
 import { makeSandHeight, buildSand, buildWalls, buildSurface, buildShafts, buildEdges } from './tank.js';
-import { DECOR_BUILDERS, swayUniforms } from './decor.js';
+import { DECOR_BUILDERS, swayUniforms, getRockMaterial } from './decor.js';
+import { FLORA_BUILDERS, addMoss } from './flora.js';
+
+const BUILDERS = { ...DECOR_BUILDERS, ...FLORA_BUILDERS };
 import { Bubbles, Motes, Food, GlassOverlay } from './particles.js';
 import { FishModel } from './fish/FishModel.js';
 import { SPECIES } from './fish/species.js';
@@ -55,7 +58,15 @@ export class AquariumWorld {
     waterUniforms.uCausticTex.value = this.caustics.texture;
 
     this.wallUniforms = { uTop: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uLight: { value: 1 } };
-    this.surfUniforms = { uColor: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uBright: { value: 1 } };
+    this.surfUniforms = { uColor: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uBright: { value: 1 }, uSky: { value: new THREE.Color() } };
+
+    // the camera look for this world (shared PostFX, see core/PostFX.js)
+    const g = engine.grade;
+    g.contrast = 1.1; g.saturation = 1.14; g.vignette = 0.7; g.aberration = 0.014; g.grain = 0.01;
+    g.vignetteColor.set('#02121c');
+    g.lift.setRGB(0.0, 0.012, 0.02);
+    g.gain.setRGB(1.0, 1.0, 1.0);
+    g.dof.focus = 2; g.dof.range = this.D * 0.75; g.dof.far = 10; g.dof.amount = 0.8;
 
     this.bubbles = new Bubbles(260);
     this.bubbles.onPop = (b) => this.audio.bubble(b.r);
@@ -146,7 +157,14 @@ export class AquariumWorld {
       this.decorGroup = new THREE.Group();
       this.root.add(this.decorGroup);
       this.decor = this.config.decor.filter((d) => d.type !== 'pebbles').map((d) => {
-        const built = DECOR_BUILDERS[d.type](d, this.engine.quality);
+        const built = BUILDERS[d.type](d, this.engine.quality);
+        if (d.moss) {
+          // moss tufts on the upward faces of every rock in this piece
+          let k = 0;
+          built.object.traverse((m) => {
+            if (m.isMesh && m.material === getRockMaterial()) m.add(addMoss(m.geometry, { seed: (d.seed || 1) * 7 + k++, density: d.moss, scale: d.mossScale || 1.25 }));
+          });
+        }
         this.decorGroup.add(built.object);
         return { def: d, ...built };
       });
@@ -273,7 +291,7 @@ export class AquariumWorld {
     this.scene.background.copy(L.fog);
     this.wallUniforms.uTop.value.copy(L.backTop); this.wallUniforms.uBot.value.copy(L.backBot); this.wallUniforms.uFog.value.copy(L.fog);
     this.wallUniforms.uLight.value = L.shafts;
-    this.surfUniforms.uColor.value.copy(L.surface); this.surfUniforms.uDeep.value.copy(L.backTop).multiplyScalar(0.6);
+    this.surfUniforms.uColor.value.copy(L.surface); this.surfUniforms.uDeep.value.copy(L.backTop).multiplyScalar(0.6); this.surfUniforms.uSky.value.copy(L.sky);
     this.surfUniforms.uBright.value = 0.4 + L.caustic * 0.6;
     if (this.shafts) { this.shafts.userData.uniforms.uI.value = L.shafts * 0.55; this.shafts.userData.uniforms.uColor.value.copy(L.surface); }
     waterUniforms.uCausticStrength.value = L.caustic * 1.2;
@@ -325,6 +343,7 @@ export class AquariumWorld {
     }
 
     this.glass.uniforms.uTime.value = t;
+    this.glass.uniforms.uVignette.value = this.engine.post ? 0.12 : 0.55;
     this.glass.uniforms.uEye.value.set(this.engine.motion.offset.x, this.engine.motion.offset.y);
 
     this.saveTimer += dt;
