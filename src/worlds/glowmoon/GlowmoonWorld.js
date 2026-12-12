@@ -306,17 +306,21 @@ export class GlowmoonWorld extends RoomWorld {
       const br = 0.22 + rnd() * 0.12;
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(br, 20, 14), bm);
       const top = curve.getPoint(1);
+      // the bulb, its heart, halo and cap ride together on the swaying stem tip (moved in tick with the stem's own wind formula)
+      const head = new THREE.Group(); head.position.copy(top); group.add(head);
+      const top0 = top.clone(); top.set(0, 0, 0);
       bulb.position.copy(top); bulb.scale.y = 1.3; bulb.renderOrder = 3;
-      group.add(bulb);
+      head.add(bulb);
       // the glowing heart inside the bulb, and a soft halo around it
       const core = new THREE.Mesh(new THREE.SphereGeometry(br * 0.42, 12, 8), new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.5).multiplyScalar(2.5), toneMapped: false }));
-      core.position.copy(top); core.position.y -= br * 0.15; group.add(core);
-      const halo = new THREE.Sprite(this.haloMat(col)); halo.scale.setScalar(br * 7); halo.position.copy(top); halo.renderOrder = 4; group.add(halo);
+      core.position.copy(top); core.position.y -= br * 0.15; head.add(core);
+      const halo = new THREE.Sprite(this.haloMat(col)); halo.scale.setScalar(br * 7); halo.position.copy(top); halo.renderOrder = 4; head.add(halo);
       // a curled cap leaf over the bulb
       const capL = new THREE.Mesh(new THREE.SphereGeometry(br * 1.15, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), stemMat);
-      capL.position.copy(top); capL.position.y += br * 0.55; group.add(capL);
+      capL.position.copy(top); capL.position.y += br * 0.55; head.add(capL);
+      top.copy(top0);
       (this.bulbPerchList || (this.bulbPerchList = [])).push(top.clone().add(new THREE.Vector3(0, br * 1.25, 0)));
-      this.bulbs.push({ mat: bm, halo: halo.material, core: core.material, col, ph: rnd() * 6, base: 1.6 + rnd() });
+      this.bulbs.push({ mat: bm, halo: halo.material, core: core.material, col, ph: rnd() * 6, base: 1.6 + rnd(), head, top: top0 });
       if (h > 4.5) this.restSpots.push({ pos: top.clone().add(new THREE.Vector3(0, 0.25, 0)) });
     });
     // glowing fiddleheads: tapered stems that rise and curl into a tight spiral, in little clumps
@@ -455,6 +459,11 @@ export class GlowmoonWorld extends RoomWorld {
       b.mat.emissiveIntensity = k * 0.35;
       b.halo.opacity = Math.min(1, 0.18 + k * 0.22);
       b.core.color.copy(b.col).lerp(_white, 0.5).multiplyScalar(0.6 + k * 1.1);
+      if (b.head) { // same displacement the stem's sway shader gives its tip (bend 1, amount 0.8, freq 0.6)
+        const S = this.sway, ut = S.uTime.value, ph = b.top.x * 0.7 + b.top.z * 0.45;
+        const sw = Math.sin(ut * 1.3 * 0.6 + ph) * 0.6 + Math.sin(ut * 2.7 * 0.6 + ph * 1.9) * 0.25;
+        b.head.position.set(b.top.x + S.uWind.value.x * (sw + 0.4) * (1 + S.uGust.value) * 0.8, b.top.y, b.top.z + S.uWind.value.y * sw * 0.8);
+      }
     }
     this.veinMat.emissiveIntensity = (0.6 + Math.sin(t * 0.6) * 0.25) * L.veins;
     if (this.poolU) {
