@@ -125,6 +125,7 @@ export class GlowmoonWorld extends RoomWorld {
     wg.globalAlpha = 0.35; wg.drawImage(rock.map.image, 0, 0, 512, 512);
     wg.globalAlpha = 1; wg.globalCompositeOperation = 'lighter'; wg.drawImage(veinC, 0, 0, 512, 512);
     const wallGlow = toTex(wc);
+    this.wallT = { value: 0 };
     for (const s of [-1, 1]) {
       const g = new THREE.PlaneGeometry(D, H, 30, 40);
       const p = g.attributes.position;
@@ -133,6 +134,14 @@ export class GlowmoonWorld extends RoomWorld {
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.7, color: new THREE.Color('#c8c0ff').multiplyScalar(1.6), emissiveMap: wallGlow, emissive: '#9a7aff', emissiveIntensity: 0.8 }));
       m.rotation.y = -s * Math.PI / 2; m.position.set(s * W / 2, 0, -D / 2); m.userData.noShadow = true;
       m.material.side = THREE.DoubleSide;
+      // light slowly travels along the veins in soft waves, like sap through the rock
+      m.material.onBeforeCompile = (sh) => {
+        sh.uniforms.uWallT = this.wallT;
+        sh.fragmentShader = 'uniform float uWallT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          { vec2 q = vEmissiveMapUv; float w = sin(uWallT * 0.7 - q.y * 9.0 + q.x * 4.0 + sin(q.x * 13.0) * 0.8);
+            totalEmissiveRadiance *= 0.65 + 0.7 * smoothstep(-0.2, 1.0, w); }`);
+      };
       group.add(m);
     }
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: '#08061a' }));
@@ -477,6 +486,7 @@ export class GlowmoonWorld extends RoomWorld {
   resetExtra() { for (const c of this.creatures) c.dispose(); for (const s of this.spores) this.root.remove(s.mesh); this.spores = []; }
 
   tick(dt, t) {
+    if (this.wallT) this.wallT.value = t;
     // each drifter throws a soft pool of its own colour on the garden floor, brighter the lower it floats
     if (!this._glowTex) {
       const c = canvas(64, 64), g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
