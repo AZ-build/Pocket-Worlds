@@ -491,7 +491,7 @@ export class GrottoWorld extends RoomWorld {
 
   _mushroom(capR, h, color, glow, rnd) {
     const g = new THREE.Group();
-    const stemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#f2e8d6').offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.06), map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, bumpScale: 1.6, roughness: 0.78, emissive: glow, emissiveIntensity: 0 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#f2e8d6').offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.06), map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, emissiveMap: mushroomTextures().stem, bumpScale: 1.6, roughness: 0.78, emissive: glow, emissiveIntensity: 0 });
     const pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08), u * h)); }
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
@@ -540,7 +540,7 @@ export class GrottoWorld extends RoomWorld {
       s.position.set(cap.position.x + Math.sin(el) * Math.cos(a) * capR * 0.98, cap.position.y + Math.cos(el) * capR * 0.54, Math.sin(el) * Math.sin(a) * capR * 0.98);
       s.scale.y = 0.4; s.lookAt(cap.position); g.add(s);
     }
-    this.glowMats.push({ mat: capMat, base: 0.4 }, { mat: stemMat, base: 0.15 }, { mat: gillMat, gill: new THREE.Color(glow) });
+    this.glowMats.push({ mat: capMat, base: 0.4 }, { mat: stemMat, base: 0.07 }, { mat: gillMat, gill: new THREE.Color(glow) });
     g.userData.capY = h;
     return bakeGroup(g);
   }
