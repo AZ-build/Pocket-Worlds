@@ -641,6 +641,7 @@ export class GlowmoonWorld extends RoomWorld {
   }
 
   _splash(p, k) {
+    if (this.crab && k >= 1 && p.distanceTo(this.crab.pos) < 3.5) this.crab.hide = 1; // the plop sends the crab into its shell
     const [u, v] = this._poolUV(p.x, p.z); this.poolU.uDrip.value.set(u, v, this.poolU.uTime.value);
     this._nextDrip = Math.max(this._nextDrip || 0, this.poolU.uTime.value + 3);
     for (let i = 0; i < 10 * k; i++) { const a = Math.random() * Math.PI * 2, s = 0.4 + Math.random() * 0.5; this.sparks.spawn(p, _v.set(Math.cos(a) * s * 0.5, 1 + Math.random() * 0.8, Math.sin(a) * s * 0.5), { life: 0.7, size: 0.06, color: '#aaf6ff', alpha: 0.9, drag: 0.5, gravity: 4 }); }
