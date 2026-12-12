@@ -542,7 +542,7 @@ export class GrottoWorld extends RoomWorld {
     group.add(door);
     // thick bark rim around the opening
     const bark = barkTextures();
-    const rimMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: '#8a7a64', roughness: 0.95 });
+    const rimMat = (this.rimMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: new THREE.Color('#8a7a64').multiplyScalar(2.4), roughness: 0.95, emissiveMap: bark.map, emissive: '#d8c8a0', emissiveIntensity: 0 })); /* bark map is very dark in linear space */
     const pts = [];
     for (let i = 0; i <= 40; i++) { const a = Math.PI * (i / 40); pts.push(new THREE.Vector3(P.door.x + Math.cos(a) * r, f + r * 0.6 + Math.sin(a) * r, -D + 1.0)); }
     pts.unshift(new THREE.Vector3(P.door.x + r, f - 0.1, -D + 1.0)); pts.push(new THREE.Vector3(P.door.x - r, f - 0.1, -D + 1.0));
@@ -1144,6 +1144,7 @@ export class GrottoWorld extends RoomWorld {
 
   tick(dt, t) {
     if (this._bubbleT) this._bubbleT.value = t;
+    if (this.rimMat) this.rimMat.emissiveIntensity = 0.3 + 1.7 * (1 - (this.lighting?.night || 0)); /* daylight from the doorway catches the bark rim */
     this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
     eyeshine(this.pip?.rig, this.engine.view.camera.position, this.lighting?.night || 0, dt, { glow: '#b8ff70', gain: 1.6 }); // foxes' eyes glow green-gold in the dark
