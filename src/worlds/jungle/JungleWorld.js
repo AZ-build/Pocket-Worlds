@@ -471,7 +471,9 @@ export class JungleWorld extends RoomWorld {
     for (const s of [-1, 1]) {
       const pts = [];
       for (let k = 0; k <= 8; k++) { const y = (k / 8) * (len + 0.12) - 0.06; pts.push(new THREE.Vector3(railX(s, y), y, railZ(s, y))); }
-      const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.055, 8, false), mat);
+      const rg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.055, 8, false);
+      { const uv = rg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (len / 0.5)); } /* bark grain tiles up the rail */
+      const rail = new THREE.Mesh(rg, mat);
       lad.add(rail);
       // a stub where a side twig was cut off
       const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.12, 6), mat);
