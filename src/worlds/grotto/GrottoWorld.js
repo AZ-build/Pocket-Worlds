@@ -559,7 +559,9 @@ export class GrottoWorld extends RoomWorld {
     const pts = [];
     for (let i = 0; i <= 40; i++) { const a = Math.PI * (i / 40); pts.push(new THREE.Vector3(P.door.x + Math.cos(a) * r, f + r * 0.6 + Math.sin(a) * r, -D + 1.0)); }
     pts.unshift(new THREE.Vector3(P.door.x + r, f - 0.1, -D + 1.0)); pts.push(new THREE.Vector3(P.door.x - r, f - 0.1, -D + 1.0));
-    const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.32, 10, false), rimMat);
+    const rimCurve = new THREE.CatmullRomCurve3(pts), rimG = new THREE.TubeGeometry(rimCurve, 60, 0.32, 10, false);
+    { const uv = rimG.attributes.uv, k = rimCurve.getLength() / 1.4; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k); } /* bark tiles round the rim instead of smearing */
+    const rim = new THREE.Mesh(rimG, rimMat);
     rim.castShadow = true; group.add(rim);
     // the tunnel walls from the rim back to the bark wall (hides the gap)
     const tunnel = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.0, bevelEnabled: false, curveSegments: 24 }), new THREE.MeshStandardMaterial({ map: bark.map, color: '#5a4a3a', roughness: 1, side: THREE.BackSide }));
@@ -842,7 +844,9 @@ export class GrottoWorld extends RoomWorld {
     // a curled root post with a glass jar hanging from it, full of moonlight
     const bark = barkTextures();
     const post = [new THREE.Vector3(P.lantern.x - 0.35, f - 0.1, P.lantern.z), new THREE.Vector3(P.lantern.x - 0.4, f + 1.2, P.lantern.z), new THREE.Vector3(P.lantern.x - 0.3, f + 2.3, P.lantern.z), new THREE.Vector3(P.lantern.x + 0.05, f + 2.55, P.lantern.z), new THREE.Vector3(P.lantern.x + 0.15, f + 2.35, P.lantern.z)];
-    const pm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(post), 30, 0.08, 8), new THREE.MeshStandardMaterial({ map: bark.map, color: new THREE.Color('#8a7460').multiplyScalar(2.2), roughness: 0.9, emissive: '#4a3a2c' }));
+    const postCurve = new THREE.CatmullRomCurve3(post), postG = new THREE.TubeGeometry(postCurve, 30, 0.08, 8);
+    { const uv = postG.attributes.uv, k = postCurve.getLength() / 0.6; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k); }
+    const pm = new THREE.Mesh(postG, new THREE.MeshStandardMaterial({ map: bark.map, color: new THREE.Color('#8a7460').multiplyScalar(2.2), roughness: 0.9, emissive: '#4a3a2c' }));
     pm.castShadow = true; group.add(pm);
     this.detailMats?.push(pm.material);
     // a few ivy leaves curling up the post
