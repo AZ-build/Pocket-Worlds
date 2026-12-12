@@ -92,15 +92,18 @@ export class GlowmoonWorld extends RoomWorld {
     // floor: dark violet soil threaded with glowing veins
     const n = 512;
     const field = fbmField(n, { octaves: 5, base: 4, seed: 17 });
+    const field2 = fbmField(n, { octaves: 3, base: 6, seed: 23 });
     const veinC = canvas(n, n), soilC = canvas(n, n);
     {
       const g = soilC.getContext('2d'), img = g.createImageData(n, n);
       const gv = veinC.getContext('2d'), iv = gv.createImageData(n, n);
       for (let i = 0; i < n * n; i++) {
         const v = field[i];
-        const vein = Math.max(0, 1 - Math.abs(v - 0.5) * 40);
+        // a soft-edged core plus a faint halo, brightness breaking up along its length so veins read as living light, not drawn lines
+        const dv = v - 0.5, along = 0.55 + 0.45 * field2[i];
+        const vein = (Math.exp(-(dv * 30) * (dv * 30)) + 0.22 * Math.exp(-(dv * 9) * (dv * 9))) * along;
         img.data[i * 4] = 30 + v * 40; img.data[i * 4 + 1] = 22 + v * 30; img.data[i * 4 + 2] = 52 + v * 60; img.data[i * 4 + 3] = 255;
-        iv.data[i * 4] = vein * 80; iv.data[i * 4 + 1] = vein * 240; iv.data[i * 4 + 2] = vein * 255; iv.data[i * 4 + 3] = 255;
+        iv.data[i * 4] = Math.min(255, vein * 80); iv.data[i * 4 + 1] = Math.min(255, vein * 240); iv.data[i * 4 + 2] = Math.min(255, vein * 255); iv.data[i * 4 + 3] = 255;
       }
       g.putImageData(img, 0, 0); gv.putImageData(iv, 0, 0);
     }
