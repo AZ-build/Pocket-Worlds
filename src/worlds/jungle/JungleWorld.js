@@ -283,7 +283,7 @@ export class JungleWorld extends RoomWorld {
     // the hut: plank walls, thatched cone roof, glowing round window
     const hut = new THREE.Group();
     hut.position.copy(P.hut);
-    const walls = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 1.25, 10, 1, true), new THREE.MeshStandardMaterial({ map: planks.map, normalMap: planks.normal, color: '#c9a27a', roughness: 0.85, side: THREE.DoubleSide }));
+    const walls = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 1.25, 10, 1, true), new THREE.MeshStandardMaterial({ map: planks.map, normalMap: planks.normal, color: '#c9a27a', roughness: 0.85, side: THREE.DoubleSide, emissiveMap: planks.map, emissive: '#4a3420' }));
     walls.position.y = 0.62;
     const floorDisk = new THREE.Mesh(new THREE.CircleGeometry(0.75, 10), darkWood); floorDisk.rotation.x = -Math.PI / 2; floorDisk.position.y = 0.02;
     // thatch in three overlapping tiers, each with a ragged, drooping hem, and a bound top knot
