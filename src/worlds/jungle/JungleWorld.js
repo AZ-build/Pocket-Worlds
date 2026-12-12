@@ -292,7 +292,7 @@ export class JungleWorld extends RoomWorld {
       post.castShadow = true;
       group.add(post);
       // rope lashing where the post meets the deck
-      for (let k = 0; k < 3; k++) { const lash = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.022, 5, 16), this.ropeMat || (this.ropeMat = new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 }))); lash.rotation.x = Math.PI / 2 + (k - 1) * 0.12; lash.position.set(P.deck.x + dx, P.deck.y - 0.3 - k * 0.06, P.deck.z + dz); group.add(lash); }
+      for (let k = 0; k < 3; k++) { const lash = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.022, 5, 16), this._rope()); lash.rotation.x = Math.PI / 2 + (k - 1) * 0.12; lash.position.set(P.deck.x + dx, P.deck.y - 0.3 - k * 0.06, P.deck.z + dz); group.add(lash); }
     }
     // railing at the back half, rope rail
     const railPts = [];
@@ -304,7 +304,7 @@ export class JungleWorld extends RoomWorld {
       group.add(post);
       railPts.push(new THREE.Vector3(x, P.deck.y + 0.72 - (i % 2 ? 0.05 : 0), z));
     }
-    const ropeMat = this.ropeMat || new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 });
+    const ropeMat = this._rope();
     this.ropeMat = ropeMat;
     group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 40, 0.03, 5), ropeMat));
 
@@ -402,7 +402,7 @@ export class JungleWorld extends RoomWorld {
     const map = bk.map.clone(); map.needsUpdate = true; map.repeat.set(1, 4);
     const nrm = bk.normal.clone(); nrm.needsUpdate = true; nrm.repeat.set(1, 4);
     const mat = new THREE.MeshStandardMaterial({ map, normalMap: nrm, color: new THREE.Color('#f0cca0').multiplyScalar(2.4), roughness: 0.9, emissiveMap: map, emissive: new THREE.Color('#6a5838') });
-    const rope = this.ropeMat || (this.ropeMat = new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 }));
+    const rope = this._rope();
     const rnd = mulberry32(404);
     const a = P.ladderBottom, b = P.ladderTop.clone().add(new THREE.Vector3(0, 0.45, 0));
     const dir = _v.subVectors(b, a);
@@ -809,6 +809,21 @@ export class JungleWorld extends RoomWorld {
   }
 
   /* ================================================================ frame */
+  /** twisted three-strand rope: diagonal strands with fibre noise, shared by the swing, rails and lashings */
+  _rope() {
+    if (this.ropeMat) return this.ropeMat;
+    const c = canvas(64, 64), g = c.getContext('2d');
+    g.fillStyle = '#9a7a4a'; g.fillRect(0, 0, 64, 64);
+    for (let k = -3; k < 6; k++) {
+      const y0 = k * 21.3;
+      const gr = g.createLinearGradient(0, y0, 0, y0 + 21); gr.addColorStop(0, '#6a4e2a'); gr.addColorStop(0.5, '#d8bc88'); gr.addColorStop(1, '#6a4e2a');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, y0); g.lineTo(64, y0 + 32); g.lineTo(64, y0 + 52); g.lineTo(0, y0 + 20); g.closePath(); g.fill();
+    }
+    for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,240,200' : '60,40,20'},0.15)`; g.fillRect(Math.random() * 64, Math.random() * 64, 3, 1); }
+    const t = toTex(c); t.repeat.set(1, 30);
+    return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
+  }
+
   tick(dt, t) {
     if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
     const L = this.lighting;
