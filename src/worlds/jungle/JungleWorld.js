@@ -885,6 +885,20 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _butterflyVisit(dt, t) {
+    // when Mango sits still for a while, a butterfly may come and rest on his head; it flutters off when he moves
+    const B = this.butterflies, l = this.lemur; if (!B || !l?.rig) return;
+    const hp = this._headPerch || (this._headPerch = new THREE.Vector3());
+    l.rig.head.getWorldPosition(hp); hp.y += 0.3;
+    const still = (l.speed || 0) < 0.08 && l.surface !== 'climb';
+    this._stillT = still ? (this._stillT || 0) + dt : 0;
+    const on = B.list.find((b) => b.perch === hp);
+    if (on && !still) { on.perch = null; on.restT = 10 + Math.random() * 10; }
+    else if (!on && this._stillT > 6 && B.group.visible && Math.random() < dt * 0.03) {
+      const b = B.list.find((b) => !b.perch); if (b) { b.perch = hp; b.rest = 6 + Math.random() * 8; }
+    }
+  }
+
   _buildDragonfly(group) {
     // a dragonfly patrols the pool by day: darts, hovers, darts again; wings a shimmering blur
     const G = new THREE.Group();
@@ -1149,6 +1163,7 @@ export class JungleWorld extends RoomWorld {
     if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
     const L = this.lighting;
     if (this.motes) { this.motes.update(t); this.flies.update(t); }
+    this._butterflyVisit(dt, t);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
     this.fallUniforms.uTime.value = t;
