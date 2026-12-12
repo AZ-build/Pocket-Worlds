@@ -171,7 +171,29 @@ export class Drifter {
     }
   }
 
-  addTo(parent) { parent.add(this.group); for (const t of this.tents) parent.add(t.tube.mesh); }
+  addTo(parent) { parent.add(this.group); parent.add(this._tentMesh()); }
+
+  /** all of a drifter's tentacles in one mesh: one draw call instead of ten; each frame the
+   *  individual tubes are rebuilt as before and their vertices copied in */
+  _tentMesh() {
+    if (this.tentMesh) return this.tentMesh;
+    let nv = 0; const idx = [];
+    for (const t of this.tents) {
+      const g = t.tube.geo; t.off = nv;
+      for (const i of g.index.array) idx.push(i + nv);
+      nv += g.attributes.position.count;
+    }
+    const geo = new THREE.BufferGeometry();
+    const uv = new Float32Array(nv * 2);
+    for (const t of this.tents) uv.set(t.tube.geo.attributes.uv.array, t.off * 2);
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    this.tentMesh = new THREE.Mesh(geo, this.tentMat);
+    this.tentMesh.frustumCulled = false; this.tentMesh.castShadow = true;
+    return this.tentMesh;
+  }
 
   get eye() { return this.world.engine.view.eye; }
   pickCenter() { return this.group.position; }
@@ -459,6 +481,12 @@ export class Drifter {
       }
       T.tube.update(P);
     }
+    const M = this.tentMesh;
+    if (M) {
+      const pos = M.geometry.attributes.position, nor = M.geometry.attributes.normal;
+      for (const T of this.tents) { pos.array.set(T.tube.geo.attributes.position.array, T.off * 3); nor.array.set(T.tube.geo.attributes.normal.array, T.off * 3); }
+      pos.needsUpdate = true; nor.needsUpdate = true;
+    }
   }
 
   info() {
@@ -473,5 +501,5 @@ export class Drifter {
     };
   }
   serialize() { return { id: this.id, name: this.name, traits: this.traits, hunger: this.hunger, energy: this.energy, trust: this.trust }; }
-  dispose() { this.group.parent?.remove(this.group); for (const t of this.tents) { t.tube.mesh.parent?.remove(t.tube.mesh); t.tube.geo.dispose(); } if (this.spot) this.spot.taken = null; }
+  dispose() { this.group.parent?.remove(this.group); this.tentMesh?.parent?.remove(this.tentMesh); this.tentMesh?.geometry.dispose(); for (const t of this.tents) { t.tube.mesh.parent?.remove(t.tube.mesh); t.tube.geo.dispose(); } if (this.spot) this.spot.taken = null; }
 }
