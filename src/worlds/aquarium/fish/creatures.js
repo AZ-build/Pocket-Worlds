@@ -466,7 +466,10 @@ export class School {
 
     const cruise = cfg.cruise * (1 - night * 0.6);
     const scatter = now < this.scatterUntil;
+    // the school surges and glides together, with a ripple from fish to fish
+    this._cyc = (this._cyc ?? Math.random() * 10) + dt * (cfg.pulse ?? 0.9);
     for (const m of this.members) {
+      m._cycle = this._cyc - (m.phase % 1) * 0.12;
       const sep = new THREE.Vector3(), ali = new THREE.Vector3(), coh = new THREE.Vector3();
       let n = 0;
       for (const o of this.members) {
@@ -482,7 +485,7 @@ export class School {
       const des = _desired.set(0, 0, 0);
       if (n) {
         ali.multiplyScalar(1 / n); coh.multiplyScalar(1 / n).sub(m.pos);
-        des.addScaledVector(ali, 0.6).addScaledVector(coh, 0.6 * (night > 0.5 ? 0.4 : 1));
+        des.addScaledVector(ali, 0.85).addScaledVector(coh, 0.55 * (night > 0.5 ? 0.4 : 1));   // polarized: neighbours face the same way
       }
       des.add(sep);
       _a.subVectors(goal, m.pos);
