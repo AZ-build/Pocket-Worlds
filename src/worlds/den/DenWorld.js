@@ -623,7 +623,22 @@ export class DenWorld extends RoomWorld {
       const c = candle(cmat, waxMat, { r: 0.07, h, seed: i + 1 });
       c.position.set(x, y, z); candleG.add(c);
     });
-    this.chandelierSpots.forEach((p, i) => { const c = candle(cmat, waxMat, { r: 0.06, h: 0.25, seed: 20 + i }); c.position.copy(p); this.chandelier.add(c); });
+    { // drip pans under each candle, a pricket spike, and S-scroll ties between the ring and the chains
+      const iron = this.chandelier.children[0].material;
+      const panG = new THREE.LatheGeometry([[0, 0], [0.11, 0.005], [0.13, 0.03], [0.125, 0.045], [0.1, 0.02], [0, 0.02]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
+      const scroll = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0.12, 0.1, 0], [0.05, 0.22, 0], [-0.04, 0.3, 0], [0.02, 0.42, 0]].map((a) => new THREE.Vector3(...a))), 16, 0.012, 4);
+      const parts = [];
+      this.chandelierSpots.forEach((p, i) => {
+        parts.push(panG.clone().translate(p.x, p.y - 0.01, p.z));
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        parts.push(scroll.clone().rotateY(-a).translate(Math.cos(a) * 0.7, 0.02, Math.sin(a) * 0.7));
+      });
+      const bossG = new THREE.SphereGeometry(0.09, 10, 8); bossG.scale(1, 1.4, 1); parts.push(bossG.translate(0, 0.0, 0));
+      const finial = new THREE.ConeGeometry(0.05, 0.3, 8); finial.rotateX(Math.PI); parts.push(finial.translate(0, -0.25, 0));
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const sp = new THREE.CylinderGeometry(0.012, 0.012, 0.7, 4); sp.rotateZ(Math.PI / 2); sp.rotateY(-a); parts.push(sp.translate(Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35)); }
+      this.chandelier.add(new THREE.Mesh(mergeGeometries(parts), iron));
+    }
+    this.chandelierSpots.forEach((p, i) => { const c = candle(cmat, waxMat, { r: 0.06, h: 0.25, seed: 20 + i }); c.position.copy(p); c.position.y += 0.02; this.chandelier.add(c); });
     bakeGroup(this.chandelier);
     if (!this.chandLight) { this.chandLight = new THREE.PointLight('#ffb070', 0, 10, 1.5); this.scene.add(this.chandLight); }
     this.chandLight.position.copy(this.chandelier.position).add(new THREE.Vector3(0, 0.3, 0));

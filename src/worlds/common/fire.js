@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * Procedural flames: crossed vertical cards with a rising noise shader.
@@ -53,13 +54,31 @@ export function flameMesh(mat, w, h, cards = 3, seed = 1) {
 }
 
 /** a candle: wax column, wick and a little flame */
+const _wickMat = new THREE.MeshBasicMaterial({ color: '#1a120c' });
 export function candle(flameMat, waxMat, { r = 0.07, h = 0.35, seed = 1 } = {}) {
   const g = new THREE.Group();
-  const wax = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, h, 12), waxMat);
-  wax.position.y = h / 2; wax.castShadow = true;
+  let rs = seed * 9301 + 49297; const rnd = () => ((rs = (rs * 9301 + 49297) % 233280) / 233280);
+  // melted body: slight flare at the base, soft rim and a dished pool at the top
+  const pts = [[0, 0], [r * 1.06, 0], [r * 1.03, h * 0.15], [r, h * 0.7], [r * 0.99, h - r * 0.35], [r * 0.93, h - r * 0.05], [r * 0.82, h], [r * 0.45, h - r * 0.3], [0, h - r * 0.35]]
+    .map(([x, y]) => new THREE.Vector2(x, y));
+  const geos = [new THREE.LatheGeometry(pts, 14)];
+  // a few wax drips running down from the rim, each a stretched bead with a fat foot
+  const n = 2 + Math.floor(rnd() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2, len = h * (0.2 + rnd() * 0.5);
+    const d = new THREE.CapsuleGeometry(r * 0.16, len, 3, 6);
+    d.translate(0, h - r * 0.1 - len / 2, 0);
+    const foot = new THREE.SphereGeometry(r * 0.24, 6, 5); foot.scale(1, 0.8, 0.7);
+    foot.translate(0, h - r * 0.1 - len, 0);
+    for (const x of [d, foot]) { x.translate(0, 0, r * 0.97); x.rotateY(a); geos.push(x); }
+  }
+  const body = mergeGeometries(geos);
+  const wax = new THREE.Mesh(body, waxMat); wax.castShadow = true;
+  const wick = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.06, r * 0.08, r * 0.7, 4), _wickMat);
+  wick.position.y = h - r * 0.1; wick.rotation.z = (rnd() - 0.5) * 0.4;
   const fl = flameMesh(flameMat, r * 2.2, r * 3.4, 2, seed);
   fl.position.y = h;
-  g.add(wax, fl);
+  g.add(wax, wick, fl);
   g.userData.flameTop = h + r * 1.6;
   return g;
 }
