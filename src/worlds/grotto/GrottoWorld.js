@@ -976,7 +976,7 @@ export class GrottoWorld extends RoomWorld {
     const prg = pg.createRadialGradient(128, 128, 10, 128, 128, 128);
     prg.addColorStop(0, '#081a1c'); prg.addColorStop(0.65, '#12302c'); prg.addColorStop(0.9, '#3a4a30'); prg.addColorStop(1, '#4a4a34');
     pg.fillStyle = prg; pg.fillRect(0, 0, 256, 256);
-    const pondMat = new THREE.MeshPhysicalMaterial({ map: toTex(pc, { repeat: false }), roughness: 0.04, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 });
+    const pondMat = new THREE.MeshPhysicalMaterial({ map: toTex(pc, { repeat: false }), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.8 }); /* glossier water mirrored the grey env and read as stone at this grazing angle */
     const pond = new THREE.Mesh(new THREE.CircleGeometry(P.pondR, 48), pondMat);
     pond.rotation.x = -Math.PI / 2; pond.scale.y = 1.0; pond.position.set(P.pond.x, f + 0.02, P.pond.z);
     group.add(pond);
