@@ -130,11 +130,11 @@ export class DenWorld extends RoomWorld {
     const planks = plankTextures('#6a4a30');
     const ceilMap = planks.map.clone(); ceilMap.needsUpdate = true; ceilMap.repeat.set(W / 3, D / 3);
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: ceilMap, roughness: 0.9, color: '#a08070', emissiveMap: ceilMap, emissive: '#000000' }));
-    this.wallMats.push(ceil.material);
+    this.ceilMat = ceil.material; // lit from below by fire and candles: brighter bounce than the walls (see tick)
     ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H / 2, -D / 2);
     group.add(ceil);
     const beamMat = new THREE.MeshStandardMaterial({ map: planks.map, color: '#8a6040', roughness: 0.85, emissiveMap: planks.map, emissive: '#000000' });
-    this.wallMats.push(beamMat);
+    this.beamMat = beamMat;
     for (const z of [-3, -7.6, -11.5]) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, 0.5), beamMat);
       b.position.set(0, H / 2 - 0.3, z); b.castShadow = true; group.add(b);
@@ -860,6 +860,10 @@ export class DenWorld extends RoomWorld {
     if (this.floorGlowMat) this.floorGlowMat.opacity = (0.18 + this.fire * 0.4) * flick;
     // firelight bouncing around the stone room (a hemisphere light can't do this)
     if (this.wallMats) { const b = (L.bounce ?? 0.15) + this.fire * flick * 0.12; for (const m of this.wallMats) m.emissive.setRGB(1.0, 0.74, 0.52).multiplyScalar(b); }
+    if (this.ceilMat) { // the plank map is very dark in linear space, so the overhead bounce needs a strong multiplier to read
+      const k = ((L.bounce ?? 0.15) * 2.2 + (L.candles ?? 0.5) * 0.25 + this.fire * flick * 0.2) * 3.5;
+      this.ceilMat.emissive.setRGB(1.0, 0.68, 0.42).multiplyScalar(k); this.beamMat?.emissive.setRGB(1.0, 0.68, 0.42).multiplyScalar(k * 0.8);
+    }
     this.candleU.uI.value = 0.85 + Math.sin(t * 9) * 0.05;
     this.flash.intensity *= Math.exp(-dt * 6);
     this.embers?.update(t); this.dust?.update(t);
