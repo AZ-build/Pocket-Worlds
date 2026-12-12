@@ -327,6 +327,20 @@ export class DenWorld extends RoomWorld {
     glow.rotation.x = -Math.PI / 2; glow.position.set(x, f + 0.02, z + 2.3); glow.renderOrder = 1; glow.userData.noShadow = true;
     group.add(glow);
     this.firePos = new THREE.Vector3(x, f + 0.6, z + 0.6);
+    // soot scorch on the flagstones where sparks land, and a scatter of straw blown about the floor
+    { const sc = canvas(128, 128), sx = sc.getContext('2d'), rr = mulberry32(73);
+      for (let i = 0; i < 14; i++) { const cx = 64 + (rr() - 0.5) * 60, cy = 40 + rr() * 50, r = 10 + rr() * 26; const g2 = sx.createRadialGradient(cx, cy, 0, cx, cy, r); g2.addColorStop(0, 'rgba(10,6,4,0.35)'); g2.addColorStop(1, 'rgba(10,6,4,0)'); sx.fillStyle = g2; sx.fillRect(0, 0, 128, 128); }
+      const scorch = new THREE.Mesh(new THREE.PlaneGeometry(fw * 1.5, 1.6), new THREE.MeshBasicMaterial({ map: toTex(sc, { repeat: false }), transparent: true, depthWrite: false, toneMapped: false }));
+      scorch.rotation.x = -Math.PI / 2; scorch.position.set(x, f + 0.145, z + 1.2); scorch.renderOrder = 1; scorch.userData.noShadow = true; group.add(scorch);
+      const strawMat = new THREE.MeshStandardMaterial({ color: '#d8b868', roughness: 0.8, emissive: '#3a2a10' });
+      const n = 46, straw = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 3), strawMat, n);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sv = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        const near = i < 30, px = near ? x + (rr() - 0.5) * 3.2 : (rr() - 0.5) * (this.W - 1), pz = near ? z + 1.6 + rr() * 2.2 : -D + 2 + rr() * (D - 4);
+        e.set(Math.PI / 2, 0, rr() * 6.3); q.setFromEuler(e); v.set(px, f + 0.01, pz); sv.set(1, 0.12 + rr() * 0.22, 1);
+        straw.setMatrixAt(i, m4.compose(v, q, sv));
+      }
+      straw.receiveShadow = true; group.add(straw); }
   }
 
   _buildHoard(group, P, f, rnd) {
