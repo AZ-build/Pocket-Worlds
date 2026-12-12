@@ -154,7 +154,7 @@ function buildDragon(rig) {
       update(spread, t) {
         const flap = rig.flap || 0;
         const f = Math.sin((rig.flapPhase || 0)) * flap;
-        root.rotation.set(0, s * (1 - spread) * 1.2, s * (-0.2 + spread * 0.75 + f * 0.9), 'YXZ');
+        root.rotation.set(0, s * (1 - spread) * 1.55, s * (0.15 + spread * 0.4 + f * 0.9), 'YXZ'); /* folded wings lie back along the spine, tips raised a little, instead of sticking out sideways like spines */
         root.scale.set(0.35 + 0.65 * Math.min(1, spread + flap), 1, 0.6 + 0.4 * Math.min(1, spread + flap));
       },
     });
