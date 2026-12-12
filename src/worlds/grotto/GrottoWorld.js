@@ -27,6 +27,14 @@ function taperedRoot(pts, r0, segments = 24) {
     P.setXYZ(v, c.x + N.getX(v) * r, c.y + N.getY(v) * r, c.z + N.getZ(v) * r);
   }
   geo.computeVertexNormals();
+  // colour along the root: dark weathered bark near the ceiling, paler fibrous middle, a fresh cream tip
+  const col = new Float32Array(P.count * 3), dark = new THREE.Color('#5a4030'), mid = new THREE.Color('#a8865e'), tip = new THREE.Color('#f0e2c4'), c = new THREE.Color();
+  for (let v = 0; v < P.count; v++) {
+    const u = Math.min(1, Math.floor(v / 7) / segments), j = 0.92 + Math.sin(v * 12.9898) * 0.08;
+    if (u < 0.6) c.copy(dark).lerp(mid, u / 0.6); else c.copy(mid).lerp(tip, Math.pow((u - 0.6) / 0.4, 1.5));
+    c.multiplyScalar(j); col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return { geo, curve };
 }
 
@@ -470,8 +478,10 @@ export class GrottoWorld extends RoomWorld {
       const m = new THREE.Mesh(geo, rootMat); m.castShadow = true; group.add(m);
     }
     // thin hanging roots from the ceiling, swaying, some strung with fairy lights
-    const hangMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#9a7a5c', normalMap: barkTextures().normal, roughness: 0.85, emissive: '#4a3424', emissiveIntensity: 0.45 }), this.sway, { amount: 0.8, freq: 0.5, useAttr: true });
+    const hangMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, normalMap: barkTextures().normal, roughness: 0.85, emissive: '#6a5440', emissiveIntensity: 0.5 }), this.sway, { amount: 0.8, freq: 0.5, useAttr: true });
     const fo = new Foliage(this.sway, { seed: 23 });
+    { const prevC = hangMat.onBeforeCompile; hangMat.onBeforeCompile = (sh, r) => { prevC?.(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * 1.6;'); };
+      hangMat.customProgramCacheKey = () => 'hangroot-vc'; }
     const bulbs = [], hangGeos = [], wireGeos = [];
     for (let i = 0; i < 9; i++) {
       const x = (rnd() - 0.5) * (W - 1), z = -2.5 - rnd() * (D - 4), len = 2 + rnd() * 3.5;
