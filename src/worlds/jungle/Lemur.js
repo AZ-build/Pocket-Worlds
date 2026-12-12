@@ -403,7 +403,10 @@ export class Lemur {
         const dx = to.x - this.pos.x, dz = to.z - this.pos.z;
         const dist = Math.hypot(dx, dz);
         step.age = (step.age || 0) + dt;
-        if (dist < 0.08 || step.age > 12) { done = true; break; }
+        /* pinned in place (target just past a wall or the glass): stop rather than walk on the spot */
+        if (step.px !== undefined && Math.hypot(this.pos.x - step.px, this.pos.z - step.pz) < dt * 0.05) step.stuck = (step.stuck || 0) + dt; else step.stuck = 0;
+        step.px = this.pos.x; step.pz = this.pos.z;
+        if (dist < 0.08 || step.age > 12 || step.stuck > 0.9) { done = true; break; }
         let dirx = dx / dist, dirz = dz / dist;
         // steer around obstacles on the floor / deck
         const ball = this.world.ball;

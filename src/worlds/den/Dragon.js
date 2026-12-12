@@ -443,7 +443,10 @@ export class Dragon {
       case 'walk': {
         s.age = (s.age || 0) + dt;
         const dx = s.to.x - this.pos.x, dz = s.to.z - this.pos.z, dist = Math.hypot(dx, dz);
-        if (dist < 0.1 || s.age > 12) { done = true; break; }
+        /* stop when there, or when pinned in place (a target just past a wall or the glass would otherwise mean walking on the spot) */
+        if (s.px !== undefined && Math.hypot(this.pos.x - s.px, this.pos.z - s.pz) < dt * 0.05) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0;
+        s.px = this.pos.x; s.pz = this.pos.z;
+        if (dist < 0.1 || s.age > 12 || s.stuck > 0.6) { done = true; this.speed = 0; break; }
         let ux = dx / dist, uz = dz / dist;
         // walk around the toy too, unless we're going to play with it
         const toy = this.world.yarn, avoid = toy && this.activity !== 'yarn' && toy.pos.y < n.f + 0.8 ? [...n.obstacles, { x: toy.pos.x, z: toy.pos.z, r: 0.25 }] : n.obstacles;
