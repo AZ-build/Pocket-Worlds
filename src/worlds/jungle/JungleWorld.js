@@ -1121,6 +1121,14 @@ export class JungleWorld extends RoomWorld {
       // things stay wet for a while after the shower: glossier and a touch darker, then slowly dry
       R.wet = Math.max(R.k, (R.wet || 0) - dt / 90);
       if (this.wetMats && Math.abs((R.wetShown ?? -1) - R.wet) > 0.01) { R.wetShown = R.wet; for (const [m, r0] of this.wetMats) { m.roughness = r0 - R.wet * 0.5; } }
+      // raindrops splashing on the ground and the deck
+      if (R.k > 0.25) for (let i = 0, n = Math.floor(dt * 14 * R.k + Math.random()); i < n; i++) {
+        const onDeck = Math.random() < 0.25, P = this.places;
+        let x, z, y;
+        if (onDeck) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (P.deckR - 0.2); x = P.deck.x + Math.cos(a) * r; z = P.deck.z + Math.sin(a) * r; y = P.deck.y + 0.08; }
+        else { x = (Math.random() - 0.5) * (this.W - 1.2); z = -1.5 - Math.random() * (this.D - 3.5); y = this.floorAt(x, z) + 0.05; if (Math.hypot(x - P.pool.x, z - P.pool.z) < P.poolR) continue; }
+        for (let k = 0; k < 2; k++) this.sparks.spawn(_v.set(x, y, z), _v2.set((Math.random() - 0.5) * 0.8, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8), { life: 0.3, size: 0.035, color: '#dff2ff', alpha: 0.7, gravity: 6, drag: 0.5 });
+      }
       if (R.k > 0.3 && Math.random() < dt * 6 * R.k) { const P = this.places.pool, a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * this.places.poolR * 0.9; this.addRipple(P.x + Math.cos(a) * rr, P.z + Math.sin(a) * rr); }
     }
     if (this.hangFruit) { // now and then a ripe one lets go by itself (and slowly grows back)
