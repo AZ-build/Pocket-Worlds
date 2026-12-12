@@ -16,7 +16,7 @@ import { Lemur } from './Lemur.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 import { Flutterers, FallingLeaves, headVisit, watchNearby } from '../common/Flutter.js';
 
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q0 = new THREE.Quaternion();
 const _fq = new THREE.Quaternion(), _fm = new THREE.Matrix4(), _fs = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const _moonTint = new THREE.Color('#7fa4e0');
@@ -1196,6 +1196,15 @@ export class JungleWorld extends RoomWorld {
       if (t > S.next && night > 0.6) { S.until = t + 20 + Math.random() * 15; S.next = S.until + 90 + Math.random() * 120; }
       S.k += ((t < S.until ? 1 : 0) - S.k) * Math.min(1, dt * 0.5);
       this.flies.uniforms.uSync.value = S.k;
+    }
+    { // night eyeshine: lemurs' eyes catch the light and glow amber when he looks toward you in the dark
+      const l = this.lemur, m = l?.rig?.eyeMat;
+      if (m) { const night = this.lighting?.night || 0;
+        let k = 0;
+        if (night > 0.3) { l.rig.head.getWorldQuaternion(_q0); _v.set(0, 0, 1).applyQuaternion(_q0); l.rig.head.getWorldPosition(_v2); _v2.subVectors(this.engine.view.camera.position, _v2).normalize(); k = Math.max(0, _v.dot(_v2) - 0.6) / 0.4; }
+        const want = 0.25 + k * k * (night - 0.3) * 6;
+        m.emissiveIntensity += (want - m.emissiveIntensity) * Math.min(1, dt * 4);
+        m.emissive.set(want > 0.5 ? '#ff8a20' : '#5a2a00'); }
     }
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);

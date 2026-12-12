@@ -49,7 +49,7 @@ function buildLemur(rig) {
   const pale = fur('#e4ddd1');
   const dark = fur('#2a2725');
   const black = new THREE.MeshPhysicalMaterial({ color: '#141312', roughness: 0.4, clearcoat: 0.5 });
-  const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ff9b1f', roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a2a00', emissiveIntensity: 0.25 });
+  const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ff9b1f', roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a2a00', emissiveIntensity: 0.25 }); rig.eyeMat = eyeMat;
   const pupilMat = new THREE.MeshBasicMaterial({ color: '#050505' });
   const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   rig.materials = [grey, limbGrey, pale, dark, black, eyeMat, pupilMat, glintMat];
