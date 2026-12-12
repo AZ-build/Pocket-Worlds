@@ -107,6 +107,15 @@ export function rockGeometry(seed = 1, { detail = 3, lumpy = 0.28, flat = 0.4 } 
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
+  return smoothNormals(g);
+}
+
+/** average normals across the duplicated vertices of a non-indexed mesh, so lumpy rocks shade smoothly instead of as flat facets */
+export function smoothNormals(g) {
+  const pos = g.attributes.position, nor = g.attributes.normal, acc = new Map(), key = (i) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+  for (let i = 0; i < pos.count; i++) { const k = key(i); const a = acc.get(k) || [0, 0, 0]; a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i); acc.set(k, a); }
+  for (let i = 0; i < pos.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; nor.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+  nor.needsUpdate = true;
   return g;
 }
 
