@@ -536,7 +536,7 @@ export class GlowmoonWorld extends RoomWorld {
     [[0, 0, 0, 0.11, 0.34], [0.07, -0.03, 0.03, 0.07, 0.22], [-0.07, -0.04, -0.02, 0.06, 0.18]].forEach(([x, y, z, r, h], i) => {
       const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), shellM); c.position.set(x, y + h / 2 - 0.05, z); c.rotation.set((i - 1) * 0.25, i, (i - 1) * -0.35); shell.add(c);
     });
-    C.add(shell);
+    bakeGroup(shell); C.add(shell);
     const torso = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), skin); torso.scale.set(1.25, 0.6, 0.9); torso.position.y = 0.09; body.add(torso);
     const legs = [];
     for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {

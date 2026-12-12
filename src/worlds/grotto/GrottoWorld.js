@@ -1041,7 +1041,7 @@ export class GrottoWorld extends RoomWorld {
     const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.05, 10, 24), shellMat); shell.add(w1);
     const w2 = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.032, 8, 18), shellMat); w2.position.set(0.012, 0.012, 0.035); shell.add(w2);
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), shellMat); tip.position.set(0.018, 0.018, 0.055); shell.add(tip);
-    shell.rotation.y = 0.35; body.add(shell);
+    shell.rotation.y = 0.35; bakeGroup(shell); body.add(shell);
     S.scale.setScalar(1.4); S.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     group.add(S);
     this.snail = { S, body, stalks, y: 2.4, dir: 1, ang: 0, pause: 0, t: 0 };

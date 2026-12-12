@@ -516,6 +516,7 @@ export class DenWorld extends RoomWorld {
     const tc = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.06, -0.14), new THREE.Vector3(0.05, 0.03, -0.25), new THREE.Vector3(-0.04, 0.01, -0.36), new THREE.Vector3(0.02, 0.01, -0.46)]);
     const tail = new THREE.Mesh(new THREE.TubeGeometry(tc, 12, 0.008, 5), pink); M.add(tail);
     M.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    bakeGroup(head);
     M.scale.setScalar(1.5);
     group.add(M);
     this.mouse = { M, head, home: new THREE.Vector3(hx, f, hz - 0.35), door: new THREE.Vector3(hx, f, hz + 0.12), pos: new THREE.Vector3(hx, f, hz - 0.35), state: 'in', wait: 15 + Math.random() * 20, yaw: 0, goal: null };

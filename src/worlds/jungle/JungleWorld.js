@@ -888,7 +888,8 @@ export class JungleWorld extends RoomWorld {
     const F = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), skin); body.scale.set(1, 0.7, 1.25); body.position.set(0, 0.09, -0.02); body.rotation.x = -0.35; F.add(body);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), skin); head.scale.set(1.25, 0.75, 1); head.position.set(0, 0.13, 0.09); F.add(head);
-    const throat = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), belly); throat.position.set(0, 0.075, 0.12); F.add(throat);
+    const throatM = belly.clone(); throatM.userData.noBake = true;
+    const throat = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), throatM); throat.position.set(0, 0.075, 0.12); F.add(throat);
     const eyeM = new THREE.MeshStandardMaterial({ color: '#e04a1a', roughness: 0.1 }), pupM = new THREE.MeshBasicMaterial({ color: '#000' });
     for (const sx of [-1, 1]) {
       const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), eyeM); e.position.set(sx * 0.065, 0.185, 0.1); F.add(e);
@@ -898,6 +899,7 @@ export class JungleWorld extends RoomWorld {
       const toe = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 5), belly); toe.position.set(sx * 0.08, 0.005, 0.14); F.add(toe);
     }
     F.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    bakeGroup(F); // one draw per material; only the throat moves
     F.scale.setScalar(1.7);
     group.add(F);
     const a = Math.PI * 0.62, rr = P.poolR + 0.12;
