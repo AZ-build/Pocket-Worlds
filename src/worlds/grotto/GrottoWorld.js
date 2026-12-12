@@ -585,7 +585,7 @@ export class GrottoWorld extends RoomWorld {
       const a = rnd() * Math.PI * 2, el = 0.25 + rnd() * 0.9;
       const s = new THREE.Mesh(new THREE.SphereGeometry(capR * (0.06 + rnd() * 0.05), 8, 6), spotMat);
       s.position.set(cap.position.x + Math.sin(el) * Math.cos(a) * capR * 0.98, cap.position.y + Math.cos(el) * capR * 0.54, Math.sin(el) * Math.sin(a) * capR * 0.98);
-      s.scale.y = 0.4; s.lookAt(cap.position); g.add(s);
+      s.scale.set(1.25, 1, 0.3); s.lookAt(cap.position); g.add(s); // flattened along the surface normal (lookAt aims local z at the cap centre)
     }
     if (fresh) this.glowMats.push({ mat: capMat, base: 0.4 }, { mat: stemMat, base: 0.07 }, { mat: gillMat, gill: new THREE.Color(glow) });
     if (shared && fresh) Object.assign(shared, { stem: stemMat, cap: capMat, gill: gillMat, spot: spotMat });
