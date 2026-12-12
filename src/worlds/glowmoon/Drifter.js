@@ -465,6 +465,14 @@ export class Drifter {
     this._blink = Math.max(0, (this._blink || 0) - dt);
     for (const e of this.eyes) e.scale.y = this._blink > 0 ? 0.1 : 1;
 
+    // a faint wake of glowing motes shed from the trailing tentacles as it swims
+    const spd = this.vel.length();
+    if (spd > 0.25 && Math.random() < dt * 4 * Math.min(1, spd) * (0.4 + this.glow * 0.6)) {
+      this._hex ??= '#' + this.color.clone().lerp(new THREE.Color('#ffffff'), 0.3).getHexString();
+      const r = this.size;
+      w.sparks.spawn(_v.set(this.pos.x + (Math.random() - 0.5) * r, this.pos.y - r * (0.8 + Math.random()), this.pos.z + (Math.random() - 0.5) * r),
+        _v2.set(-this.vel.x * 0.1, 0.05, -this.vel.z * 0.1), { life: 1.8 + Math.random(), size: 0.05 + Math.random() * 0.03, grow: -0.02, color: this._hex, alpha: 0.8, drag: 0.8 });
+    }
     this._tentacles(dt, t);
   }
 
