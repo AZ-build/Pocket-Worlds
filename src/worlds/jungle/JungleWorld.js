@@ -702,10 +702,24 @@ export class JungleWorld extends RoomWorld {
   _buildBall(group, P) {
     const B = this.ball;
     if (!B.mesh) {
-      const c = canvas(256, 128), g = c.getContext('2d');
+      // a well-loved beach ball: vinyl panels with welded seams, white pole caps, a valve, grass and mud scuffs
+      const c = canvas(512, 256), g = c.getContext('2d'), br = mulberry32(515);
+      const bump = canvas(512, 256), bg = bump.getContext('2d');
+      bg.fillStyle = '#808080'; bg.fillRect(0, 0, 512, 256);
       const cols = ['#e8423b', '#ffd23f', '#2f8fd8', '#ffffff', '#e8423b', '#ffd23f'];
-      cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * 256) / cols.length, 0, 256 / cols.length + 1, 128); });
-      const mat = new THREE.MeshPhysicalMaterial({ map: toTex(c, { repeat: false }), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+      cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * 512) / cols.length, 0, 512 / cols.length + 1, 256); });
+      for (let i = 0; i <= cols.length; i++) {
+        const x = (i * 512) / cols.length;
+        g.fillStyle = 'rgba(60,30,20,0.35)'; g.fillRect(x - 1.5, 0, 3, 256);
+        bg.fillStyle = '#c0c0c0'; bg.fillRect(x - 2.5, 0, 5, 256); bg.fillStyle = '#505050'; bg.fillRect(x - 0.7, 0, 1.4, 256);
+      }
+      // pole caps (lathe v runs pole to pole)
+      for (const y of [0, 256]) { g.fillStyle = '#f4f0e8'; g.fillRect(0, y === 0 ? 0 : 240, 512, 16); bg.fillStyle = '#b0b0b0'; bg.fillRect(0, y === 0 ? 14 : 240, 512, 2); }
+      g.fillStyle = '#e8e4dc'; g.fillRect(250, 3, 12, 6); // valve
+      // scuffs: grass-green smudges and dusty mud on one side
+      for (let i = 0; i < 70; i++) { g.fillStyle = br() < 0.6 ? `rgba(70,110,40,${0.05 + br() * 0.1})` : `rgba(90,70,40,${0.05 + br() * 0.12})`; g.beginPath(); g.ellipse(br() * 512, 128 + (br() - 0.5) * 180, 4 + br() * 16, 2 + br() * 6, br() * 3, 0, 7); g.fill(); }
+      const bt = toTex(bump, { srgb: false, repeat: false });
+      const mat = new THREE.MeshPhysicalMaterial({ map: toTex(c, { repeat: false }), bumpMap: bt, bumpScale: 1.2, roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.18 });
       B.mesh = new THREE.Mesh(new THREE.SphereGeometry(B.r, 28, 20), mat);
       B.mesh.castShadow = true;
       this.root.add(B.mesh);
