@@ -463,8 +463,27 @@ export class DenWorld extends RoomWorld {
     if (!this.chandLight) { this.chandLight = new THREE.PointLight('#ffb070', 0, 10, 1.5); this.scene.add(this.chandLight); }
     this.chandLight.position.copy(this.chandelier.position).add(new THREE.Vector3(0, 0.3, 0));
     // mantel trinkets: a little hourglass and a skull-free bowl of acorns
-    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.32, 14), new THREE.MeshPhysicalMaterial({ color: '#a8d0c0', roughness: 0.1, transparent: true, opacity: 0.5 }));
-    jar.position.set(P.hearth.x + 0.4, this.mantelY + 0.16, this.mantelZ); group.add(jar);
+    {
+      // hourglass: wooden ends and posts, a pinched glass, sand that really runs and flips over
+      const hg = new THREE.Group(), inner = new THREE.Group();
+      const wood = new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: 0.6, map: plankTextures('#7a5030').map });
+      const H2 = 0.17, R = 0.085;
+      for (const y of [-H2 - 0.015, H2 + 0.015]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.03, R + 0.03, 0.03, 16), wood); d.position.y = y; inner.add(d); }
+      for (let i = 0; i < 3; i++) { const a = i * 2.094, p = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, H2 * 2, 6), wood); p.position.set(Math.cos(a) * (R + 0.015), 0, Math.sin(a) * (R + 0.015)); inner.add(p); }
+      const prof = []; for (let i = 0; i <= 20; i++) { const u = i / 20, y = (u - 0.5) * 2 * H2; prof.push(new THREE.Vector2(0.006 + (R - 0.006) * Math.pow(Math.sin(Math.abs(u - 0.5) * Math.PI), 0.55), y)); }
+      const glass = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), new THREE.MeshPhysicalMaterial({ color: '#e8f4ee', roughness: 0.05, transmission: 0, transparent: true, opacity: 0.28, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
+      glass.renderOrder = 3;
+      const sandMat = new THREE.MeshStandardMaterial({ color: '#e0b878', roughness: 0.9, emissive: '#5a3a18', emissiveIntensity: 0.3 });
+      // top sand: a funnel pile hanging in the upper bulb; bottom: a heap growing from the floor of the lower bulb
+      const top = new THREE.Mesh(new THREE.ConeGeometry(R * 0.9, H2 * 0.8, 16, 1, false).rotateX(Math.PI).translate(0, H2 * 0.4, 0), sandMat);
+      top.position.y = 0.01;
+      const bot = new THREE.Mesh(new THREE.ConeGeometry(R * 0.92, H2 * 0.75, 16).translate(0, H2 * 0.375, 0), sandMat);
+      bot.position.y = -H2 + 0.004;
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, H2, 4).translate(0, -H2 / 2, 0), sandMat);
+      inner.add(glass, top, bot, stream);
+      hg.add(inner); hg.position.set(P.hearth.x + 0.4, this.mantelY + H2 + 0.03, this.mantelZ); group.add(hg);
+      this.hourglass = { inner, top, bot, stream, run: 0, flip: 0, dur: 75 };
+    }
     // a stack of split logs by the wall, end grain showing
     const endC = canvas(128, 128); {
       const g = endC.getContext('2d');
@@ -575,6 +594,21 @@ export class DenWorld extends RoomWorld {
 
   tick(dt, t) {
     this.flameU.uTime.value = t; this.candleU.uTime.value = t;
+    const hg = this.hourglass;
+    if (hg) {
+      if (hg.flip > 0) {
+        // someone (no one) turns it over
+        hg.flip = Math.max(0, hg.flip - dt);
+        hg.inner.rotation.z = Math.PI * (1 - hg.flip / 0.8) * (1 - hg.flip / 0.8) * (3 - 2 * (1 - hg.flip / 0.8));
+        if (hg.flip === 0) { hg.inner.rotation.z = 0; hg.run = 0; }
+      } else {
+        hg.run = Math.min(1, hg.run + dt / hg.dur);
+        const a = Math.cbrt(Math.max(0.001, 1 - hg.run)), b = Math.cbrt(Math.max(0.001, hg.run));
+        hg.top.scale.set(a, a, a); hg.bot.scale.set(b, b, b);
+        hg.stream.visible = hg.run < 0.995;
+        if (hg.run >= 1) { hg.flip = 0.8; hg.stream.visible = false; }
+      }
+    }
     this.fire = Math.max(0.12, this.fire - dt / 260);
     const flick = 0.85 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05 + Math.sin(t * 5.1) * 0.06;
     this.flameU.uI.value = this.fire;
