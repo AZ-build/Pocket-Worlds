@@ -600,6 +600,7 @@ export class GlowmoonWorld extends RoomWorld {
       L.a.set(P.x + Math.cos(a0) * r0 * P.r, L.f + 0.03, P.z + Math.sin(a0) * r0 * P.r / 1.15);
       L.b.set(P.x + Math.cos(a1) * r1 * P.r, L.f + 0.03, P.z + Math.sin(a1) * r1 * P.r / 1.15);
       L.dur = 0.8 + Math.random() * 0.3; L.hgt = 0.7 + Math.random() * 0.5; L.t = 0; L.g.visible = true;
+      for (const c of this.creatures || []) if (c.activity !== 'rest' && c.pos && c.pos.distanceTo(L.a) < 7) { c.lookAt = L.g.position; c.lookUntil = c.t + 1.8; }
       this._splash(L.a, 0.6);
     }
     L.t += dt / L.dur;
