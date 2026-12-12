@@ -12,6 +12,17 @@ import { bakeGroup } from '../common/bake.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 
+/** a little round-brilliant cut: flat table, faceted crown and a pointed pavilion (flat-shaded so each facet glints) */
+const _gemGeos = new Map();
+function gemGeometry(r) {
+  const key = Math.round(r * 100);
+  if (_gemGeos.has(key)) return _gemGeos.get(key);
+  const pts = [new THREE.Vector2(0, -r * 0.95), new THREE.Vector2(r, 0), new THREE.Vector2(r * 0.98, r * 0.08), new THREE.Vector2(r * 0.62, r * 0.42), new THREE.Vector2(0, r * 0.42)];
+  const g = new THREE.LatheGeometry(pts, 8).toNonIndexed();
+  g.computeVertexNormals();
+  _gemGeos.set(key, g);
+  return g;
+}
 export class DenWorld extends RoomWorld {
   setup() {
     this.audio = new Ambience({
@@ -327,11 +338,11 @@ export class DenWorld extends RoomWorld {
     }
     // gems, a goblet and a little crown
     const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
-    this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.2, clearcoat: 1 }));
+    this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.28, clearcoat: 1, flatShading: true, ior: 2.4, specularIntensity: 1, sheen: 0.4, sheenColor: new THREE.Color(c) }));
     for (let i = 0; i < 12; i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * P.hoardR * 0.9;
       const hy = Math.sqrt(Math.max(0, 1 - (r / P.hoardR) ** 2)) * P.hoardR * 0.45;
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11 + rnd() * 0.06, 0), this.gemMats[i % gemCols.length]);
+      const gem = new THREE.Mesh(gemGeometry(0.11 + rnd() * 0.06), this.gemMats[i % gemCols.length]);
       gem.position.set(P.hoard.x + Math.cos(a) * r, f + hy + 0.06, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
       group.add(gem);
     }
@@ -356,7 +367,7 @@ export class DenWorld extends RoomWorld {
     const rnd = mulberry32(99);
     for (let i = 0; i < Math.min(this.hoardCount, 40); i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * 0.7;
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), this.gemMats[i % this.gemMats.length]);
+      const gem = new THREE.Mesh(gemGeometry(0.12), this.gemMats[i % this.gemMats.length]);
       gem.position.set(P.hoard.x + Math.cos(a) * r, f + 0.6 + rnd() * 0.1 + i * 0.002, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
       this.pileGroup.add(gem);
     }
@@ -598,7 +609,7 @@ export class DenWorld extends RoomWorld {
       mesh.add(body, stem);
     } else {
       const m = this.gemMats[Math.floor(Math.random() * this.gemMats.length)];
-      mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), Math.random() < 0.4 ? this.goldMat : m);
+      mesh = new THREE.Mesh(gemGeometry(0.15), Math.random() < 0.4 ? this.goldMat : m);
     }
     mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const it = { kind, food: kind === 'chili', mesh, pos: new THREE.Vector3(x, this.H / 2 - 0.6, z), vel: new THREE.Vector3(0, 0, 0), landed: false, held: false, spin: (Math.random() - 0.5) * 8 };
