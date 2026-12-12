@@ -533,7 +533,10 @@ export class GlowmoonWorld extends RoomWorld {
       if (M.t0 >= 0) {
         const k = (t - M.t0) / 0.9;
         if (k > 1) { M.t0 = -1; M.next = t + 12 + Math.random() * 30; this.meteorMat.opacity = 0; }
-        else { this.meteor.position.x = M.from.x + M.dir.x * k * 6; this.meteor.position.y = M.from.y + M.dir.y * k * 6; this.meteor.rotation.z = Math.atan2(M.dir.y, M.dir.x); this.meteorMat.opacity = Math.sin(k * Math.PI) * (this.lighting?.stars ?? 1); }
+        else { this.meteor.position.x = M.from.x + M.dir.x * k * 6; this.meteor.position.y = M.from.y + M.dir.y * k * 6; this.meteor.rotation.z = Math.atan2(M.dir.y, M.dir.x); this.meteorMat.opacity = Math.sin(k * Math.PI) * (this.lighting?.stars ?? 1);
+          // the drifters all turn to watch it go by, with a little glow of delight
+          for (const c of this.creatures || []) { if (c.activity === 'rest' || c.activity === 'follow') continue; c.lookAt = this.meteor.position; c.lookUntil = c.t + 1.2; if (k < 0.05) c.flash = Math.max(c.flash || 0, 0.5); }
+        }
       }
     }
     if (this.wallT) this.wallT.value = t;
