@@ -221,8 +221,16 @@ export class DenWorld extends RoomWorld {
           // snow banked against the bottom of each pane, drifting up into the corners
           float bank = 0.06 + 0.025 * sin(vUv.x * 23.0) + 0.02 * sin(vUv.x * 61.0 + 1.3) + 0.1 * pow(abs(vUv.x - 0.5) * 2.0, 4.0);
           float s = smoothstep(bank + 0.01, bank - 0.01, vUv.y);
-          vec2 fd = (vUv - uFog.xy) * vec2(0.58, 1.0); float fog = exp(-dot(fd, fd) * 90.0) * uFog.z; // breath misting the glass
-          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * (a * 0.7 + s * 0.55) * uI + vec3(0.55, 0.6, 0.65) * fog, 1.0);
+          vec2 fd = (vUv - uFog.xy) * vec2(0.58, 1.0); float fog = exp(-dot(fd, fd) * 90.0) * uFog.z; /* breath misting the glass */
+          /* frost feathers creeping in from the frame: ragged reach, fine needle streaks */
+          vec2 g = vUv * vec2(14.0, 24.0); vec2 gi = floor(g), gf = fract(g); gf = gf * gf * (3.0 - 2.0 * gf);
+          float vn = mix(mix(h(gi), h(gi + vec2(1.0, 0.0)), gf.x), mix(h(gi + vec2(0.0, 1.0)), h(gi + vec2(1.0, 1.0)), gf.x), gf.y);
+          float edge = min(min(vUv.x, 1.0 - vUv.x) * 1.7, vUv.y);
+          float reach = 0.07 + 0.11 * vn;
+          vec2 g2 = vUv * vec2(70.0, 120.0) + vn * 3.0; vec2 i2 = floor(g2), f2 = fract(g2) - 0.5; float hh = h(i2);
+          float needles = 0.35 + 0.65 * smoothstep(0.12, 0.0, abs(f2.x * (hh > 0.5 ? 1.0 : -1.0) - f2.y * 0.9)) * step(0.35, hh);
+          float frost = smoothstep(reach, reach * 0.3, edge) * needles * uI;
+          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * (a * 0.7 + s * 0.55) * uI + vec3(0.55, 0.6, 0.65) * fog + vec3(0.6, 0.7, 0.8) * frost * 0.32, 1.0);
         }`,
     }));
     snow.position.copy(P.window); snow.position.z += 0.04; snow.renderOrder = 1; group.add(snow);
