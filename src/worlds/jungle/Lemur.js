@@ -695,6 +695,7 @@ export class Lemur {
   _handPrint() {
     const hand = this.rig.limbs[Math.random() < 0.5 ? 'fl' : 'fr'].end.getWorldPosition(_v);
     this.world.glass.tap(hand.x, hand.y, this.world.time, 0.35);
+    this.world.glass.fogAt(hand.x, hand.y, 0.22, -0.9); // a palm print wiped clear in the fog
     haptic(4);
   }
 
