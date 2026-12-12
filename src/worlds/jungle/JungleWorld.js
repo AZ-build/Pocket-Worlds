@@ -10,6 +10,7 @@ import { Ambience } from '../common/Ambience.js';
 import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { bakeGroup } from '../common/bake.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addMossTop } from '../common/detail.js';
 import { Lemur } from './Lemur.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
@@ -328,6 +329,31 @@ export class JungleWorld extends RoomWorld {
     const frame = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 6, 20), darkWood); frame.position.copy(win.position); frame.rotation.y = -0.38;
     const door = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.8), new THREE.MeshStandardMaterial({ color: '#160d07', roughness: 1 }));
     door.position.set(0.34, 0.41, 0.66); door.rotation.y = 0.5;
+    // bamboo-pole walls lashed round the plank core: gaps left for the doorway, short poles under and over the window
+    { const bc = canvas(32, 256), bx = bc.getContext('2d');
+      const gr = bx.createLinearGradient(0, 0, 32, 0); gr.addColorStop(0, '#8a6a34'); gr.addColorStop(0.45, '#e0c078'); gr.addColorStop(1, '#7a5a2a');
+      bx.fillStyle = gr; bx.fillRect(0, 0, 32, 256);
+      for (let y = 0; y < 256; y += 64) { bx.fillStyle = 'rgba(60,40,15,0.75)'; bx.fillRect(0, y + 30, 32, 4); bx.fillStyle = 'rgba(255,240,190,0.35)'; bx.fillRect(0, y + 34, 32, 2); }
+      for (let i = 0; i < 60; i++) { bx.fillStyle = 'rgba(80,55,20,0.18)'; bx.fillRect(Math.random() * 32, Math.random() * 256, 1, 6 + Math.random() * 20); }
+      const bt = toTex(bc); 
+      const bamboo = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.6, emissiveMap: bt, emissive: '#4a3a20' });
+      const geos = [], winA = Math.atan2(0.69, -0.28), doorA = Math.atan2(0.66, 0.34);
+      const N = 30;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2, rr = 0.8;
+        const da = (x) => Math.abs(Math.atan2(Math.sin(a - x), Math.cos(a - x)));
+        if (da(doorA) < 0.36) continue;
+        const spans = da(winA) < 0.3 ? [[0, 0.55], [1.02, 1.3]] : [[0, 1.3]];
+        for (const [y0, y1] of spans) { const g = new THREE.CylinderGeometry(0.045, 0.05, y1 - y0, 7, 1); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * (y1 - y0) * 1.3 + i * 0.37); g.translate(Math.cos(a) * rr, (y0 + y1) / 2, Math.sin(a) * rr); geos.push(g); }
+      }
+      // two lashing bands of rope
+      for (const y of [0.3, 1.05]) { const t = new THREE.TorusGeometry(0.84, 0.018, 4, 40); t.rotateX(Math.PI / 2); t.translate(0, y, 0); t.deleteAttribute('uv'); t.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(t.attributes.position.count * 2), 2)); geos.push(t); }
+      const poles = new THREE.Mesh(mergeGeometries(geos), bamboo); hut.add(poles); }
+    // window: cross mullions and a warm sill
+    { const mull = new THREE.Group(); mull.position.copy(win.position); mull.rotation.y = -0.38;
+      for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.03), darkWood); b.rotation.z = r; b.position.z = 0.01; mull.add(b); }
+      win.position.z += 0.1; frame.position.z += 0.1; mull.position.z += 0.1; win.position.x -= 0.04; frame.position.x -= 0.04; mull.position.x -= 0.04;
+      hut.add(mull); }
     hut.add(walls, floorDisk, roof, win, frame, door, band);
     hut.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     group.add(hut);
