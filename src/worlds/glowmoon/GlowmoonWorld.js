@@ -470,6 +470,24 @@ export class GlowmoonWorld extends RoomWorld {
   resetExtra() { for (const c of this.creatures) c.dispose(); for (const s of this.spores) this.root.remove(s.mesh); this.spores = []; }
 
   tick(dt, t) {
+    // each drifter throws a soft pool of its own colour on the garden floor, brighter the lower it floats
+    if (!this._glowTex) {
+      const c = canvas(64, 64), g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      rg.addColorStop(0, 'rgba(255,255,255,0.9)'); rg.addColorStop(0.4, 'rgba(255,255,255,0.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, 64, 64); this._glowTex = toTex(c, { repeat: false });
+    }
+    for (const c of this.creatures || []) {
+      if (!c.pos) continue;
+      if (!c._pool) {
+        c._pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this._glowTex, color: (c.color || new THREE.Color('#6af')).clone(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+        c._pool.rotation.x = -Math.PI / 2; c._pool.renderOrder = 1; c._pool.userData.noShadow = true; this.root.add(c._pool);
+      }
+      const up = Math.max(0, c.pos.y - this.floorY), k = Math.max(0, 1 - up / 9);
+      c._pool.visible = k > 0.03;
+      c._pool.position.set(c.pos.x, this.floorY + 0.04, c.pos.z);
+      c._pool.scale.setScalar(1.6 + up * 0.35);
+      c._pool.material.opacity = 0.5 * k * (this.lighting?.glow ?? 1);
+    }
     const L = this.lighting;
     this.motes?.update(t);
     this.glowMoths?.update(dt, t);
