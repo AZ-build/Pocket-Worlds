@@ -457,12 +457,23 @@ export class JungleWorld extends RoomWorld {
 
     // ripples spreading from where the water lands, plus a churned bright patch
     const rip = new THREE.Mesh(new THREE.CircleGeometry(pr + 0.02, 48), new THREE.ShaderMaterial({
-      uniforms: { uTime: this.fallUniforms.uTime, uLight: this.fallUniforms.uLight, uHit: { value: new THREE.Vector2(bottom.x - P.pool.x, -(bottom.z + 0.2 - P.pool.z)) }, uR: { value: pr } },
+      uniforms: { uTime: this.fallUniforms.uTime, uLight: this.fallUniforms.uLight, uHit: { value: new THREE.Vector2(bottom.x - P.pool.x, -(bottom.z + 0.2 - P.pool.z)) }, uR: { value: pr },
+        uDrops: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, -99)) } },
       transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: /* glsl */ `
-        uniform float uTime, uLight, uR; uniform vec2 uHit; varying vec2 vP;
+        uniform float uTime, uLight, uR; uniform vec2 uHit; uniform vec3 uDrops[6]; varying vec2 vP;
         void main(){
+          // short-lived rings where something touched the water (a lemur lapping, a tap)
+          float drops = 0.0;
+          for (int i = 0; i < 6; i++) {
+            float age = uTime - uDrops[i].z;
+            if (age < 0.0 || age > 2.2) continue;
+            float dd = length(vP - uDrops[i].xy);
+            float rr = age * 0.55;
+            float fade = (1.0 - age / 2.2); fade *= fade;
+            drops += (smoothstep(0.035, 0.0, abs(dd - rr)) + 0.6 * smoothstep(0.03, 0.0, abs(dd - rr * 0.62))) * fade;
+          }
           float d = length(vP - uHit);
           float rings = 0.0;
           for (int i = 0; i < 4; i++) {
@@ -472,12 +483,13 @@ export class JungleWorld extends RoomWorld {
           }
           float churn = smoothstep(0.75, 0.0, d);
           float edgeFade = smoothstep(uR, uR - 0.25, length(vP));
-          float a = (rings * 0.35 + churn * 0.45) * edgeFade;
+          float a = (rings * 0.35 + churn * 0.45 + drops * 0.55) * edgeFade;
           gl_FragColor = vec4(vec3(0.92, 0.98, 1.0) * uLight * a, a * 0.6);
         }`,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }));
     rip.rotation.x = -Math.PI / 2; rip.position.set(P.pool.x, f - 0.03, P.pool.z); rip.renderOrder = 2;
+    this._drops = rip.material.uniforms.uDrops.value; this._dropI = 0;
     group.add(rip);
     // soft standing mist at the base, two crossed billows that drift
     const mistMat = new THREE.ShaderMaterial({
@@ -821,6 +833,7 @@ export class JungleWorld extends RoomWorld {
     // the pool: splash
     const ph = this.hitY(ray, this.floorY);
     if (ph && Math.hypot(ph.x - this.places.pool.x, ph.z - this.places.pool.z) < this.places.poolR) {
+      this.addRipple(ph.x, ph.z); setTimeout(() => this.addRipple(ph.x + 0.05, ph.z - 0.03), 180);
       for (let i = 0; i < 18; i++) this.puffs.spawn(ph, _v.set((Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2), { life: 0.9, size: 0.12, color: '#e8fbff', alpha: 0.7, gravity: 9, drag: 0.3 });
       this.audio?.whoosh({ freq: 900, dur: 0.35, gain: 0.08 });
       haptic(8);
@@ -833,6 +846,13 @@ export class JungleWorld extends RoomWorld {
       return true;
     }
     return false;
+  }
+
+  /** A ring spreading across the pool from a world-space point. */
+  addRipple(x, z) {
+    if (!this._drops) return;
+    const P = this.places.pool;
+    this._drops[this._dropI++ % this._drops.length].set(x - P.x, -(z - P.z), this.fallUniforms.uTime.value);
   }
 
   serializeExtra() { return {}; }

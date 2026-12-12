@@ -438,6 +438,11 @@ export class Lemur {
           const m = this.rig.head.localToWorld(_v.set(0, -0.05, 0.4));
           this.world.puffs.spawn(m, _v2.set(0, 0.2, 0), { life: 0.8, size: 0.12, grow: 0.6, color: '#e8fbff', alpha: 0.3 });
         }
+        // each lap of the tongue sends a ring across the water
+        if (step.drink && step.el > 0.6) {
+          step.lap = (step.lap || 0) + dt;
+          if (step.lap > 0.55) { step.lap = 0; const m = this.rig.head.localToWorld(_v.set(0, -0.05, 0.42)); this.world.addRipple?.(m.x, m.z); }
+        }
         if (step.pose === 'groom') this.rig.target = { ...LEMUR_POSES.groom, fEL: -2.2 + Math.sin(step.el * 9) * 0.3, headPitch: -1.2 + Math.sin(step.el * 9 + 1) * 0.08 };
         if (step.el > step.dur) done = true;
         break;
