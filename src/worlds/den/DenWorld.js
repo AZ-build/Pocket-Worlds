@@ -193,6 +193,42 @@ export class DenWorld extends RoomWorld {
     banner.geometry.computeVertexNormals();
     banner.position.set(this.places.hearth.x, f + 6.6, -D + 0.84);
     group.add(banner);
+    // woven texture over the banner: fine warp/weft lines plus slub noise, so it reads as cloth up close
+    { const wc = canvas(128, 128), wx = wc.getContext('2d');
+      wx.fillStyle = '#808080'; wx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 128; i += 2) { wx.fillStyle = `rgba(255,255,255,${0.08 + Math.random() * 0.08})`; wx.fillRect(i, 0, 1, 128); wx.fillStyle = `rgba(0,0,0,${0.1 + Math.random() * 0.1})`; wx.fillRect(0, i, 128, 1); }
+      const wt = toTex(wc); wt.repeat.set(6, 12);
+      banner.material.bumpMap = wt; banner.material.bumpScale = 0.6; banner.material.sheen = 0; }
+    // hanging rod with ball finials, cord, and tassels along the hem
+    { const brass = new THREE.MeshStandardMaterial({ color: '#b08a4a', metalness: 0.8, roughness: 0.35 });
+      const parts = [];
+      const rod = new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8); rod.rotateZ(Math.PI / 2); rod.translate(0, 1.13, 0); parts.push(rod);
+      for (const sx of [-1, 1]) { const b = new THREE.SphereGeometry(0.06, 10, 8); b.translate(sx * 0.72, 1.13, 0); parts.push(b); }
+      for (let i = 0; i < 7; i++) { const x = -0.48 + i * 0.16; const t = new THREE.ConeGeometry(0.03, 0.14, 6); t.rotateX(Math.PI); t.translate(x, -1.18, 0.02); parts.push(t); const k = new THREE.SphereGeometry(0.022, 6, 4); k.translate(x, -1.1, 0.02); parts.push(k); }
+      const rm = new THREE.Mesh(mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g)), brass);
+      rm.position.copy(banner.position); group.add(rm);
+      const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.66, 1.13, 0), new THREE.Vector3(0, 1.55, -0.02), new THREE.Vector3(0.66, 1.13, 0)]), 16, 0.012, 4), new THREE.MeshStandardMaterial({ color: '#8a2a20', roughness: 0.8 }));
+      cord.position.copy(banner.position); group.add(cord); }
+    // a woven star-chart roundel high on the back wall: a dragon traced in stars, rings and tick marks
+    { const sc = canvas(512, 512), sx = sc.getContext('2d');
+      const g = sx.createRadialGradient(256, 256, 30, 256, 256, 256); g.addColorStop(0, '#2a2a5a'); g.addColorStop(1, '#141432');
+      sx.fillStyle = g; sx.fillRect(0, 0, 512, 512);
+      sx.strokeStyle = '#d8b060'; sx.lineWidth = 10; sx.beginPath(); sx.arc(256, 256, 238, 0, 7); sx.stroke();
+      sx.lineWidth = 3; sx.beginPath(); sx.arc(256, 256, 214, 0, 7); sx.stroke(); sx.beginPath(); sx.arc(256, 256, 120, 0, 7); sx.globalAlpha = 0.4; sx.stroke(); sx.globalAlpha = 1;
+      for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2, r0 = i % 4 ? 218 : 200; sx.lineWidth = i % 4 ? 2 : 4; sx.beginPath(); sx.moveTo(256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0); sx.lineTo(256 + Math.cos(a) * 234, 256 + Math.sin(a) * 234); sx.stroke(); }
+      const rr = mulberry32(21); sx.fillStyle = '#e8e0ff';
+      for (let i = 0; i < 140; i++) { const a = rr() * 7, r = Math.sqrt(rr()) * 205; sx.globalAlpha = 0.3 + rr() * 0.6; sx.beginPath(); sx.arc(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 0.8 + rr() * 1.6, 0, 7); sx.fill(); }
+      sx.globalAlpha = 1;
+      const drag = [[150, 330], [190, 300], [230, 310], [270, 280], [300, 230], [340, 210], [370, 170], [350, 150], [380, 140], [300, 230], [280, 190], [240, 170], [270, 280], [320, 320], [360, 350]];
+      sx.strokeStyle = 'rgba(232,200,120,0.7)'; sx.lineWidth = 2.5; sx.beginPath(); drag.forEach(([x, y], i) => (i && !(i === 9 || i === 12) ? sx.lineTo(x, y) : sx.moveTo(x, y))); sx.stroke();
+      sx.fillStyle = '#fff4d0'; for (const [x, y] of drag) { sx.beginPath(); sx.arc(x, y, 6, 0, 7); sx.fill(); }
+      sx.fillStyle = '#e8c070'; sx.beginPath(); sx.arc(256, 256, 22, 0, 7); sx.fill();
+      const st = toTex(sc, { repeat: false });
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), new THREE.MeshStandardMaterial({ map: st, roughness: 0.9, emissiveMap: st, emissive: '#6a6080' }));
+      disc.position.set(this.places.hearth.x, f + 9.6, -D + 0.86);
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.04, 6, 48), new THREE.MeshStandardMaterial({ color: '#6a4a2a', roughness: 0.6, metalness: 0.2 }));
+      hoop.position.copy(disc.position); hoop.position.z += 0.01;
+      group.add(disc, hoop); }
     // hanging iron candle ring from the ceiling
     this.chandelier = new THREE.Group();
     const iron = new THREE.MeshStandardMaterial({ color: '#2a2622', metalness: 0.6, roughness: 0.5 });
