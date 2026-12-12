@@ -524,8 +524,10 @@ export class DenWorld extends RoomWorld {
       g.fillStyle = '#e8b44a'; g.beginPath(); g.ellipse(322, 205, 24, 17, 0.5, 0, 7); g.fill();
       g.fillStyle = '#ff7a2a'; g.beginPath(); g.moveTo(205, 120); g.lineTo(230, 95); g.lineTo(245, 125); g.fill(); g.beginPath(); g.moveTo(250, 115); g.lineTo(275, 88); g.lineTo(287, 120); g.fill();
       const tw = Math.min(3.2, (this.W / 2 - P.ledge.x0) * 0.72), th = Math.min(2.2, (P.ledge.y - f0) * 0.75);
-      const geo = new THREE.PlaneGeometry(tw, th, 12, 6), tp = geo.attributes.position;
-      for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), x = tp.getX(i); tp.setZ(i, Math.sin(x * 4.2) * 0.04 * (0.5 - y / th) + (y / th < -0.3 ? 0.02 : 0)); }
+      const geo = new THREE.PlaneGeometry(tw, th, 32, 10), tp = geo.attributes.position;
+      /* hangs in soft folds that deepen toward the hem, with a slight belly so the light rakes across it */
+      for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), x = tp.getX(i), down = 0.5 - y / th;
+        tp.setZ(i, (Math.sin(x * 4.2) * 0.07 + Math.sin(x * 9.1 + 0.7) * 0.025) * (0.25 + down) + Math.sin(down * Math.PI) * 0.05 + (y / th < -0.3 ? 0.02 : 0)); }
       geo.computeVertexNormals();
       const tmat = new THREE.MeshStandardMaterial({ map: toTex(tc, { repeat: false }), roughness: 0.95, side: THREE.DoubleSide, emissiveMap: null });
       const tap = new THREE.Mesh(geo, tmat);
