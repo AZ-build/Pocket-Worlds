@@ -275,6 +275,7 @@ export class Dragon {
     if (cd('hoard')) opts.push(['admire', 0.3 + T.greed * 0.3]);
     if (w.snowU && cd('snowwatch') && this.night < 0.8) opts.push(['snowwatch', 0.3 + T.curiosity * 0.3]); // Cinder: watch the snow from the beam under the window
     if (w.places?.door && w.flies && this.night > 0.4 && this.energy > 0.3 && cd('fireflies')) opts.push(['fireflies', 0.5 + T.playfulness * 0.6]); // Pip: leap at fireflies after dark
+    if (w.mouse && cd('mousehole') && this.night < 0.8 && (w.mouse.state !== 'in' || Math.random() < 0.3)) opts.push(['mousehole', 0.25 + T.curiosity * 0.4]); // Cinder: stake out the mouse hole (it never works)
     if (w._rain?.k > 0.5 && w.places?.door && cd('rainwatch')) opts.push(['rainwatch', 3]); // Pip: watch a shower from the doorway
     opts.push(['explore', 0.55]);
     const scored = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]);
@@ -294,6 +295,12 @@ export class Dragon {
         Pn.push({ type: 'walk', to }, { type: 'pose', pose: 'stand', dur: 0.8 + Math.random(), look: 'around' }, { type: 'pose', pose: 'crouch', dur: 0.35 }, { type: 'hop', alt: 0, h: 0.6 + Math.random() * 0.3, dur: 0.6 });
       }
       Pn.push({ type: 'pose', pose: 'sit', dur: 3, look: 'eye' });
+    } else if (kind === 'mousehole') {
+      this.cool.mousehole = t + 150 + Math.random() * 90;
+      const h = w.mouse.door, spot = new THREE.Vector3(h.x - 0.2, n.f, h.z + 1.25);
+      Pn.push(...this._down(), { type: 'walk', to: spot }, { type: 'face', target: new THREE.Vector3(h.x, n.f, h.z) },
+        { type: 'pose', pose: 'crouch', dur: 9 + Math.random() * 6, look: 'none' }, { type: 'pose', pose: 'pounce', dur: 0.35, look: 'none' }, { type: 'pose', pose: 'crouch', dur: 0.6, look: 'none' },
+        { type: 'pose', pose: 'sit', dur: 2.5, look: 'eye' });
     } else if (kind === 'rainwatch') {
       this.cool.rainwatch = t + 90;
       const d = w.places.door, spot = new THREE.Vector3(d.x + (Math.random() - 0.5) * 0.6, n.f, d.z + 2.4);
@@ -703,7 +710,7 @@ export class Dragon {
     for (const [k, [lo, hi]] of Object.entries(TRAIT_WORDS)) { const v = this.traits[k]; if (v >= 0.62) words.push(hi); else if (v <= 0.38) words.push(lo); }
     if (!words.length) words.push('Easygoing');
     const moods = {
-      sleep: 'Asleep on the hoard. Little puffs of smoke.', nap: 'Napping on the cushion.', collect: 'Carrying something shiny to the hoard.', eat: 'Eating a chili. Uh oh, hiccups.',
+      sleep: 'Asleep on the hoard. Little puffs of smoke.', mousehole: 'Staking out the mouse hole. Very patient. Very obvious.', nap: 'Napping on the cushion.', collect: 'Carrying something shiny to the hoard.', eat: 'Eating a chili. Uh oh, hiccups.',
       glass: 'Fogging up the glass to say hello. Wipe it with a finger.', perch: 'Watching everything from the beam.', yarn: 'Pouncing on the yarn.', warm: 'Warming up by the fire.',
       relight: 'Relighting the fire.', admire: 'Admiring the hoard.', follow: 'Following your finger.',
     };
