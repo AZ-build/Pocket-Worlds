@@ -54,3 +54,34 @@ export function addDetail(mat, { scale = 8, strength = 0.6, emissive = true } = 
   mat.needsUpdate = true;
   return mat;
 }
+
+/**
+ * Moss (or snow, or dust) settling on up-facing surfaces: blends a colour in by
+ * the world-space normal, broken up by the detail grain so the edge is ragged.
+ * Rocks and logs instantly look like they've sat in a damp forest for years.
+ */
+export function addMossTop(mat, { color = '#5a7a2c', amount = 0.85, lo = 0.35, hi = 0.75 } = {}) {
+  if (!mat || mat.userData.moss) return mat;
+  mat.userData.moss = true;
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey?.bind(mat);
+  const col = new THREE.Color(color);
+  mat.onBeforeCompile = (shader, r) => {
+    prev?.call(mat, shader, r);
+    shader.uniforms.uMossCol = { value: col };
+    shader.uniforms.uMossK = { value: amount };
+    shader.uniforms.uMossTex = { value: detailTexture() };
+    shader.vertexShader = 'varying vec3 vMossN; varying vec3 vMossP;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      vMossN = normalize(mat3(modelMatrix) * objectNormal);
+      vMossP = (modelMatrix * vec4(position, 1.0)).xyz;`);
+    shader.fragmentShader = 'uniform vec3 uMossCol; uniform float uMossK; uniform sampler2D uMossTex; varying vec3 vMossN; varying vec3 vMossP;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float mossN = texture2D(uMossTex, vMossP.xz * 0.35).g * 0.6 + texture2D(uMossTex, vMossP.xz * 1.7).r * 0.4;
+        float mossA = smoothstep(${lo.toFixed(2)}, ${hi.toFixed(2)}, normalize(vMossN).y + (mossN - 0.5) * 0.7) * uMossK;
+        float mossL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uMossCol * (0.55 + mossL * 1.4) * (0.75 + mossN * 0.5), mossA);`);
+  };
+  mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|moss';
+  mat.needsUpdate = true;
+  return mat;
+}

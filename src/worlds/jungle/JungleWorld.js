@@ -10,6 +10,7 @@ import { Ambience } from '../common/Ambience.js';
 import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { bakeGroup } from '../common/bake.js';
+import { addMossTop } from '../common/detail.js';
 import { Lemur } from './Lemur.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 import { Flutterers, FallingLeaves } from '../common/Flutter.js';
@@ -391,6 +392,7 @@ export class JungleWorld extends RoomWorld {
     const wetMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.35, color: '#8a8a80', emissiveMap: stone.map, emissive: '#000000' });
     this.rockMats = [rockMat, wetMat];
     this.detailMats?.push(rockMat, wetMat);
+    addMossTop(rockMat, { color: '#5e8a30' }); addMossTop(wetMat, { color: '#3e6a28', amount: 0.6 });
     const L = P.lip;
     // boulders behind and beside the fall (never in front of it)
     const rocks = [
