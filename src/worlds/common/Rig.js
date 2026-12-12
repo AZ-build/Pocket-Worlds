@@ -76,6 +76,17 @@ export class Rig {
     for (const k of ['fl', 'fr', 'bl', 'br']) this.feet[k] = { pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), stance: true, init: false };
     this.walkPhase = 0; this._lastPos = new THREE.Vector3(); this._vel = new THREE.Vector3(); this._hasLast = false;
     spec.build(this);
+    // wet corneas: a thin glossy shell over each eye that mirrors the room's lights
+    if (!Rig._corneaMat) Rig._corneaMat = new THREE.MeshPhysicalMaterial({ color: '#000000', roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.4, depthWrite: false, envMapIntensity: 2.2, specularIntensity: 1 });
+    for (const e of this.eyes) {
+      const box = new THREE.Box3();
+      e.group.children.forEach((ch) => { if (ch.isMesh) { ch.updateMatrix(); ch.geometry.computeBoundingBox(); const b = ch.geometry.boundingBox.clone().applyMatrix4(ch.matrix); box.union(b); } });
+      if (box.isEmpty()) continue;
+      const sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+      const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), Rig._corneaMat);
+      cornea.scale.set(sz.x * 1.06, sz.y * 1.06, Math.max(sz.z, sz.x * 0.6) * 1.06); cornea.position.copy(ctr); cornea.renderOrder = 2; cornea.castShadow = false;
+      e.group.add(cornea);
+    }
 
     // tail
     if (spec.tail) {
