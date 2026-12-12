@@ -17,7 +17,7 @@ import { grassField, leafLitter } from '../common/groundcover.js';
 import { Flutterers, FallingLeaves } from '../common/Flutter.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
-const _fq = new THREE.Quaternion(), _fm = new THREE.Matrix4(), _fs = new THREE.Vector3();
+const _fq = new THREE.Quaternion(), _fm = new THREE.Matrix4(), _fs = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const _moonTint = new THREE.Color('#7fa4e0');
 let _fruitTex = null;
@@ -996,7 +996,9 @@ export class JungleWorld extends RoomWorld {
     const a = Math.PI * 0.62, rr = P.poolR + 0.12;
     const rock = new THREE.Vector3(P.pool.x + Math.cos(a) * rr, 0, P.pool.z + Math.sin(a) * rr); rock.y = this.floorAt(rock.x, rock.z) + 0.1;
     F.position.copy(rock);
-    this.frog = { F, throat, rock, state: 'sit', t: 0, wait: 8, croak: 0, hop: null, yaw: Math.atan2(-Math.cos(a), 1.2) * 0.4 };
+    const tongue = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5), new THREE.MeshStandardMaterial({ color: '#ff6a8a', roughness: 0.3 }));
+    tongue.geometry.translate(0, 0.5, 0); tongue.visible = false; group.add(tongue);
+    this.frog = { F, throat, rock, tongue, snap: 0, snapCd: 0, state: 'sit', t: 0, wait: 8, croak: 0, hop: null, yaw: Math.atan2(-Math.cos(a), 1.2) * 0.4 };
   }
 
   _updateFrog(dt, t) {
@@ -1009,6 +1011,19 @@ export class JungleWorld extends RoomWorld {
       // a croak now and then: more at night and in the rain
       const chorus = (this.lighting?.night || 0) * 0.6 + (this.rain?.k || 0);
       if (g.croak <= 0 && Math.random() < dt * (0.03 + chorus * 0.25)) { g.croak = 1.2; this.audio?.voice?.({ base: 180, slide: 0.7, dur: 0.12, gain: 0.03, type: 'square', count: 2 }); }
+      // the dragonfly strays too close: a lightning tongue flick (always a near miss) and it darts off
+      const df = this.dfly; g.snapCd -= dt;
+      if (df?.G.visible && g.snap <= 0 && g.snapCd < 0) {
+        g.F.localToWorld(_v.set(0, 0.1, 0.16));
+        if (_v.distanceTo(df.pos) < 1.0) { g.snap = 0.28; g.snapCd = 6; g.mouth = _v.clone(); g.aim = df.pos.clone(); }
+      }
+      if (g.snap > 0) {
+        g.snap -= dt; const k = Math.sin((1 - g.snap / 0.28) * Math.PI);
+        const dir = _v2.subVectors(g.aim, g.mouth); const L = dir.length() * 0.85 * k; dir.normalize();
+        g.tongue.visible = L > 0.02; g.tongue.position.copy(g.mouth); g.tongue.quaternion.setFromUnitVectors(_up, dir); g.tongue.scale.set(1, L, 1);
+        if (g.snap < 0.14 && this.dfly.k >= 1) this.dfly.hover = 0;
+        if (g.snap <= 0) g.tongue.visible = false;
+      }
       if (near || g.wait < -40 - Math.random() * 60) { g.state = 'hop'; g.hop = { from: g.F.position.clone(), to: water(-0.3, 0.2), k: 0, into: true }; }
     } else if (g.state === 'hop') {
       const h = g.hop; h.k = Math.min(1, h.k + dt / 0.45);
