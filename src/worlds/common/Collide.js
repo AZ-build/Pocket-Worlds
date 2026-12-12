@@ -16,6 +16,7 @@ function circles(c, len, r) {
   _f.set(Math.sin(c.yaw), Math.cos(c.yaw));
   const p = c.pos;
   return [
+    { x: p.x + _f.x * len * 0.85, z: p.z + _f.y * len * 0.85, r: r * 0.65 }, // head
     { x: p.x + _f.x * len * 0.45, z: p.z + _f.y * len * 0.45, r: r * 0.9 },
     { x: p.x, z: p.z, r },
     { x: p.x - _f.x * len * 0.4, z: p.z - _f.y * len * 0.4, r: r * 0.85 },

@@ -214,11 +214,41 @@ export class RoomWorld {
     this.tick(dt, t);
     for (const c of this.creatures) c.update(dt, t);
     this.collide?.(dt);
+    this._contactShadows();
     this.puffs.update(dt);
     this.sparks.update(dt);
     this.glass.update(t, this.engine.motion.offset, dt);
     this.saveTimer += dt;
     if (this.saveTimer > 15) { this.saveTimer = 0; this.save(); }
+  }
+
+  /** soft ambient-occlusion pools under each creature: cheap, and grounds them far better than the shadow map alone */
+  _contactShadows() {
+    if (!this._aoTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      rg.addColorStop(0, 'rgba(0,0,0,0.75)'); rg.addColorStop(0.45, 'rgba(0,0,0,0.38)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+      this._aoTex = new THREE.CanvasTexture(c);
+    }
+    for (const c of this.creatures || []) {
+      const grp = c.rig?.group; if (!grp) continue;
+      if (!c._ao) {
+        c._ao = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this._aoTex, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false, fog: false }));
+        c._ao.rotation.x = -Math.PI / 2; c._ao.renderOrder = 1; c._ao.userData.noShadow = true;
+        this.root.add(c._ao);
+      }
+      const surf = c.surface, up = c.alt ?? 0;
+      const grounded = surf === undefined || surf === 'floor' || surf === 'deck' || surf === 'stump';
+      const k = grounded ? Math.max(0, 1 - up / 1.2) : 0;
+      c._ao.visible = k > 0.02 && grp.visible !== false;
+      if (!c._ao.visible) continue;
+      const sc = (c.rig.spec?.scale || 1) * (c.rig.spec?.bodyLen || 0.6);
+      c._ao.position.set(grp.position.x, grp.position.y - up + 0.015, grp.position.z);
+      c._ao.rotation.z = -grp.rotation.y;
+      c._ao.scale.set(sc * 1.5 * (1 + up * 0.4), sc * 2.3 * (1 + up * 0.4), 1);
+      c._ao.material.opacity = 0.75 * k;
+    }
   }
 
   save() { Persistence.saveWorld(this.id, { v: this.config.saveVersion, creatures: this.creatures.map((c) => c.serialize()), extra: this.serializeExtra?.() }); }
