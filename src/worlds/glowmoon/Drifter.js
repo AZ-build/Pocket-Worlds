@@ -208,6 +208,7 @@ export class Drifter {
     if (t > (this.coolSocial || 0)) opts.push(['social', 0.3 + T.sociability * 0.8]);
     if (t > (this.coolCrystal || 0)) opts.push(['crystal', 0.3]);
     if (w.pool && t > (this.coolPool || 0)) opts.push(['pool', 0.35 + T.curiosity * 0.3]);
+    if (w.bulbs?.length && t > (this.coolLantern || 0)) opts.push(['lantern', 0.3 + T.curiosity * 0.3]);
     if (t > (this.coolTwirl || 0)) opts.push(['twirl', 0.2 + T.boldness * 0.4 + this.energy * 0.3]);
     const pick = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1])[0][0];
     this.start(pick);
@@ -245,6 +246,11 @@ export class Drifter {
       this.until = t + 4.5;
       this.twirlFrom = this.pos.clone(); this.twirlT0 = t; this.twirlDir = Math.random() < 0.5 ? -1 : 1;
       this.flash = Math.max(this.flash || 0, 0.4);
+    } else if (kind === 'lantern') {
+      // visit a lantern flower: hover beside the bulb and nuzzle it until it glows brighter
+      this.coolLantern = t + 40 + Math.random() * 40;
+      this.until = t + 8 + Math.random() * 5;
+      this.bulbI = Math.floor(Math.random() * w.bulbs.length); this.bulbSide = Math.random() * 6.3;
     } else if (kind === 'feed') {
       this.until = t + 15;
     } else if (kind === 'follow') {
@@ -338,6 +344,16 @@ export class Drifter {
         tgt.set(P.x + Math.cos(this.poolAng) * P.r * 0.5, w.floorY + 1.1 + this.size * 0.6 + Math.sin(t * 0.9 + this.id) * 0.2, P.z + Math.sin(this.poolAng) * P.r * 0.4);
         this.lookAt = _pool.set(P.x, w.floorY, P.z); this.lookUntil = t + 0.5; speed = 0.6;
         if (this.pos.distanceTo(tgt) < 0.8) swim = 0.3;
+        break;
+      }
+      case 'lantern': {
+        const bp = w.bulbPerchList?.[this.bulbI], bb = w.bulbs?.[this.bulbI];
+        if (!bp || !bb) { this.until = 0; break; }
+        this.bulbSide += dt * 0.15;
+        const r = 0.45 + this.size * 0.6;
+        tgt.set(bp.x + Math.cos(this.bulbSide) * r, bp.y - 0.3 + Math.sin(t * 0.8 + this.id) * 0.08, bp.z + Math.sin(this.bulbSide) * r * 0.6 + 0.2);
+        this.lookAt = _pool.set(bp.x, bp.y - 0.3, bp.z); this.lookUntil = t + 0.5; speed = 0.7;
+        if (this.pos.distanceTo(tgt) < 0.7) { swim = 0.3; bb.boost = Math.min(1, (bb.boost || 0) + dt * 0.6); }
         break;
       }
       case 'twirl': {
@@ -497,7 +513,7 @@ export class Drifter {
     return {
       id: this.id, name: this.name, species: 'Moon drifter', traits: words.slice(0, 4),
       meters: [{ label: 'Full', value: 1 - this.hunger }, { label: 'Energy', value: this.energy }, { label: 'Trust', value: Math.max(0.03, this.trust) }],
-      mood: moods[this.activity] || ({ pool: 'Admiring its reflection in the moon-pool.', twirl: 'Twirling for joy.' })[this.activity] || 'Drifting around the terrarium.',
+      mood: moods[this.activity] || ({ pool: 'Admiring its reflection in the moon-pool.', twirl: 'Twirling for joy.', lantern: 'Nuzzling a lantern flower.' })[this.activity] || 'Drifting around the terrarium.',
     };
   }
   serialize() { return { id: this.id, name: this.name, traits: this.traits, hunger: this.hunger, energy: this.energy, trust: this.trust }; }

@@ -514,7 +514,8 @@ export class GlowmoonWorld extends RoomWorld {
     }
     for (const s of this.restSpots || []) if (s.island) s.pos.y = s.island.group.position.y + s.island.top;
     for (const b of this.bulbs || []) {
-      const k = (b.base + Math.sin(t * 1.2 + b.ph) * 0.6) * L.glow;
+      b.boost = Math.max(0, (b.boost || 0) - dt * 0.25);
+      const k = (b.base + Math.sin(t * 1.2 + b.ph) * 0.6 + b.boost * 2.2) * L.glow;
       b.mat.emissiveIntensity = k * 0.35;
       b.halo.opacity = Math.min(1, 0.18 + k * 0.22);
       b.core.color.copy(b.col).lerp(_white, 0.5).multiplyScalar(0.6 + k * 1.1);
