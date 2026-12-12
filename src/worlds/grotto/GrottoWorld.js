@@ -1053,6 +1053,18 @@ export class GrottoWorld extends RoomWorld {
       if (g.gill) g.mat.color.copy(g.gill).multiplyScalar((0.3 + L.mush * 1.8) * pulse + kick * 1.5);
       else g.mat.emissiveIntensity = g.base * (0.3 + L.mush * 1.6) * pulse + kick * 0.6;
     }
+    // now and then a big cap breathes out a slow drift of glowing spores from its gills (more at night)
+    this.sporeT = (this.sporeT ?? 6) - dt * (0.3 + L.night * 0.9);
+    if (this.sporeT < 0 && this.mushTaps?.length) {
+      this.sporeT = 8 + Math.random() * 10;
+      const m = this.mushTaps[Math.floor(Math.random() * this.mushTaps.length)];
+      m.kick = Math.max(m.kick, 0.25);
+      for (let i = 0; i < 18; i++) {
+        const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * m.r * 0.8;
+        this.sparks.spawn(_v.copy(m.pos).add(_v2.set(Math.cos(a) * rr, -0.15 - Math.random() * 0.1, Math.sin(a) * rr)),
+          _v2.set(Math.cos(a) * 0.45 + 0.1, -0.2 + Math.random() * 0.25, Math.sin(a) * 0.45), { life: 3 + Math.random() * 2, size: 0.07 + Math.random() * 0.05, grow: -0.01, color: m.glow, alpha: 1, drag: 0.5, gravity: 0.04 });
+      }
+    }
     if (this.mushLight) this.mushLight.intensity = (L.mush * 3 + this.mushTaps[0].kick * 6 + this.mushTaps[1].kick * 3) * pulse;
     this.flash.intensity *= Math.exp(-dt * 5);
     this.flies?.update(t); this.spores?.update(t); this.dust?.update(t);
