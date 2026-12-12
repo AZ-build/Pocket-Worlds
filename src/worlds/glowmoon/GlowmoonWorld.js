@@ -270,6 +270,30 @@ export class GlowmoonWorld extends RoomWorld {
     water.rotation.x = -Math.PI / 2; water.scale.set(P.r, P.r / 1.15, 1); water.position.set(P.x, f + 0.03, P.z);
     water.renderOrder = 1; water.userData.noShadow = true;
     group.add(water);
+    // a few floating moon-lily pads with glowing buds, drifting and bobbing on the pool
+    { const pc = canvas(128, 128), px = pc.getContext('2d');
+      const pg = px.createRadialGradient(64, 64, 4, 64, 64, 64); pg.addColorStop(0, '#2a6a6a'); pg.addColorStop(0.85, '#1a4a5a'); pg.addColorStop(1, '#5af0e0');
+      px.fillStyle = pg; px.beginPath(); px.moveTo(64, 64); px.arc(64, 64, 62, 0.25, Math.PI * 2 - 0.25); px.closePath(); px.fill();
+      px.strokeStyle = 'rgba(140,255,240,0.35)'; px.lineWidth = 1.5; for (let i = 0; i < 12; i++) { const a = 0.4 + (i / 12) * (Math.PI * 2 - 0.8); px.beginPath(); px.moveTo(64, 64); px.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); px.stroke(); }
+      const padTex = toTex(pc, { repeat: false });
+      const padMat = new THREE.MeshStandardMaterial({ map: padTex, alphaTest: 0.5, transparent: false, roughness: 0.4, emissiveMap: padTex, emissive: '#3adcd0', emissiveIntensity: 0.7, side: THREE.DoubleSide });
+      const budMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb0f0').multiplyScalar(1.8), toneMapped: false });
+      const petalMat = new THREE.MeshStandardMaterial({ color: '#f0d8ff', emissive: '#c07aff', emissiveIntensity: 0.6, roughness: 0.5, side: THREE.DoubleSide });
+      this.lilies = [];
+      for (let i = 0; i < 3; i++) {
+        const lg = new THREE.Group();
+        const s = 0.22 + rnd() * 0.12;
+        const pad = new THREE.Mesh(new THREE.PlaneGeometry(s * 2, s * 2), padMat); pad.rotation.x = -Math.PI / 2; pad.rotation.z = rnd() * 6; lg.add(pad);
+        if (i !== 1) {
+          for (let k = 0; k < 6; k++) { const pt = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 4, 0, Math.PI), petalMat); pt.scale.set(0.6, 1.6, 0.4); pt.position.set(Math.cos(k * 1.05) * 0.04, 0.05, Math.sin(k * 1.05) * 0.04); pt.rotation.set(0, -k * 1.05, 0.5); lg.add(pt); }
+          const bud = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), budMat); bud.position.y = 0.06; lg.add(bud);
+        }
+        const a = rnd() * 6.3, rr = (0.3 + rnd() * 0.45) * P.r;
+        lg.position.set(P.x + Math.cos(a) * rr, f + 0.045, P.z + Math.sin(a) * rr / 1.15);
+        group.add(lg);
+        this.lilies.push({ g: lg, a, rr, ph: rnd() * 6, base: lg.position.clone() });
+      }
+    }
     // pebbles around the rim: dark stones, with every third one glowing (unlit, so it reads as light)
     const n = 44, geo = new THREE.SphereGeometry(1, 10, 6);
     const dull = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#3a2e5a', roughness: 0.35 }), n);
@@ -468,6 +492,7 @@ export class GlowmoonWorld extends RoomWorld {
     this.veinMat.emissiveIntensity = (0.6 + Math.sin(t * 0.6) * 0.25) * L.veins;
     if (this.poolU) {
       this.poolU.uTime.value = t; this.poolU.uGlow.value = L.glow ?? 1;
+      for (const l of this.lilies || []) { const aa = l.a + Math.sin(t * 0.05 + l.ph) * 0.25; l.g.position.set(this.pool.x + Math.cos(aa) * l.rr, l.base.y + Math.sin(t * 1.1 + l.ph) * 0.008, this.pool.z + Math.sin(aa) * l.rr / 1.15); l.g.rotation.y = Math.sin(t * 0.07 + l.ph) * 0.6; }
       if (t > this._nextDrip) { this.poolU.uDrip.value.set(Math.random() * 1.2 - 0.6, Math.random() * 1.2 - 0.6, t); this._nextDrip = t + 4 + Math.random() * 5; }
     }
     // crystal hums; rings orbit
