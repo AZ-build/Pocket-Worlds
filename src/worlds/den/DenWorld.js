@@ -603,11 +603,24 @@ export class DenWorld extends RoomWorld {
     // yarn ball toy
     const Y = this.yarn;
     if (!Y.mesh) {
-      const yc = canvas(128, 64), g = yc.getContext('2d');
-      g.fillStyle = '#c84a3a'; g.fillRect(0, 0, 128, 64);
-      g.strokeStyle = 'rgba(255,190,170,0.6)'; g.lineWidth = 2;
-      for (let i = 0; i < 40; i++) { g.beginPath(); g.moveTo(Math.random() * 128, 0); g.bezierCurveTo(Math.random() * 128, 20, Math.random() * 128, 44, Math.random() * 128, 64); g.stroke(); }
-      Y.mesh = new THREE.Mesh(new THREE.SphereGeometry(Y.r, 20, 14), new THREE.MeshStandardMaterial({ map: toTex(yc), roughness: 0.95 }));
+      // wound yarn: bands of parallel strands criss-crossing at different angles, each strand
+      // shaded like a little cylinder (dark edges, light crown) with a twisted-ply stripe
+      const yc = canvas(256, 128), g = yc.getContext('2d'), yr = mulberry32(808);
+      g.fillStyle = '#7a2418'; g.fillRect(0, 0, 256, 128);
+      for (let band = 0; band < 14; band++) {
+        const tilt = (yr() - 0.5) * 2.2, y0 = yr() * 128, amp = 6 + yr() * 18, ph = yr() * 6, n = 5 + Math.floor(yr() * 5);
+        for (let k = 0; k < n; k++) {
+          const off = k * 3.2;
+          const path = () => { g.beginPath(); for (let x = -8; x <= 264; x += 6) { const y = y0 + off + tilt * (x - 128) * 0.25 + Math.sin(x / 256 * Math.PI * 2 + ph) * amp; x === -8 ? g.moveTo(x, y) : g.lineTo(x, y); } };
+          g.strokeStyle = '#6a1c12'; g.lineWidth = 3.4; path(); g.stroke();
+          g.strokeStyle = '#c84a3a'; g.lineWidth = 2.4; path(); g.stroke();
+          g.strokeStyle = 'rgba(255,170,140,0.55)'; g.lineWidth = 0.9; g.setLineDash([2, 2]); path(); g.stroke(); g.setLineDash([]);
+        }
+      }
+      // a few stray fuzzy fibres
+      for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(255,200,180,${0.15 + yr() * 0.2})`; g.lineWidth = 0.5; const x = yr() * 256, y = yr() * 128; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (yr() - 0.5) * 8, y + (yr() - 0.5) * 8); g.stroke(); }
+      const ym = toTex(yc);
+      Y.mesh = new THREE.Mesh(new THREE.SphereGeometry(Y.r, 28, 18), new THREE.MeshPhysicalMaterial({ map: ym, bumpMap: ym, bumpScale: 2.5, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color('#ffb0a0'), sheenRoughness: 0.6 }));
       Y.mesh.castShadow = true;
       this.root.add(Y.mesh);
       Y.pos.set(0.15 * W, f + Y.r, -4.2);
