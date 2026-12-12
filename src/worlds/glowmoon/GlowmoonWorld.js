@@ -147,6 +147,29 @@ export class GlowmoonWorld extends RoomWorld {
       this.meteor.position.set(0, 0, -D + 0.05); this.meteor.userData.noShadow = true; group.add(this.meteor);
       this.meteorS = { next: 8 + Math.random() * 15, t0: -1, from: new THREE.Vector2(), dir: new THREE.Vector2(), W, H };
     }
+    { // a great sky-whale drifts across the painted sky every few minutes, spots glowing, tail slowly beating
+      const c = canvas(512, 220), g = c.getContext('2d');
+      const shape = () => { g.beginPath(); g.moveTo(500, 118); g.bezierCurveTo(490, 60, 380, 48, 270, 62); g.bezierCurveTo(190, 72, 120, 96, 70, 108);
+        g.bezierCurveTo(48, 92, 26, 70, 8, 66); g.bezierCurveTo(24, 96, 30, 112, 40, 122); g.bezierCurveTo(26, 136, 18, 160, 10, 178); g.bezierCurveTo(36, 166, 58, 146, 74, 134);
+        g.bezierCurveTo(150, 150, 260, 168, 360, 160); g.bezierCurveTo(440, 154, 504, 150, 500, 118); g.closePath(); };
+      g.shadowColor = 'rgba(150,140,255,0.9)'; g.shadowBlur = 14; g.fillStyle = 'rgba(26,18,66,0.92)'; shape(); g.fill(); g.shadowBlur = 0;
+      const belly = g.createLinearGradient(0, 100, 0, 165); belly.addColorStop(0, 'rgba(60,50,130,0)'); belly.addColorStop(1, 'rgba(90,80,170,0.6)');
+      g.save(); shape(); g.clip(); g.fillStyle = belly; g.fillRect(0, 0, 512, 220);
+      for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(120,110,210,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(470 - i * 22, 140); g.lineTo(380 - i * 20, 163); g.stroke(); } // throat grooves
+      g.restore();
+      g.fillStyle = 'rgba(40,30,90,0.95)'; g.beginPath(); g.moveTo(330, 140); g.bezierCurveTo(300, 175, 270, 200, 238, 212); g.bezierCurveTo(268, 186, 290, 160, 300, 138); g.fill(); // pectoral fin
+      for (let i = 0; i < 14; i++) { const x = 120 + i * 25 + Math.sin(i * 2.1) * 6, y = 74 + Math.pow((x - 300) / 200, 2) * 18 + Math.sin(i) * 3; const r = 2.5 + (i % 3);
+        const rg = g.createRadialGradient(x, y, 0, x, y, r * 3); rg.addColorStop(0, 'rgba(160,255,240,1)'); rg.addColorStop(1, 'rgba(160,255,240,0)'); g.fillStyle = rg; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); }
+      g.fillStyle = 'rgba(200,255,250,1)'; g.beginPath(); g.arc(450, 112, 3.5, 0, 7); g.fill();
+      this.whaleU = { map: { value: toTex(c, { repeat: false }) }, uTime: { value: 0 }, uA: { value: 0 } };
+      const wm = new THREE.ShaderMaterial({ uniforms: this.whaleU, transparent: true, depthWrite: false, fog: false,
+        vertexShader: `uniform float uTime; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; float k = pow(1.0 - uv.x, 2.2); p.y += sin(uTime * 0.9) * k * 0.35; p.y += sin(uTime * 0.9 + uv.x * 3.0) * 0.04; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+        fragmentShader: `uniform sampler2D map; uniform float uA, uTime; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); c.rgb *= 1.0 + 0.4 * sin(uTime * 1.3 + vUv.x * 9.0) * step(0.6, c.g); gl_FragColor = vec4(c.rgb, c.a * uA); }`,
+      });
+      this.whale = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.8, 16, 1), wm);
+      this.whale.position.set(0, 0, -D + 0.08); this.whale.userData.noShadow = true; this.whale.visible = false; group.add(this.whale);
+      this.whaleS = { next: 25 + Math.random() * 40, x: 0, dir: 1, y: 0, W, H };
+    }
     // dark rock walls with crystal seams
     const rock = stoneTextures({ key: 'moonRock', lo: '#2e2648', hi: '#7a6aa8' });
     // walls glow faintly with reflected garden light (rock at low strength) plus bright veins on top
@@ -591,6 +614,18 @@ export class GlowmoonWorld extends RoomWorld {
 
   tick(dt, t) {
     this._updateCrab(dt, t);
+    if (this.whale) {
+      const S = this.whaleS; this.whaleU.uTime.value = t;
+      if (!this.whale.visible && t > S.next) { S.dir = Math.random() < 0.5 ? 1 : -1; S.x = -S.dir * (S.W / 2 + 2.4); S.y = S.H * (0.29 + Math.random() * 0.07); this.whale.visible = true; this.whale.scale.x = S.dir; }
+      if (this.whale.visible) {
+        S.x += S.dir * dt * 0.32;
+        const edge = S.W / 2 + 2.4 - Math.abs(S.x);
+        this.whaleU.uA.value = Math.min(1, edge / 1.5) * (0.55 + (this.lighting?.stars ?? 1) * 0.45);
+        this.whale.position.x = S.x; this.whale.position.y = S.y + Math.sin(t * 0.25) * 0.25; this.whale.rotation.z = Math.sin(t * 0.25 + 1) * 0.04 * S.dir;
+        for (const c of this.creatures || []) if (c.activity !== 'rest' && Math.random() < dt * 0.15) { c.lookAt = this.whale.position; c.lookUntil = c.t + 2.5; }
+        if (Math.abs(S.x) > S.W / 2 + 2.5) { this.whale.visible = false; S.next = t + 120 + Math.random() * 120; }
+      }
+    }
     if (this.meteor) {
       const M = this.meteorS;
       if (t > M.next && M.t0 < 0) { M.t0 = t; M.from.set((Math.random() - 0.2) * M.W * 0.6, M.H * (0.2 + Math.random() * 0.25)); const a = -0.35 - Math.random() * 0.4; M.dir.set(-Math.cos(a), Math.sin(a)); }
