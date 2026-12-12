@@ -36,6 +36,24 @@ vec3 aces(vec3 c){
   c = IN * c; c = RRTAndODTFit(c); c = OUT * c; return clamp(c, 0.0, 1.0);
 }
 vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }
+// FXAA (lite): when the scene buffer has no MSAA (iPhones at medium), smooth
+// stair-stepped edges along their direction. Luma is compressed first since
+// the buffer is HDR. ~9 taps, only does real work on edges.
+float lumaC(vec3 c){ float l = dot(c, vec3(0.299, 0.587, 0.114)); return l / (1.0 + l); }
+vec3 fxaa(vec2 uv, vec2 px, vec3 rgbM){
+  vec3 rgbNW = texture2D(tColor, uv + vec2(-1.0, -1.0) * px).rgb, rgbNE = texture2D(tColor, uv + vec2(1.0, -1.0) * px).rgb;
+  vec3 rgbSW = texture2D(tColor, uv + vec2(-1.0, 1.0) * px).rgb, rgbSE = texture2D(tColor, uv + vec2(1.0, 1.0) * px).rgb;
+  float lNW = lumaC(rgbNW), lNE = lumaC(rgbNE), lSW = lumaC(rgbSW), lSE = lumaC(rgbSE), lM = lumaC(rgbM);
+  float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+  if (lMax - lMin < max(0.0312, lMax * 0.125)) return rgbM;
+  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+  float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * px;
+  vec3 a = 0.5 * (texture2D(tColor, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tColor, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture2D(tColor, uv - dir * 0.5).rgb + texture2D(tColor, uv + dir * 0.5).rgb);
+  float lB = lumaC(b);
+  return (lB < lMin || lB > lMax) ? a : b;
+}
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 
 float viewDist(float d){
@@ -55,6 +73,9 @@ void main(){
   col.r = texture2D(tColor, uv - ca).r;
   col.g = texture2D(tColor, uv).g;
   col.b = texture2D(tColor, uv + ca).b;
+  #ifdef USE_FXAA
+  col = fxaa(uv, 1.0 / uRes, col);
+  #endif
 
   // sharpening (contrast-adaptive, 4 taps): recovers crispness lost to the
   // lower render resolution phones need, clamped to the local range so edges
@@ -142,7 +163,7 @@ export class PostFX {
 
     this.grade = structuredCloneGrade(DEFAULT_GRADE);
     this.finalMat = new THREE.ShaderMaterial({
-      defines: dof ? { USE_DOF: '' } : {},
+      defines: { ...(dof ? { USE_DOF: '' } : {}), ...(!(gl2 && msaa > 0) ? { USE_FXAA: '' } : {}) },
       uniforms: {
         tColor: { value: this.target.texture }, tBlur: { value: this.blurB.texture }, tDepth: { value: this.target.depthTexture },
         uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
