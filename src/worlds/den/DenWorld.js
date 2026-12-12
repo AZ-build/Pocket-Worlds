@@ -535,7 +535,7 @@ export class DenWorld extends RoomWorld {
     rug.material = new THREE.MeshPhysicalMaterial({ map: rugMap, bumpMap: rugMap, bumpScale: 0.6, roughness: 1, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color('#8a6a48') });
     group.add(rug);
     // woollen pile: two thin shells above the weave, speckled cut-outs, so the rug has a soft knotted depth
-    if (this.engine?.quality !== 'low') {
+    if (this.engine?.qualityName !== 'low') {
       const pc = canvas(256, 256), pg = pc.getContext('2d'); pg.fillStyle = '#000'; pg.fillRect(0, 0, 256, 256);
       let ps = 7; const prnd = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
       for (let i = 0; i < 9000; i++) { const v = 120 + prnd() * 135 | 0; pg.fillStyle = `rgb(${v},${v},${v})`; pg.fillRect(prnd() * 256, prnd() * 256, 1.5, 1.5); }

@@ -138,7 +138,7 @@ export class RoomWorld {
     this.bounds = { minX: -W / 2 + 0.6, maxX: W / 2 - 0.6, minZ: -this.D + 0.6, maxZ: -0.7, floor: -H / 2, ceil: H / 2 };
     this.build(W, H, this.layout);
     // fine grain on the big surfaces so they stay crisp up close (see detail.js)
-    if (this.engine?.quality !== 'low') for (const m of [...(this.wallMats || []), ...(this.detailMats || [])]) addDetail(m, m.userData.detailOpts);
+    if (this.engine?.qualityName !== 'low') for (const m of [...(this.wallMats || []), ...(this.detailMats || [])]) addDetail(m, m.userData.detailOpts);
 
     const s = this.sun;
     const ext = Math.max(W, this.D, H) * 0.75 + 2;
