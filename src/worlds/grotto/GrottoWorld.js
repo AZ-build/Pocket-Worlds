@@ -202,6 +202,7 @@ export class GrottoWorld extends RoomWorld {
   }
 
   build(W, H, group) {
+    this.dustColor = "#b4ac94"; // landings kick up loam, not stone dust
     const D = this.D, f = (this.floorY = -H / 2 + 2.4);
     const rnd = mulberry32(11);
     this.floorAt = () => f;

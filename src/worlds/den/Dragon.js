@@ -219,6 +219,17 @@ export class Dragon {
   get night() { return this.world.night; }
   relayout(nav) { this.nav = nav; this.rig.tailObstacles = nav.obstacles; this.plan = []; this.surface = 'floor'; this.alt = 0; this._clamp(); this._place(); }
   pickCenter() { return this.rig.pickCenter(_v2); }
+  /** the last wingbeats kick up a little ring of dust where it touches down */
+  _landDust() {
+    const w = this.world; if (!w.puffs) return;
+    const y = this.nav.f + this.alt + 0.05, n = this.alt < 0.05 ? 9 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, sp = 0.9 + Math.random() * 0.6;
+      w.puffs.spawn(_v.set(this.pos.x + Math.cos(a) * 0.35, y, this.pos.z + Math.sin(a) * 0.35), _v2.set(Math.cos(a) * sp, 0.15 + Math.random() * 0.2, Math.sin(a) * sp),
+        { life: 1.1 + Math.random() * 0.5, size: 0.22, grow: 0.9, color: w.dustColor || '#d8ccc0', alpha: 0.22, drag: 2.5 });
+    }
+  }
+
   _place() { this.rig.group.position.set(this.pos.x, this.nav.f + this.alt, this.pos.z); this.rig.group.rotation.y = this.yaw; }
   _clamp() { const b = this.nav.bounds; this.pos.x = THREE.MathUtils.clamp(this.pos.x, b.minX, b.maxX); this.pos.z = THREE.MathUtils.clamp(this.pos.z, b.minZ, b.maxZ); }
   _mouth() { return this.rig.mouth.getWorldPosition(new THREE.Vector3()); }
@@ -512,7 +523,7 @@ export class Dragon {
         this.rig.flap = 1; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 15 * beat;
         if (Math.random() < dt * 4) w.audio?.whoosh({ freq: 300, dur: 0.25, gain: 0.04 });
         this._lookIdle();
-        if (k >= 1) { done = true; this.alt = s.alt; this.surface = this.alt > 0.05 ? 'perch' : 'floor'; if (this.alt < 0.05) haptic(5); if (!s.short || this.alt < 0.05) this.plan.splice(1, 0, { type: 'pose', pose: 'land', dur: 0.28 }); }
+        if (k >= 1) { done = true; this.alt = s.alt; this.surface = this.alt > 0.05 ? 'perch' : 'floor'; if (this.alt < 0.05) haptic(5); this._landDust(); if (!s.short || this.alt < 0.05) this.plan.splice(1, 0, { type: 'pose', pose: 'land', dur: 0.28 }); }
         break;
       }
       case 'breathe': {
