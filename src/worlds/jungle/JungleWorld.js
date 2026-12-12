@@ -113,6 +113,10 @@ export class JungleWorld extends RoomWorld {
     const perches = [[W / 2 - 0.9, -6.4], [-W / 2 + 1.1, -8.2], [P.pool.x - 1.2, P.pool.z + 1.6]].map(([x, z]) => new THREE.Vector3(x, this.floorAt(x, z) + 1.0, z));
     this.butterflies = new Flutterers(this.engine.quality.detail >= 1 ? 5 : 3, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.8, f + 0.8, -D + 2), new THREE.Vector3(W / 2 - 0.8, f + 5, -2)), { kind: 'monarch', size: 0.3, perches, seed: 3 });
     group.add(this.butterflies.group);
+    // at night a few moths dance round the treehouse lantern
+    if (this.lanternPos) { const L0 = this.lanternPos;
+      this.lanternMoths = new Flutterers(3, new THREE.Box3(new THREE.Vector3(L0.x - 1.1, L0.y - 0.5, L0.z - 0.6), new THREE.Vector3(L0.x + 1.1, L0.y + 1.0, L0.z + 0.9)), { kind: 'moth', size: 0.26, speed: 2.2, perches: [L0.clone().add(new THREE.Vector3(0.15, 0.32, 0.12)), L0.clone().add(new THREE.Vector3(-0.2, -0.1, 0.18))], seed: 17 });
+      group.add(this.lanternMoths.group); }
     this.leavesFalling = new FallingLeaves(6, new THREE.Box3(new THREE.Vector3(-W / 2 + 0.5, f, -D + 1), new THREE.Vector3(W / 2 - 0.5, H / 2 - 1.5, -1.5)), f);
     group.add(this.leavesFalling.mesh);
 
@@ -1207,6 +1211,7 @@ export class JungleWorld extends RoomWorld {
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
+    if (this.lanternMoths) { this.lanternMoths.group.visible = L.night > 0.5; if (this.lanternMoths.group.visible) this.lanternMoths.update(dt, t); }
     this.fallUniforms.uTime.value = t;
     this.waterNormal.offset.set(t * 0.02, t * 0.013);
     this._updateRope(dt);
