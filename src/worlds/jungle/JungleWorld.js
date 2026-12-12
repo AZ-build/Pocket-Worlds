@@ -9,6 +9,7 @@ import { TubeChain } from '../common/Chain.js';
 import { Ambience } from '../common/Ambience.js';
 import { fbmField, normalMapFromHeight, mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
+import { bakeGroup } from '../common/bake.js';
 import { Lemur } from './Lemur.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 import { Flutterers, FallingLeaves } from '../common/Flutter.js';
@@ -243,7 +244,7 @@ export class JungleWorld extends RoomWorld {
     const bk = barkTextures();
     const poleMap = bk.map.clone(); poleMap.needsUpdate = true; poleMap.repeat.set(1, 3);
     const poleNrm = bk.normal.clone(); poleNrm.needsUpdate = true; poleNrm.repeat.set(1, 3);
-    const pole = new THREE.MeshStandardMaterial({ map: poleMap, normalMap: poleNrm, color: '#b08a68', roughness: 0.9, emissiveMap: poleMap, emissive: '#1a2410' });
+    const pole = new THREE.MeshStandardMaterial({ map: poleMap, normalMap: poleNrm, color: new THREE.Color('#c8a07a').multiplyScalar(2.2), roughness: 0.9, emissiveMap: poleMap, emissive: '#3a3420' });
     const d = new THREE.Mesh(new THREE.CylinderGeometry(P.deckR, P.deckR * 0.97, 0.22, 40), wood);
     d.position.set(P.deck.x, P.deck.y - 0.11, P.deck.z);
     d.castShadow = true;
@@ -339,23 +340,46 @@ export class JungleWorld extends RoomWorld {
   }
 
   _buildLadder(group, P) {
-    const mat = new THREE.MeshStandardMaterial({ color: '#7a5434', roughness: 0.85 });
+    // a rustic branch ladder: crooked bark-covered rails, rungs of thinner branches lashed on with rope
+    const bk = barkTextures();
+    const map = bk.map.clone(); map.needsUpdate = true; map.repeat.set(1, 4);
+    const nrm = bk.normal.clone(); nrm.needsUpdate = true; nrm.repeat.set(1, 4);
+    const mat = new THREE.MeshStandardMaterial({ map, normalMap: nrm, color: new THREE.Color('#f0cca0').multiplyScalar(2.4), roughness: 0.9, emissiveMap: map, emissive: new THREE.Color('#6a5838') });
+    const rope = this.ropeMat || (this.ropeMat = new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 }));
+    const rnd = mulberry32(404);
     const a = P.ladderBottom, b = P.ladderTop.clone().add(new THREE.Vector3(0, 0.45, 0));
     const dir = _v.subVectors(b, a);
     const len = dir.length();
     const lad = new THREE.Group();
     lad.position.copy(a);
     lad.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    const railX = (s, y) => s * 0.3 + Math.sin(y * 1.7 + s * 2) * 0.025;
+    const railZ = (s, y) => Math.sin(y * 1.1 + s) * 0.03;
     for (const s of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, len, 8), mat);
-      rail.position.set(s * 0.3, len / 2, 0); lad.add(rail);
+      const pts = [];
+      for (let k = 0; k <= 8; k++) { const y = (k / 8) * (len + 0.12) - 0.06; pts.push(new THREE.Vector3(railX(s, y), y, railZ(s, y))); }
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.055, 8, false), mat);
+      lad.add(rail);
+      // a stub where a side twig was cut off
+      const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.12, 6), mat);
+      const sy = len * (0.3 + rnd() * 0.4); stub.position.set(railX(s, sy) + s * 0.07, sy, railZ(s, sy)); stub.rotation.z = -s * 1.1; lad.add(stub);
     }
     for (let y = 0.4; y < len - 0.1; y += 0.48) {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.66, 6), mat);
-      rung.rotation.z = Math.PI / 2; rung.position.set(0, y, 0); lad.add(rung);
+      const yy = y + (rnd() - 0.5) * 0.05, tilt = (rnd() - 0.5) * 0.06;
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.72, 7), mat);
+      rung.rotation.z = Math.PI / 2 + tilt; rung.position.set(0, yy, 0.05); lad.add(rung);
+      for (const s of [-1, 1]) {
+        // a few turns of rope where rung crosses rail
+        for (let k = 0; k < 2; k++) {
+          const lash = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.012, 4, 12), rope);
+          lash.position.set(railX(s, yy) + (k - 0.5) * 0.03 * s, yy + s * tilt * 0.3, railZ(s, yy) + 0.02);
+          lash.rotation.set(0, Math.PI / 2, 0.6 * (k ? 1 : -1)); lad.add(lash);
+        }
+      }
     }
     lad.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     group.add(lad);
+    bakeGroup(lad);
   }
 
   _buildWaterfall(group, P, W, H, D) {
