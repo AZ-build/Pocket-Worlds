@@ -226,6 +226,36 @@ export class GrottoWorld extends RoomWorld {
     const hole = new THREE.Mesh(new THREE.CircleGeometry(0.7, 24), this.holeMat || (this.holeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false })));
     hole.rotation.x = Math.PI / 2; hole.scale.y = 0.7; hole.position.set(0.12 * W, H / 2 - 0.02, -6.8); hole.userData.noShadow = true;
     group.add(hole);
+    // a ragged bark rim round the knot-hole, with moss trailing over its lip
+    { const rimG = new THREE.TorusGeometry(0.72, 0.16, 6, 28); const rp = rimG.attributes.position;
+      for (let i = 0; i < rp.count; i++) { const a = Math.atan2(rp.getY(i), rp.getX(i)); const k = 1 + Math.sin(a * 5) * 0.06 + Math.sin(a * 11 + 1) * 0.04; rp.setXY(i, rp.getX(i) * k, rp.getY(i) * k); }
+      rimG.computeVertexNormals();
+      const bk = barkTextures();
+      const rim = new THREE.Mesh(rimG, new THREE.MeshStandardMaterial({ map: bk.map, color: new THREE.Color('#9a8670').multiplyScalar(2.2), roughness: 0.95, emissive: '#3a2e22' }));
+      rim.rotation.x = Math.PI / 2; rim.scale.set(1, 0.7, 1); rim.position.set(0.12 * W, H / 2 - 0.05, -6.8); rim.userData.noShadow = true; group.add(rim);
+      const mossM = new THREE.MeshStandardMaterial({ color: '#4a6a2a', roughness: 0.9, emissive: '#1a2a10' });
+      const strands = [];
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2 + rnd() * 0.3, len = 0.15 + rnd() * rnd() * 0.9; const x0 = 0.12 * W + Math.cos(a) * 0.7, z0 = -6.8 + Math.sin(a) * 0.49; strands.push(vineGeometry([new THREE.Vector3(x0, H / 2 - 0.05, z0), new THREE.Vector3(x0 * 0.98 + 0.12 * W * 0.02, H / 2 - 0.05 - len * 0.5, z0), new THREE.Vector3(x0, H / 2 - 0.05 - len, z0 + 0.02)], 0.012 + rnd() * 0.01, { segments: 5, radial: 4 }).geo); }
+      group.add(new THREE.Mesh(mergeGeometries(strands), mossM)); }
+    // ivy climbing the back wall: wandering stems with heart-shaped leaves, so the big trunk wall isn't bare
+    { const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.bezierCurveTo(0.09, 0.03, 0.12, 0.12, 0, 0.2); leafShape.bezierCurveTo(-0.12, 0.12, -0.09, 0.03, 0, 0);
+      const leafG = new THREE.ShapeGeometry(leafShape, 4);
+      const ivyMat = new THREE.MeshStandardMaterial({ color: '#5a8a3a', roughness: 0.55, side: THREE.DoubleSide, emissive: '#1e3412' });
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#5a4a32', roughness: 0.9, emissive: '#1a140c' });
+      const stems = [], leaves = [];
+      for (const [x0, top, seed] of [[0.06 * W, f + 8.5, 1], [-0.42 * W, f + 6.5, 2], [0.42 * W, f + 9.5, 3]]) {
+        const pts = []; let x = x0;
+        for (let y = f + 0.2; y < top; y += 0.6) { x += (rnd() - 0.5) * 0.5; pts.push(new THREE.Vector3(x, y, -D + 0.12 + rnd() * 0.04)); }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        stems.push(vineGeometry(pts, 0.025, { segments: pts.length * 5, radial: 4 }).geo);
+        const n = Math.floor((top - f) * 10);
+        for (let i = 0; i < n; i++) { const u = i / n, pt = curve.getPointAt(u), side = i % 2 ? 1 : -1; leaves.push({ p: pt, side, s: 0.7 + rnd() * 0.7 - u * 0.25 }); }
+      }
+      group.add(new THREE.Mesh(mergeGeometries(stems.map((g) => { g.deleteAttribute('aBend'); return g; })), stemMat));
+      const ivy = new THREE.InstancedMesh(leafG, ivyMat, leaves.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+      leaves.forEach((L, i) => { e.set(-0.35 + rnd() * 0.3, (rnd() - 0.5) * 0.6, L.side * (0.6 + rnd() * 0.9)); q.setFromEuler(e); sc.setScalar(L.s * 1.3); m4.compose(L.p.clone().add(new THREE.Vector3(L.side * (0.03 + rnd() * 0.14), (rnd() - 0.5) * 0.1, 0.03)), q, sc); ivy.setMatrixAt(i, m4); });
+      ivy.castShadow = true; group.add(ivy); }
     this.holeShafts = buildShafts(2, { from: new THREE.Vector3(0.12 * W, H / 2 - 0.1, -6.8), spread: new THREE.Vector3(0.4, 0, 0.3), length: H - 2.4, width: 0.9, color: '#fff6d8', seed: 12 });
     this.holeShafts.children.forEach((m) => { m.rotation.set(-0.08, (Math.random() - 0.5) * 0.4, 0.05, 'YXZ'); });
     group.add(this.holeShafts);
