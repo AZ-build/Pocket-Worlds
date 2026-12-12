@@ -221,12 +221,25 @@ export class Rig {
     if (this.jaw) this.jaw.rotation.x = c.jaw * 0.6;
 
     // blink
+    // blink: a quick close and a slower reopen; sometimes a double blink, and a blink
+    // tends to come with a big head turn, as real animals do
+    const BL = 0.2;
     this._blinkT -= dt;
-    if (this._blinkT < 0) { this.blink = 0.16; this._blinkT = 2 + Math.random() * 4; }
+    if (this._blinkT < 0 || (Math.abs(turnLead) > 0.25 && this.blink <= 0 && this._blinkT < 1.6)) {
+      this.blink = BL; this._blinkT = Math.random() < 0.2 ? BL + 0.12 : 2 + Math.random() * 4;
+    }
     this.blink = Math.max(0, this.blink - dt);
-    const open = c.eyesOpen * (this.blink > 0 ? 0.08 : 1);
+    const bp = this.blink > 0 ? 1 - this.blink / BL : 1; // 0..1 through the blink
+    const shut = this.blink > 0 ? (bp < 0.35 ? bp / 0.35 : 1 - (bp - 0.35) / 0.65) : 0;
+    const open = c.eyesOpen * (1 - 0.92 * shut * shut * (3 - 2 * shut));
     for (const l of this.lids) l.scale.y = Math.max(0.06, open);
-    for (const e of this.eyes) { e.group.rotation.set(-this.look.pitch * 0.3 * lw, e.baseYaw + this.look.yaw * 0.25 * lw, 0); }
+    // eyes: small quick darts while idle, and they lead the head into a turn
+    this._sacT = (this._sacT ?? 1) - dt;
+    if (this._sacT < 0) { this._sacT = 0.5 + Math.random() * 2; this._sac = { y: (Math.random() - 0.5) * 0.3 * idle, x: (Math.random() - 0.5) * 0.14 * idle }; }
+    const sc = this._sac || { x: 0, y: 0 }, ek = Math.min(1, dt * 30);
+    this._eyeX = (this._eyeX || 0) + (sc.x - (this._eyeX || 0)) * ek;
+    this._eyeY = (this._eyeY || 0) + (sc.y + turnLead * 0.6 - (this._eyeY || 0)) * ek;
+    for (const e of this.eyes) { e.group.rotation.set(-this.look.pitch * 0.3 * lw + this._eyeX, e.baseYaw + this.look.yaw * 0.25 * lw + this._eyeY, 0); }
 
     this.group.updateMatrixWorld(true);
     if (this.tail) this._updateTail(dt, ground);
