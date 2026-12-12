@@ -384,8 +384,19 @@ export class DenWorld extends RoomWorld {
       log.rotation.set(0, ry, Math.PI / 2 + rz); log.position.set(x + lx, f + ly, z + lz); g.add(log);
     }
     this.coalMat = new THREE.MeshStandardMaterial({ color: '#2a1208', emissive: '#ff5a10', emissiveIntensity: 1, roughness: 1 });
-    const coals = new THREE.Mesh(new THREE.CylinderGeometry(fw * 0.35, fw * 0.4, 0.12, 16), this.coalMat);
-    coals.position.set(x, f + 0.08, z + 0.6); g.add(coals);
+    { /* a lumpy mound of coals rather than a flat disc: dome with noisy chunks, glowing cracks between them */
+      const cg = new THREE.SphereGeometry(1, 28, 7, 0, Math.PI * 2, 0, Math.PI / 2), cp = cg.attributes.position, cr = mulberry32(51);
+      const bumps = Array.from({ length: 22 }, () => [cr() * 2 - 1, cr() * 2 - 1, 0.08 + cr() * 0.12]);
+      for (let i = 0; i < cp.count; i++) {
+        const vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i); let b = 0;
+        for (const [bx, bz, bh] of bumps) { const d = Math.hypot(vx - bx, vz - bz); b = Math.max(b, bh * Math.max(0, 1 - d / 0.32)); }
+        cp.setXYZ(i, vx * fw * 0.4, (vy * 0.08 + b * Math.min(1, vy * 4 + 0.2)), vz * fw * 0.4);
+      }
+      cg.computeVertexNormals();
+      this.coalMat.emissiveMap = crack; this.coalMat.color.set('#3a2216'); this.coalMat.roughness = 0.9;
+      const coals = new THREE.Mesh(cg, this.coalMat);
+      coals.position.set(x, f + 0.05, z + 0.6); g.add(coals);
+    }
     g.traverse((o) => { if (o.isMesh) { o.castShadow = o !== breast; o.receiveShadow = true; } });
     const fmat = flameMaterial(this.flameU, { boost: 1.5 });
     const flames = new THREE.Group();
