@@ -407,6 +407,10 @@ export class GrottoWorld extends RoomWorld {
     bg.fillStyle = '#fff4e0'; bg.fillRect(0, 108, 16, 22); // pale growing rim
     bg.fillStyle = '#efe0c4'; bg.fillRect(0, 0, 16, 108); // creamy pored underside
     for (let i = 0; i < 200; i++) { bg.fillStyle = 'rgba(150,120,80,0.35)'; bg.fillRect(Math.random() * 16, Math.random() * 108, 1, 1); }
+    { /* shade toward the wall (both ends of the half-lathe), so each shelf reads as growing out of the bark, not hovering in front of it */
+      const sg = bg.createLinearGradient(0, 0, 16, 0);
+      sg.addColorStop(0, 'rgba(30,18,8,0.85)'); sg.addColorStop(0.22, 'rgba(30,18,8,0)'); sg.addColorStop(0.78, 'rgba(30,18,8,0)'); sg.addColorStop(1, 'rgba(30,18,8,0.85)');
+      bg.fillStyle = sg; bg.fillRect(0, 0, 16, 256); }
     const bm = toTex(bc, { repeat: false });
     const mat = new THREE.MeshStandardMaterial({ map: bm, roughness: 0.8, emissiveMap: bm, emissive: '#8a7058', side: THREE.DoubleSide });
     const g = new THREE.Group();
