@@ -379,7 +379,9 @@ export class GrottoWorld extends RoomWorld {
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, f, -D / 2);
     group.add(floor);
     // moss carpet patches (soft bumps)
-    const mossMat = new THREE.MeshStandardMaterial({ color: '#4a6a24', roughness: 1, normalMap: soil.normal }), mossG = new THREE.Group();
+    this._mossTex(); /* speckled cushion-moss texture, so the carpet patches aren't smooth green domes */
+    const carpetT = this._cushionMoss.clone(); carpetT.needsUpdate = true; carpetT.repeat.set(5, 3);
+    const mossMat = new THREE.MeshStandardMaterial({ color: '#b8c8a0', map: carpetT, bumpMap: carpetT, bumpScale: 3, roughness: 1 }), mossG = new THREE.Group();
     for (let i = 0; i < 16; i++) {
       const x = (rnd() - 0.5) * (W - 0.8), z = -1.5 - rnd() * (D - 2.5);
       const PL = this.places; if (PL && (Math.hypot(x - PL.pond.x, (z - PL.pond.z) / 1.0) < PL.pondR + 0.9 || Math.hypot(x - PL.cup.x, z - PL.cup.z) < 1.6)) continue; // keep the pond and teacup clear
@@ -396,6 +398,13 @@ export class GrottoWorld extends RoomWorld {
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(W, edgeH), new THREE.MeshStandardMaterial({ map: edgeMap, roughness: 1, emissiveMap: edgeMap, emissive: '#5a4a3a' })); // faint bounce so the cross-section isn't a black band
     edge.position.set(0, f - edgeH / 2, -0.15);
     group.add(edge);
+  }
+
+  _mossTex() {
+    if (!this._cushionMoss) { const mc = canvas(128, 128), mx = mc.getContext('2d'); mx.fillStyle = '#4a7424'; mx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 2600; i++) { const v = Math.random(); mx.fillStyle = v < 0.4 ? '#6a9a30' : v < 0.7 ? '#38581a' : v < 0.95 ? '#82b040' : '#c8d880'; mx.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+      this._cushionMoss = toTex(mc); this._cushionMoss.repeat.set(2, 2); }
+    return this._cushionMoss;
   }
 
   _buildBrackets(group, W, D, f, rnd) {
@@ -760,9 +769,7 @@ export class GrottoWorld extends RoomWorld {
     group.add(top);
     // moss lip and a little ladder of shelf fungus up the side
     // cushion moss: speckled tones in the colour, a fine bump, and lumpy shapes rather than smooth domes
-    if (!this._cushionMoss) { const mc = canvas(128, 128), mx = mc.getContext('2d'); mx.fillStyle = '#4a7424'; mx.fillRect(0, 0, 128, 128);
-      for (let i = 0; i < 2600; i++) { const v = Math.random(); mx.fillStyle = v < 0.4 ? '#6a9a30' : v < 0.7 ? '#38581a' : v < 0.95 ? '#82b040' : '#c8d880'; mx.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2); }
-      this._cushionMoss = toTex(mc); this._cushionMoss.repeat.set(2, 2); }
+    this._mossTex();
     const mossG = new THREE.Group(), mossM = new THREE.MeshStandardMaterial({ color: '#c8d8b0', map: this._cushionMoss, roughness: 1, bumpMap: this._cushionMoss, bumpScale: 4 });
     for (let k = 0; k < 16; k++) {
       if (k % 5 === 2) continue; // gaps where the bare wood shows
