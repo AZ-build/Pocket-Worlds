@@ -711,7 +711,10 @@ export class GlowmoonWorld extends RoomWorld {
     this._updateLeaper(dt, t);
     if (this.aurora) {
       const A = this.auroraS; this.auroraU.uTime.value = t;
-      if (t > A.next && !this.aurora.visible) { A.until = t + 50 + Math.random() * 30; A.next = A.until + 150 + Math.random() * 150; this.aurora.visible = true; }
+      if (t > A.next && !this.aurora.visible) { A.until = t + 50 + Math.random() * 30; A.next = A.until + 150 + Math.random() * 150; this.aurora.visible = true; A.greet = t + 4; }
+      if (A.greet && t > A.greet) { A.greet = 0; // the drifters notice it: all look up, the boldest one twirls for joy
+        for (const c of this.creatures || []) { if (c.activity === 'rest' || c.activity === 'follow') continue; c.lookAt = this.aurora.position; c.lookUntil = c.t + 4; }
+        const b = (this.creatures || []).filter((c) => c.activity === 'wander').sort((a, b) => b.traits.boldness - a.traits.boldness)[0]; b?.start('twirl'); }
       const want = t < A.until ? 1 : 0, u = this.auroraU.uA;
       u.value += (want - u.value) * Math.min(1, dt * 0.25);
       if (!want && u.value < 0.01) { u.value = 0; this.aurora.visible = false; }
