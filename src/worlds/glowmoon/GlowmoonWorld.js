@@ -287,6 +287,26 @@ export class GlowmoonWorld extends RoomWorld {
         place: (r) => { const a = r() * 6.3, d = Math.sqrt(r()) * s * 0.72; const x = Math.cos(a) * d, zz = Math.sin(a) * d * 0.8; if (Math.hypot(x - 0.3, zz) < 0.45) return null; return { x, y: 0.12 * s, z: zz }; },
       });
       bakeGroup(g); // roots and pearls: 14 draws down to 2 per island (the island moves as one piece)
+      if (seed === 1) { // a thin trickle of glowing water spills off the rim and frays into sparkles as it falls
+        this.trickleU ??= { uTime: { value: 0 }, uGlow: { value: 1 } };
+        const tm = new THREE.ShaderMaterial({ uniforms: this.trickleU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+          vertexShader: 'varying vec2 vUv; uniform float uTime; void main(){ vUv = uv; vec3 p = position; p.x += sin(uv.y * 6.0 - uTime * 1.3) * 0.04 * (1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+          fragmentShader: `uniform float uTime, uGlow; varying vec2 vUv;
+            float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+            void main(){
+              float d = 1.0 - vUv.y; // 0 at the rim, 1 at the bottom
+              float w = 0.5 - abs(vUv.x - 0.5);
+              float core = smoothstep(0.0, 0.32 - d * 0.22, w);
+              vec2 g = vec2(vUv.x * 6.0, vUv.y * 40.0 + uTime * 5.0); float n = h(floor(g));
+              float drops = step(0.55, n) * smoothstep(0.5, 0.0, abs(fract(g.y) - 0.5));
+              float body = mix(core * (0.7 + 0.3 * sin(vUv.y * 60.0 + uTime * 9.0)), drops * smoothstep(0.1, 0.45, w), smoothstep(0.15, 0.6, d));
+              float a = body * (1.0 - smoothstep(0.55, 1.0, d)) * uGlow;
+              gl_FragColor = vec4(vec3(0.25, 0.95, 0.85) * a * 0.9, 1.0);
+            }` });
+        const L = 5.5, strip = new THREE.Mesh(new THREE.PlaneGeometry(0.16, L, 1, 24), tm);
+        strip.position.set(s * 0.78, 0.05 - L / 2, s * 0.25); strip.userData.noShadow = true; strip.renderOrder = 3; g.add(strip);
+        this.trickleTop = { g, local: new THREE.Vector3(s * 0.78, 0.05, s * 0.25) };
+      }
       g.position.set(fx * W, y, z);
       group.add(g);
       const isl = { group: g, base: y, ph: rnd() * 6, top: 0.15 * s, r: s };
@@ -661,6 +681,8 @@ export class GlowmoonWorld extends RoomWorld {
     const L = this.lighting;
     this.motes?.update(t);
     this.glowMoths?.update(dt, t);
+    if (this.trickleU) { this.trickleU.uTime.value = t; this.trickleU.uGlow.value = 0.6 + L.glow * 0.4;
+      if (Math.random() < dt * 2) { const T = this.trickleTop; T.g.localToWorld(_v.copy(T.local)); this.sparks.spawn(_v, _v2.set((Math.random() - 0.5) * 0.3, 0.2, 0.1), { life: 0.8, size: 0.06, color: '#9affea', alpha: 0.8, drag: 1, gravity: 1.5 }); } }
     for (const isl of this.islands || []) {
       isl.group.position.y = isl.base + Math.sin(t * 0.4 + isl.ph) * 0.18;
       isl.group.rotation.y = Math.sin(t * 0.1 + isl.ph) * 0.1;
