@@ -1045,7 +1045,16 @@ export class DenWorld extends RoomWorld {
       }
     }
     this.fire = Math.max(0.12, this.fire - dt / 260);
-    const flick = 0.85 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05 + Math.sin(t * 5.1) * 0.06;
+    { // now and then a log settles in the grate: a pop, a fountain of sparks and a brief flare
+      const S = this._settle ??= { next: 30 + Math.random() * 40, k: 0 };
+      if (t > S.next && this.fire > 0.4) { S.next = t + 45 + Math.random() * 60; S.k = 1;
+        for (let i = 0; i < 26; i++) this.sparks.spawn(_v.copy(this.firePos).add(_v2.set((Math.random() - 0.5) * 0.8, -0.2, (Math.random() - 0.5) * 0.3)), _v2.set((Math.random() - 0.5) * 1.4, 1.2 + Math.random() * 2.4, (Math.random() - 0.3) * 0.8), { life: 0.8 + Math.random() * 0.9, size: 0.05 + Math.random() * 0.05, color: Math.random() < 0.5 ? '#ffd070' : '#ff8030', alpha: 1, drag: 0.7, gravity: 1.2 });
+        this.audio?.crackle({ gain: 0.35 }); this.audio?.crackle({ gain: 0.2 });
+        const d = this.dragon; if (d && d.lookUntil < d.t) { d.lookAt = this.firePos; d.lookUntil = d.t + 1.6; }
+      }
+      S.k = Math.max(0, S.k - dt * 1.4); this._flare = S.k * S.k;
+    }
+    const flick = (this._flare || 0) * 0.45 + 0.85 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05 + Math.sin(t * 5.1) * 0.06;
     this.flameU.uI.value = this.fire;
     const L = this.lighting;
     this.sun.intensity = L.sunI * (0.3 + this.fire * 0.9) * flick;
