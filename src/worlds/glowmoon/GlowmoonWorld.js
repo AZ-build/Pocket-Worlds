@@ -587,8 +587,37 @@ function skyTexture() {
     const halo = g.createRadialGradient(x, y, r, x, y, r * 1.8); halo.addColorStop(0, 'rgba(200,220,255,0.25)'); halo.addColorStop(1, 'rgba(200,220,255,0)');
     g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 1.8, 0, 7); g.fill();
   };
-  moon(w * 0.68, h * 0.2, 95, '#e8f4ff', '#8aa8d8');
-  moon(w * 0.22, h * 0.33, 34, '#ffd8f0', '#c87ab8');
+  // big moon: maria, rimmed craters, a soft terminator and limb darkening
+  { const x = w * 0.68, y = h * 0.2, r = 95;
+    const halo = g.createRadialGradient(x, y, r, x, y, r * 2.1); halo.addColorStop(0, 'rgba(200,220,255,0.28)'); halo.addColorStop(1, 'rgba(200,220,255,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 2.1, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+    const mg = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); mg.addColorStop(0, '#f0f6ff'); mg.addColorStop(0.8, '#c0d0ec'); mg.addColorStop(1, '#8aa0cc');
+    g.fillStyle = mg; g.fillRect(x - r, y - r, r * 2, r * 2);
+    for (let i = 0; i < 7; i++) { const mx = x + (rnd() - 0.4) * r * 1.1, my = y + (rnd() - 0.5) * r * 1.1, mr = r * (0.18 + rnd() * 0.25); const m = g.createRadialGradient(mx, my, 0, mx, my, mr); m.addColorStop(0, 'rgba(70,80,130,0.4)'); m.addColorStop(0.7, 'rgba(70,80,130,0.24)'); m.addColorStop(1, 'rgba(70,80,130,0)'); g.fillStyle = m; g.fillRect(mx - mr, my - mr, mr * 2, mr * 2); }
+    for (let i = 0; i < 26; i++) { const a = rnd() * 6.3, d = Math.sqrt(rnd()) * r * 0.9, cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d, cr = r * (0.025 + rnd() * rnd() * 0.12);
+      g.fillStyle = 'rgba(40,40,90,0.11)'; g.beginPath(); g.arc(cx + cr * 0.15, cy + cr * 0.15, cr, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = Math.max(1, cr * 0.25); g.beginPath(); g.arc(cx, cy, cr, Math.PI * 0.9, Math.PI * 1.7); g.stroke(); }
+    const term = g.createLinearGradient(x - r * 0.2, y - r * 0.6, x + r, y + r * 0.6); term.addColorStop(0, 'rgba(10,6,40,0)'); term.addColorStop(0.55, 'rgba(10,6,40,0)'); term.addColorStop(1, 'rgba(10,6,40,0.75)');
+    g.fillStyle = term; g.fillRect(x - r, y - r, r * 2, r * 2);
+    const limb = g.createRadialGradient(x, y, r * 0.75, x, y, r); limb.addColorStop(0, 'rgba(20,20,70,0)'); limb.addColorStop(1, 'rgba(20,20,70,0.3)');
+    g.fillStyle = limb; g.fillRect(x - r, y - r, r * 2, r * 2);
+    g.restore(); }
+  // small ringed planet: soft cloud bands, a tilted ring passing behind then in front
+  { const x = w * 0.22, y = h * 0.33, r = 32, tilt = -0.35;
+    const ring = (front) => { g.save(); g.translate(x, y); g.rotate(tilt); g.beginPath(); g.rect(-r * 2.4, front ? 0 : -r * 2.4, r * 4.8, r * 2.4); g.clip();
+      for (let k = 0; k < 3; k++) { g.strokeStyle = ['rgba(255,220,240,0.55)', 'rgba(200,170,230,0.35)', 'rgba(255,230,250,0.45)'][k]; g.lineWidth = [5, 3, 2][k]; g.beginPath(); g.ellipse(0, 0, r * (1.55 + k * 0.22), r * (0.32 + k * 0.05), 0, 0, 7); g.stroke(); }
+      g.restore(); };
+    ring(false);
+    const halo = g.createRadialGradient(x, y, r, x, y, r * 1.7); halo.addColorStop(0, 'rgba(255,170,220,0.22)'); halo.addColorStop(1, 'rgba(255,170,220,0)'); g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 1.7, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.translate(x, y); g.rotate(tilt);
+    const bands = ['#ffd8f0', '#e8a8d8', '#f8c8e8', '#c87ab8', '#f0b8e0', '#d890c8', '#ffe0f4', '#b86aa8'];
+    let yy = -r; for (let i = 0; yy < r; i++) { const bh = 4 + rnd() * 9; g.fillStyle = bands[i % bands.length]; g.fillRect(-r, yy, r * 2, bh + 1); yy += bh; }
+    g.fillStyle = 'rgba(255,255,255,0.18)'; for (let i = 0; i < 30; i++) { g.beginPath(); g.ellipse((rnd() - 0.5) * r * 2, (rnd() - 0.5) * r * 2, 3 + rnd() * 8, 1 + rnd() * 1.5, 0, 0, 7); g.fill(); }
+    g.rotate(-tilt); g.translate(-x, -y);
+    const sh = g.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.2, x, y, r * 1.05); sh.addColorStop(0, 'rgba(40,10,60,0)'); sh.addColorStop(0.6, 'rgba(40,10,60,0.1)'); sh.addColorStop(1, 'rgba(40,10,60,0.65)');
+    g.fillStyle = sh; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
+    ring(true); }
   // distant mesas
   g.fillStyle = '#140a30';
   g.beginPath(); g.moveTo(0, h);
