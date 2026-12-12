@@ -60,6 +60,7 @@ export class DenWorld extends RoomWorld {
     this._buildFireplace(group, P, f, D);
     this._buildHoard(group, P, f, rnd);
     this._buildGlints(group, P);
+    this._buildMouse(group, P);
     this._buildFurniture(group, P, W, H, D, f, rnd);
 
     // window light from the right wall
@@ -494,6 +495,60 @@ export class DenWorld extends RoomWorld {
     this._rebuildPile();
   }
 
+  _buildMouse(group, P) {
+    // a mouse lives in a hole at the foot of the treasure ledge: peeks out, sometimes scurries about, bolts when the dragon comes near
+    const f = this.floorY, hx = (P.ledge.x0 + this.W / 2) / 2 + 0.9, hz = P.ledge.z0;
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.27, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#050302' }));
+    hole.scale.y = 1.4; hole.position.set(hx, f + 0.005, hz + 0.012); group.add(hole);
+    const fur = new THREE.MeshStandardMaterial({ color: '#a08e7e', roughness: 0.85 });
+    const pink = new THREE.MeshStandardMaterial({ color: '#e8a0a0', roughness: 0.6 });
+    const eyeM = new THREE.MeshStandardMaterial({ color: '#050505', roughness: 0.15 });
+    const M = new THREE.Group(), head = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), fur); body.scale.set(1, 0.85, 1.55); body.position.y = 0.085; M.add(body);
+    head.position.set(0, 0.11, 0.14); M.add(head);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), fur); hd.scale.set(0.95, 0.9, 1.2); head.add(hd);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 8), fur); nose.rotation.x = Math.PI / 2; nose.position.z = 0.1; head.add(nose);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), pink); tip.position.z = 0.145; head.add(tip);
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), pink); ear.material.side = THREE.DoubleSide; ear.position.set(sx * 0.045, 0.06, -0.01); ear.rotation.set(-0.2, sx * 0.4, 0); head.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), eyeM); eye.position.set(sx * 0.038, 0.02, 0.06); head.add(eye);
+    }
+    const tc = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.06, -0.14), new THREE.Vector3(0.05, 0.03, -0.25), new THREE.Vector3(-0.04, 0.01, -0.36), new THREE.Vector3(0.02, 0.01, -0.46)]);
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(tc, 12, 0.008, 5), pink); M.add(tail);
+    M.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    M.scale.setScalar(1.5);
+    group.add(M);
+    this.mouse = { M, head, home: new THREE.Vector3(hx, f, hz - 0.35), door: new THREE.Vector3(hx, f, hz + 0.12), pos: new THREE.Vector3(hx, f, hz - 0.35), state: 'in', wait: 15 + Math.random() * 20, yaw: 0, goal: null };
+  }
+
+  _updateMouse(dt, t) {
+    const m = this.mouse; if (!m) return;
+    const d = this.dragon, near = d ? Math.hypot(d.pos.x - m.pos.x, d.pos.z - m.pos.z) < 2.4 && d.alt < 0.3 : false;
+    const go = (to, sp) => { const dx = to.x - m.pos.x, dz = to.z - m.pos.z, L = Math.hypot(dx, dz); if (L < 0.02) return true; const st = Math.min(L, sp * dt); m.pos.x += dx / L * st; m.pos.z += dz / L * st; const yw = Math.atan2(dx, dz); let dy = yw - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += dy * Math.min(1, dt * 12); return false; };
+    let moving = false, sniff = 0;
+    m.wait -= dt;
+    switch (m.state) {
+      case 'in': if (m.wait < 0 && !near) { m.state = 'peek'; m.wait = 3 + Math.random() * 3; } break;
+      case 'peek': moving = !go(m.door, 0.6); sniff = 1;
+        if (near) { m.state = 'flee'; break; }
+        if (m.wait < 0) { if (Math.random() < 0.55) { m.state = 'roam'; m.goal = new THREE.Vector3(m.home.x + (Math.random() - 0.6) * 1.6, m.home.y, m.door.z + 0.4 + Math.random() * 0.9); m.wait = 12; } else m.state = 'flee'; }
+        break;
+      case 'roam': {
+        if (near) { m.state = 'flee'; this.audio?.voice?.({ base: 2400, slide: 1.4, dur: 0.08, gain: 0.015, type: 'sine' }); break; }
+        if (go(m.goal, 1.3)) { sniff = 1; if (Math.random() < dt * 0.5) { m.goal.set(m.home.x + (Math.random() - 0.6) * 1.6, m.home.y, m.door.z + 0.3 + Math.random() * 1.0); } }
+        else moving = true;
+        if (m.wait < 0) m.state = 'flee';
+        break;
+      }
+      case 'flee': { const target = Math.hypot(m.pos.x - m.door.x, m.pos.z - m.door.z) > 0.05 && m.pos.z > m.door.z + 0.01 ? m.door : m.home; moving = !go(target, 2.2);
+        if (target === m.home && !moving) { m.state = 'in'; m.wait = 25 + Math.random() * 40; } break; }
+    }
+    // hop-scurry bob, twitchy sniffing head
+    const bob = moving ? Math.abs(Math.sin(t * 28)) * 0.025 : 0;
+    m.M.position.set(m.pos.x, m.pos.y + bob, m.pos.z); m.M.rotation.y = m.yaw;
+    m.head.rotation.x = sniff ? Math.sin(t * 17) * 0.08 - 0.1 : 0; m.head.rotation.y = sniff ? Math.sin(t * 2.3) * 0.5 : 0;
+  }
+
   _buildGlints(group, P) {
     // star-shaped glints that wink on the gold now and then, brighter when the fire is high
     const c = canvas(64, 64), g = c.getContext('2d');
@@ -916,6 +971,7 @@ export class DenWorld extends RoomWorld {
     this._updateYarn(dt);
     this._updateItems(dt);
     this._updateGlints(dt);
+    this._updateMouse(dt, t);
     if (this.fire > 0.3 && Math.random() < dt * 4 * this.fire) {
       const fp = this.firePos;
       this.sparks.spawn(_v.set(fp.x + (Math.random() - 0.5) * 1.2, fp.y + 0.6, fp.z), _v2.set((Math.random() - 0.5) * 0.3, 1.2 + Math.random(), 0.2), { life: 1.6, size: 0.06, color: '#ffb050', alpha: 1, drag: 0.4 });
