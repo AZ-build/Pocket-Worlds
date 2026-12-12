@@ -37,7 +37,7 @@ function cleanGeo(geo) {
 }
 
 /* ---------------------------------------------------------------- rocks */
-const ROCK_COLORS = { base: new THREE.Color('#a69a86'), dark: new THREE.Color('#5e554b'), moss: new THREE.Color('#5f8f3c'), algae: new THREE.Color('#9bb85a'), coralline: new THREE.Color('#b86f9a'), purple: new THREE.Color('#7b4fa8'), bleach: new THREE.Color('#e6dccb') };
+const ROCK_COLORS = { base: new THREE.Color('#c8ae8a'), dark: new THREE.Color('#6a5848'), moss: new THREE.Color('#5f9a38'), algae: new THREE.Color('#a8c45a'), coralline: new THREE.Color('#d0709e'), purple: new THREE.Color('#8a4fc0'), bleach: new THREE.Color('#efe2cc'), sponge: new THREE.Color('#e8792e'), lime: new THREE.Color('#c9d84a') };
 
 function colorRock(geo, seed, { moss = 0.35, coralline = 0.4 } = {}) {
   const pos = geo.attributes.position, nrm = geo.attributes.normal;
@@ -51,11 +51,15 @@ function colorRock(geo, seed, { moss = 0.35, coralline = 0.4 } = {}) {
     _c.offsetHSL(n2 * 0.03, 0, n2 * 0.12);
     const mossAmt = THREE.MathUtils.smoothstep(ny + n1 * 0.8 + n2 * 0.6, 0.55, 0.95) * moss;
     _c.lerp(n2 > 0 ? ROCK_COLORS.moss : ROCK_COLORS.algae, mossAmt);
-    const cor = THREE.MathUtils.smoothstep(n2 + n1 * 0.5, 0.2, 0.42) * coralline * (1 - mossAmt);
+    const cor = THREE.MathUtils.smoothstep(n2 + n1 * 0.5, 0.08, 0.32) * coralline * 1.15 * (1 - mossAmt);
     _c.lerp(ROCK_COLORS.coralline, cor);
     const n3 = fbm3(_v.x * 9 + seed, _v.y * 9, _v.z * 9, 2);
-    if (n3 > 0.28) _c.lerp(ROCK_COLORS.purple, 0.55 * coralline);     // little encrusting patches
+    if (n3 > 0.26) _c.lerp(ROCK_COLORS.purple, 0.65 * coralline);     // little encrusting patches
     else if (n3 < -0.32) _c.lerp(ROCK_COLORS.bleach, 0.5);
+    // sparse bright encrusting sponge / lime algae dots, like live rock in the mockups
+    const n4 = fbm3(_v.x * 5.3 - seed, _v.y * 5.3, _v.z * 5.3 + seed, 2);
+    if (n4 > 0.3) _c.lerp(ROCK_COLORS.sponge, 0.8 * coralline * (1 - mossAmt));
+    else if (n4 < -0.4) _c.lerp(ROCK_COLORS.lime, 0.5 * (1 - cor));
     // crevice darkening from the underside
     _c.multiplyScalar(0.55 + 0.45 * THREE.MathUtils.smoothstep(ny, -0.6, 0.4));
     col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
@@ -98,7 +102,7 @@ export function getRockMaterial() {
           // cavities: darker where the detail dips; ridges catch a little sheen
           float cav = (tz.z * bw.z + ty.z * bw.y + tx.z * bw.x);
           float cav2 = (fz.z * bw.z + fy.z * bw.y + fx.z * bw.x);
-          diffuseColor.rgb *= 0.7 + 0.32 * cav + 0.12 * cav2;
+          diffuseColor.rgb *= 0.8 + 0.26 * cav + 0.1 * cav2;
           roughnessFactor = clamp(roughnessFactor - 0.25 * max(0.0, cav - 0.6), 0.45, 1.0);
         }`);
   };
