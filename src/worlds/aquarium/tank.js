@@ -12,7 +12,7 @@ export function makeSandHeight(W, H, D) {
   return (x, z) => {
     const zf = THREE.MathUtils.clamp(-z / D, 0, 1);
     const xf = x / W;
-    let h = floor + 0.45 + zf * zf * 1.6;                       // slopes up toward the back
+    let h = floor + 0.45 + zf * 0.7 + zf * zf * 1.7;                       // slopes up toward the back
     h += 0.22 * Math.sin(x * 0.8 + zf * 3.1) + 0.12 * Math.sin(x * 2.1 - zf * 6.3 + 1.3);
     h += 0.5 * Math.exp(-((xf + 0.36) ** 2) * 40) * zf;          // mound under left plants
     h += 0.35 * Math.exp(-((xf - 0.18) ** 2) * 30 - ((zf - 0.62) ** 2) * 18); // base of arch
@@ -40,9 +40,9 @@ function getSandTextures() {
     for (let i = 0; i < size * size; i++) {
       const v = grain[i], b = big[i];
       const speck = rnd();
-      let r = 214 + (v - 0.5) * 70 + (b - 0.5) * 40;
-      let gg = 194 + (v - 0.5) * 64 + (b - 0.5) * 34;
-      let bb = 158 + (v - 0.5) * 56 + (b - 0.5) * 26;
+      let r = 230 + (v - 0.5) * 70 + (b - 0.5) * 40;
+      let gg = 216 + (v - 0.5) * 64 + (b - 0.5) * 34;
+      let bb = 184 + (v - 0.5) * 56 + (b - 0.5) * 26;
       if (speck < 0.025) { r *= 0.55; gg *= 0.55; bb *= 0.58; }            // dark grains
       else if (speck > 0.985) { r = 250; gg = 246; bb = 236; }              // bright quartz
       else if (speck > 0.975) { r *= 1.05; gg *= 0.86; bb *= 0.8; }         // pinkish shell bits
@@ -70,7 +70,7 @@ export function buildSand(W, H, D, sandHeight) {
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 5, pos.getZ(i) / 5);
   const sandMat = new THREE.MeshStandardMaterial({
-    map, color: '#f2dcb6', normalMap: normal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95, metalness: 0,
+    map, color: '#fff2dc', normalMap: normal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95, metalness: 0,
   });
   // Real aquarium sand: soft current ripples, a finer second grain, and patchy
   // colour (darker damp hollows, paler crests, scattered dark grains). All in
@@ -105,7 +105,7 @@ export function buildSand(W, H, D, sandHeight) {
           diffuseColor.rgb *= 1.0 + 0.06 * r * amp * 4.0;
         }`);
   };
-  const mat = underwater(sandMat, { causticAmount: 1.7 });
+  const mat = underwater(sandMat, { causticAmount: 2.3 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'sand';
