@@ -479,10 +479,10 @@ export class GrottoWorld extends RoomWorld {
     // different depths behind the opening, so tilting the phone slides them past each other
     const L = forestLayers();
     this.doorMat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uRain: { value: 0 }, uDeer: { value: deerAtlas() }, uDeerS: { value: new THREE.Vector4(-1, 1, 0, 0) }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
+      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uRain: { value: 0 }, uDeer: { value: deerAtlas() }, uDeerS: { value: new THREE.Vector4(-1, 1, 0, 0) }, uEyes: { value: new THREE.Vector4(0.5, 0.2, 0, 0) }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uSky, uFar, uMid, uNear, uDeer; uniform vec4 uDeerS; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime, uRain; varying vec2 vUv; varying vec3 vW;
+        uniform sampler2D uSky, uFar, uMid, uNear, uDeer; uniform vec4 uDeerS, uEyes; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime, uRain; varying vec2 vUv; varying vec3 vW;
         // canopies (upper part of a layer) sway in the breeze; amp scales with how near the layer is
         vec4 layer(sampler2D t, float d, vec3 dir, float amp){
           vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * d / uSize * 0.78;
@@ -515,6 +515,12 @@ export class GrottoWorld extends RoomWorld {
               vec4 d = texture2D(uDeer, vec2((q.x + floor(uDeerS.w - 0.5 + 0.001)) / 3.0, q.y));
               col = mix(col, d.rgb * mix(vec3(1.0), vec3(0.85, 0.9, 0.95), 0.3), d.a);
             }
+          }
+          if (uEyes.z > 0.01) { // at night, a pair of eyes catches the light out in the dark meadow... and is gone
+            vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * 2.5 / uSize * 0.78;
+            vec2 e = (uv - uEyes.xy) * vec2(1.0, 1.6 / max(uEyes.w, 0.08));
+            float g = exp(-dot(e - vec2(0.022, 0.0), e - vec2(0.022, 0.0)) * 7000.0) + exp(-dot(e + vec2(0.022, 0.0), e + vec2(0.022, 0.0)) * 7000.0);
+            col += vec3(0.75, 1.0, 0.55) * g * uEyes.z * 4.0;
           }
           vec4 n = layer(uNear, 1.2, dir, 0.004); col = mix(col, n.rgb, n.a);
           if (uRain > 0.01) { // a soft shower outside: greyer light and fine slanting streaks
@@ -1132,6 +1138,13 @@ export class GrottoWorld extends RoomWorld {
         u.x = D.x; u.y = D.dir; u.z = 0.12;
         if (D.x < -0.25 || D.x > 1.25) { D.on = false; u.w = 0; D.next = t + 70 + Math.random() * 90; }
       } else u.w = 0;
+    }
+    if (this.doorMat) { // night eyes in the doorway: appear, blink once or twice, vanish
+      const E = this._eyes ??= { next: 40 + Math.random() * 60, t0: -99, dur: 0 }, u = this.doorMat.uniforms.uEyes.value, night = this.lighting?.night || 0;
+      if (t > E.next && night > 0.6) { E.t0 = t; E.dur = 5 + Math.random() * 4; E.next = t + 70 + Math.random() * 80; u.x = 0.25 + Math.random() * 0.5; u.y = 0.26 + Math.random() * 0.1; }
+      const k = t - E.t0;
+      if (k < E.dur) { u.z = Math.min(1, k / 0.6, (E.dur - k) / 0.4); const b = (k % 2.7); u.w = b > 2.45 ? 0.08 : 1; } else u.z = 0;
+      if (k > 0 && k < 0.05 && this.pip) { this.pip.lookAt = this.places.door.clone().setY(this.floorY + 1); this.pip.lookUntil = this.pip.t + 3; }
     }
     if (this.doorMat) { // now and then a shower passes outside the doorway
       const R = (this._rain ||= { next: 120 + Math.random() * 120, until: 0, k: 0 });
