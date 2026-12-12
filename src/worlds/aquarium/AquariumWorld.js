@@ -341,6 +341,14 @@ export class AquariumWorld {
     else this.push.strength = Math.max(0, this.push.strength - dt * 0.8);
     swayUniforms.uPushPos.value.copy(this.push.pos);
     swayUniforms.uPushStrength.value = this.push.strength;
+    // plants feel the wake of the five biggest fish
+    const uf = swayUniforms.uFish.value;
+    const fish = this.ctx.fish || [];
+    for (let k = 0; k < uf.length; k++) {
+      const f = fish[k];
+      if (f) uf[k].set(f.pos.x, f.pos.y, f.pos.z, Math.min(1.2, f.speed * 0.35) * f.size * 0.6);
+      else uf[k].set(0, -999, 0, 0);
+    }
     const j = this.engine.motion.jolt;
     swayUniforms.uFlow.value.set(0.12 + Math.sin(t * 0.13) * 0.06 - j.x * 0.05, 0.04 + Math.sin(t * 0.09) * 0.04);
 
