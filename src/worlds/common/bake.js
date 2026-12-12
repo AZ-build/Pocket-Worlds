@@ -22,9 +22,15 @@ export function bakeGroup(group) {
   });
   for (const b of buckets.values()) {
     if (b.list.length < 2) continue;
+    // keep any extra attribute every mesh in the bucket has (e.g. a flame's per-card seed)
+    const keep = new Set(['position', 'normal', 'uv']);
+    for (const name of Object.keys(b.list[0].geometry.attributes)) {
+      const sz = b.list[0].geometry.attributes[name].itemSize;
+      if (b.list.every((o) => o.geometry.attributes[name]?.itemSize === sz)) keep.add(name);
+    }
     const geos = b.list.map((o) => {
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+      for (const name of Object.keys(g.attributes)) if (!keep.has(name)) g.deleteAttribute(name);
       if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       g.morphAttributes = {};
       g.applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld));

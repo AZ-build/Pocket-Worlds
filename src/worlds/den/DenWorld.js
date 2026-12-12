@@ -452,11 +452,14 @@ export class DenWorld extends RoomWorld {
     const spots = [[P.hearth.x - 1.2, this.mantelY, this.mantelZ, 0.42], [P.hearth.x - 0.9, this.mantelY, this.mantelZ, 0.3], [P.hearth.x + 1.1, this.mantelY, this.mantelZ, 0.36],
       [-W / 2 + 0.4, f + 4.25, -5.9, 0.3], [P.hoard.x - 1.15, P.ledge.y + 0.1, P.ledge.z0 - 0.35, 0.55], [P.hoard.x - 0.85, P.ledge.y + 0.1, P.ledge.z0 - 0.25, 0.38], [this.W / 2 - 0.4, P.ledge.y + 0.1, P.ledge.z0 - 0.3, 0.3]];
     this.candleLights = [];
+    // all the candles and sconces are static: merged into a few draws once built (see bakeGroup)
+    const candleG = new THREE.Group(); group.add(candleG);
     spots.forEach(([x, y, z, h], i) => {
       const c = candle(cmat, waxMat, { r: 0.07, h, seed: i + 1 });
-      c.position.set(x, y, z); group.add(c);
+      c.position.set(x, y, z); candleG.add(c);
     });
     this.chandelierSpots.forEach((p, i) => { const c = candle(cmat, waxMat, { r: 0.06, h: 0.25, seed: 20 + i }); c.position.copy(p); this.chandelier.add(c); });
+    bakeGroup(this.chandelier);
     if (!this.chandLight) { this.chandLight = new THREE.PointLight('#ffb070', 0, 10, 1.5); this.scene.add(this.chandLight); }
     this.chandLight.position.copy(this.chandelier.position).add(new THREE.Vector3(0, 0.3, 0));
     // mantel trinkets: a little hourglass and a skull-free bowl of acorns
@@ -502,8 +505,9 @@ export class DenWorld extends RoomWorld {
       const c = candle(cmat, waxMat, { r: 0.05, h: 0.26, seed: 40 + g.id }); c.position.set(0, 0.19, 0.38); g.add(c);
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), this.poolMat); pool.position.set(0, 0.35, 0.03); pool.renderOrder = 2; pool.userData.noShadow = true; g.add(pool);
       g.position.copy(p); g.lookAt(p.clone().add(n));
-      group.add(g);
+      candleG.add(g);
     }
+    bakeGroup(candleG);
     // bundles of drying herbs hanging upside down under the perch beam: crossed cards of
     // painted sprigs fanning out below a red tie
     const herbTex = (() => {
