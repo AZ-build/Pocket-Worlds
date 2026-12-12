@@ -504,17 +504,45 @@ export class DenWorld extends RoomWorld {
       g.position.copy(p); g.lookAt(p.clone().add(n));
       group.add(g);
     }
-    // bundles of drying herbs hanging under the perch beam
-    const herbCols = ['#6a7a3a', '#7a6a3a', '#5a6a4a', '#8a5a5a'];
+    // bundles of drying herbs hanging upside down under the perch beam: crossed cards of
+    // painted sprigs fanning out below a red tie
+    const herbTex = (() => {
+      const c = canvas(128, 256), g = c.getContext('2d'), r = mulberry32(611);
+      for (let k = 0; k < 16; k++) {
+        const x1 = 64 + (r() - 0.5) * 116, len = 170 + r() * 80;
+        const x0 = 64 + (r() - 0.5) * 10;
+        const pt = (u) => [x0 + (x1 - x0) * u * u * 0.9 + (x1 - x0) * u * 0.1, 6 + u * len];
+        g.strokeStyle = `rgb(${110 + r() * 30},${100 + r() * 30},${60 + r() * 20})`; g.lineWidth = 2.2;
+        g.beginPath(); for (let u = 0; u <= 1.001; u += 0.1) { const [x, y] = pt(u); u ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+        // small dry leaves along the stem, flowers at the hanging tips
+        for (let u = 0.12; u < 1; u += 0.045 + r() * 0.03) {
+          const [x, y] = pt(u), side = (Math.floor(u * 30) % 2 ? 1 : -1), l = 9 + r() * 9;
+          g.fillStyle = `rgb(${150 + r() * 50},${160 + r() * 40},${110 + r() * 30})`;
+          g.save(); g.translate(x, y); g.rotate(side * (0.6 + r() * 0.5) + (x1 - x0) * 0.004); g.beginPath(); g.ellipse(0, l * 0.5, l * 0.28, l * 0.55, 0, 0, 7); g.fill(); g.restore();
+        }
+        const [tx, ty] = pt(1);
+        for (let f = 0; f < 6; f++) { g.fillStyle = `rgb(${220 + r() * 30},${210 + r() * 40},${200 + r() * 50})`; g.beginPath(); g.arc(tx + (r() - 0.5) * 9, ty + (r() - 0.5) * 9, 1.6 + r() * 1.4, 0, 7); g.fill(); }
+      }
+      const t = toTex(c, { repeat: false }); return t;
+    })();
+    const herbCols = ['#a8b878', '#c0a878', '#98a888', '#c89898'];
+    const herbMats = herbCols.map((col) => new THREE.MeshStandardMaterial({ color: col, map: herbTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95, emissive: col, emissiveMap: herbTex, emissiveIntensity: 0.12 }));
+    const herbs = new THREE.Group();
+    const cord = new THREE.MeshBasicMaterial({ color: '#3a3020' }), tieMat = new THREE.MeshStandardMaterial({ color: '#a8402a', roughness: 0.8 });
     for (let i = 0; i < 5; i++) {
       const x = -W / 2 + 1.2 + i * ((W - 2.4) / 4) + (rnd() - 0.5) * 0.3, drop = 0.35 + rnd() * 0.3;
-      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, drop, 4), new THREE.MeshBasicMaterial({ color: '#3a3020' }));
-      str.position.set(x, P.beam.y - 0.22 - drop / 2, P.beam.z); group.add(str);
-      const bundle = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 8, 1, true), new THREE.MeshStandardMaterial({ color: herbCols[i % 4], roughness: 0.9, side: THREE.DoubleSide }));
-      bundle.position.set(x, P.beam.y - 0.22 - drop - 0.22, P.beam.z); bundle.castShadow = true; group.add(bundle);
-      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 4, 10), new THREE.MeshStandardMaterial({ color: '#a8402a' }));
-      tie.rotation.x = Math.PI / 2; tie.position.set(x, P.beam.y - 0.22 - drop + 0.02, P.beam.z); group.add(tie);
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, drop, 4), cord);
+      str.position.set(x, P.beam.y - 0.22 - drop / 2, P.beam.z); herbs.add(str);
+      const topY = P.beam.y - 0.22 - drop, hgt = 0.5 + rnd() * 0.15;
+      for (let k = 0; k < 4; k++) {
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(0.46, hgt), herbMats[i % 4]);
+        card.position.set(x, topY - hgt / 2 + 0.02, P.beam.z);
+        card.rotation.y = k * Math.PI / 4 + rnd() * 0.3; card.castShadow = true; herbs.add(card);
+      }
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.014, 4, 10), tieMat);
+      tie.rotation.x = Math.PI / 2; tie.position.set(x, topY - 0.03, P.beam.z); herbs.add(tie);
     }
+    group.add(herbs); bakeGroup(herbs);
     // yarn ball toy
     const Y = this.yarn;
     if (!Y.mesh) {
