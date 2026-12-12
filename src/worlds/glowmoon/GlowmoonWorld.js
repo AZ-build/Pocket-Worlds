@@ -299,6 +299,18 @@ export class GlowmoonWorld extends RoomWorld {
         const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.045 + rnd() * 0.03, 8, 6), pearlMat);
         pearl.position.copy(pts[6]); g.add(pearl);
       }
+      // glowing crystal shards breaking out of the hanging underside, pointing down and out
+      if (!this._shardMat) this._shardMat = facetGlow(new THREE.MeshStandardMaterial({ color: '#3a5ab0', emissive: '#5ad8ff', emissiveIntensity: 1.3, roughness: 0.15, metalness: 0.1 }));
+      { m.updateMatrixWorld(true); const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + rnd() * 0.7, dn = 0.2 + rnd() * 0.5;
+          dir.set(Math.cos(a), -0.25, Math.sin(a)).normalize(); o.set(0, -dn * s * 0.8, 0).addScaledVector(dir, 6); rc.set(o, dir.clone().negate()); /* from outside in: the rock is single-sided */
+          const hit = rc.intersectObject(m, false)[0]; if (!hit) continue;
+          const sh = new THREE.Mesh(crystalGeometry(0.05 + rnd() * 0.05, 0.3 + rnd() * 0.35), this._shardMat);
+          sh.position.copy(hit.point).addScaledVector(dir, -0.06); /* root buried just under the rock surface */
+          const out = new THREE.Vector3(Math.cos(a), -0.9 - rnd() * 0.6, Math.sin(a)).normalize();
+          sh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out); g.add(sh);
+        } }
       // moss fringe spilling over the rim, so the top reads as overgrown rather than a cut edge
       if (!this._fringeMat) this._fringeMat = new THREE.MeshStandardMaterial({ color: '#1a4a4a', emissive: '#3affd0', emissiveIntensity: 0.22, roughness: 0.9 });
       for (let k = 0; k < 44; k++) {
