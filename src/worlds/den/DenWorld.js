@@ -204,11 +204,11 @@ export class DenWorld extends RoomWorld {
         }`,
     }));
     clouds.position.copy(P.window); clouds.position.z += 0.035; clouds.renderOrder = 1; clouds.userData.noShadow = true; group.add(clouds);
-    this.snowU = { uTime: { value: 0 }, uI: { value: 1 } };
+    this.snowU = { uTime: { value: 0 }, uI: { value: 1 }, uFog: { value: new THREE.Vector3(0.5, 0.3, 0) } };
     const snow = new THREE.Mesh(wg, new THREE.ShaderMaterial({
       uniforms: this.snowU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uTime, uI; varying vec2 vUv;
+      fragmentShader: `uniform float uTime, uI; uniform vec3 uFog; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float layer(vec2 uv, float sc, float sp, float sz){
           uv *= vec2(sc * 0.58, sc); uv.y += uTime * sp; uv.x += sin(uTime * 0.4 + uv.y * 0.6) * 0.35;
@@ -221,7 +221,8 @@ export class DenWorld extends RoomWorld {
           // snow banked against the bottom of each pane, drifting up into the corners
           float bank = 0.06 + 0.025 * sin(vUv.x * 23.0) + 0.02 * sin(vUv.x * 61.0 + 1.3) + 0.1 * pow(abs(vUv.x - 0.5) * 2.0, 4.0);
           float s = smoothstep(bank + 0.01, bank - 0.01, vUv.y);
-          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * (a * 0.7 + s * 0.55) * uI, 1.0);
+          vec2 fd = (vUv - uFog.xy) * vec2(0.58, 1.0); float fog = exp(-dot(fd, fd) * 90.0) * uFog.z; // breath misting the glass
+          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * (a * 0.7 + s * 0.55) * uI + vec3(0.55, 0.6, 0.65) * fog, 1.0);
         }`,
     }));
     snow.position.copy(P.window); snow.position.z += 0.04; snow.renderOrder = 1; group.add(snow);
@@ -1018,6 +1019,13 @@ export class DenWorld extends RoomWorld {
       }
     }
     if (this.snowU) this.snowU.uTime.value = t;
+    if (this.snowU && this.dragon) { // Cinder's breath mists the window while he watches the snow
+      const d = this.dragon, F = this.snowU.uFog.value, P = this.places;
+      const watching = d.activity === 'snowwatch' && d.alt > 0.5 && d.plan[0]?.type === 'pose';
+      this._fogK = (this._fogK || 0) + ((watching ? 1 : 0) - (this._fogK || 0)) * Math.min(1, dt * (watching ? 0.5 : 0.15));
+      if (watching) { d.rig.head.getWorldPosition(_v); F.x = (_v.x - P.window.x) / 1.5 + 0.5; F.y = THREE.MathUtils.clamp((_v.y - P.window.y) / 2.6 + 0.5, 0.08, 0.6); }
+      F.z = this._fogK * (0.55 + 0.45 * Math.sin(t * 1.4));
+    }
     if (this.cloudU) this.cloudU.uTime.value = t;
     if (this.owl) {
       const O = this.owlS, night = this.lighting?.night ?? 0;
