@@ -146,13 +146,13 @@ export class GlowmoonWorld extends RoomWorld {
     mat.userData.detailOpts = { emissive: false, strength: 0.5 }; this.detailMats = [mat];
     // the hanging undersides: layered strata (bands of lighter and darker rock, a few glinting seams)
     const sc = canvas(256, 512), sg = sc.getContext('2d');
-    { let y = 0; while (y < 512) { const h = 6 + rnd() * 34, l = 70 + rnd() * 90; sg.fillStyle = `rgb(${l * 0.62 | 0},${l * 0.55 | 0},${l | 0})`; sg.fillRect(0, y, 256, h); y += h; }
+    { let y = 0; while (y < 512) { const h = 6 + rnd() * 34, l = 70 + rnd() * 90; sg.fillStyle = `rgb(${l * 0.74 | 0},${l * 0.68 | 0},${l * 0.92 | 0})`; sg.fillRect(0, y, 256, h); y += h; }
       for (let i = 0; i < 2600; i++) { const v = rnd(); sg.fillStyle = v < 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.12)'; sg.fillRect(rnd() * 256, rnd() * 512, 1 + rnd() * 3, 1); }
       for (let i = 0; i < 9; i++) { const y0 = rnd() * 512; sg.strokeStyle = 'rgba(160,240,255,0.55)'; sg.lineWidth = 1.2; sg.beginPath(); for (let x = 0; x <= 256; x += 8) sg.lineTo(x, y0 + Math.sin(x * 0.05 + i) * 4); sg.stroke(); }
       // cracks running down
       sg.strokeStyle = 'rgba(10,6,24,0.55)'; for (let i = 0; i < 14; i++) { let x = rnd() * 256, y = rnd() * 300; sg.lineWidth = 1 + rnd() * 1.5; sg.beginPath(); sg.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (rnd() - 0.5) * 14; y += 10 + rnd() * 18; sg.lineTo(x, y); } sg.stroke(); } }
     const strata = toTex(sc); strata.repeat.set(1, 1);
-    const under = new THREE.MeshStandardMaterial({ map: strata, normalMap: rock.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.75, color: '#b8b0d8', emissiveMap: strata, emissive: '#8a6af0', emissiveIntensity: 0.6 });
+    const under = new THREE.MeshStandardMaterial({ map: strata, bumpMap: strata, bumpScale: 1.5, roughness: 0.75, color: '#b8b0d8', emissiveMap: strata, emissive: '#8a6af0', emissiveIntensity: 0.6 });
     this.detailMats.push(under);
     this.isleMats = [mat, under];
     const rootMat = new THREE.MeshStandardMaterial({ color: '#4a3a8a', emissive: '#7a5aff', emissiveIntensity: 0.6, roughness: 0.6 });
@@ -183,7 +183,7 @@ export class GlowmoonWorld extends RoomWorld {
       // two material groups: the top half gets veins, the underside gets the soft violet bounce
       { const idx = geo.index, pp = geo.attributes.position; geo.clearGroups();
         const tri = idx ? idx.count / 3 : pp.count / 3, top = [], bot = [];
-        for (let t = 0; t < tri; t++) { const a = idx ? idx.getX(t * 3) : t * 3; (pp.getY(a) > 0.12 ? top : bot).push(t); }
+        for (let t = 0; t < tri; t++) { const a = idx ? idx.getX(t * 3) : t * 3; (Math.min(pp.getY(a), pp.getY(idx ? idx.getX(t * 3 + 1) : t * 3 + 1), pp.getY(idx ? idx.getX(t * 3 + 2) : t * 3 + 2)) > 0.148 ? top : bot).push(t); }
         if (idx) { const arr = []; for (const t of top) arr.push(idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2)); for (const t of bot) arr.push(idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2)); geo.setIndex(arr); geo.addGroup(0, top.length * 3, 0); geo.addGroup(top.length * 3, bot.length * 3, 1); }
         else { geo.addGroup(0, pp.count, 1); } }
       g.add(m);
