@@ -1166,6 +1166,15 @@ export class GrottoWorld extends RoomWorld {
     }
     // mushrooms pulse, brighter after you tap them
     for (const m of this.mushTaps || []) m.kick = Math.max(0, m.kick - dt * 0.6);
+    { // the giant mushrooms answer Pip: a soft pulse when it brushes past a stem or lands on a cap
+      const pp = this.pip?.pos;
+      if (pp) for (const m of this.mushTaps || []) {
+        const d = Math.hypot(pp.x - m.pos.x, pp.z - m.pos.z);
+        const touch = (d < 1.3 && pp.y < this.floorY + 0.6) || (d < m.r + 0.2 && Math.abs(pp.y - m.pos.y) < 0.8);
+        if (touch && !m.touching) m.kick = Math.max(m.kick, pp.y > this.floorY + 1 ? 0.7 : 0.4);
+        m.touching = touch;
+      }
+    }
     const kick = Math.max(...(this.mushTaps || [{ kick: 0 }]).map((m) => m.kick));
     const pulse = 0.85 + Math.sin(t * 0.9) * 0.15;
     for (const g of this.glowMats) {
