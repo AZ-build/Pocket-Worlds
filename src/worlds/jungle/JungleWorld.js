@@ -94,6 +94,7 @@ export class JungleWorld extends RoomWorld {
     this._buildGlowShrooms(group);
     this._buildFrog(group);
     this._buildFlock(group);
+    this._buildDragonfly(group);
 
     // light shafts slanting through the canopy toward the sun spot
     this.shafts = buildShafts(6, { from: new THREE.Vector3(-0.15 * W, H / 2, -7), spread: new THREE.Vector3(W * 0.6, 0, 6), length: H * 1.25, width: 1.5, color: '#fff3cf', seed: 4 });
@@ -882,6 +883,49 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _buildDragonfly(group) {
+    // a dragonfly patrols the pool by day: darts, hovers, darts again; wings a shimmering blur
+    const G = new THREE.Group();
+    const body = new THREE.MeshPhysicalMaterial({ color: '#2ab8c8', metalness: 0.5, roughness: 0.25, iridescence: 1, iridescenceIOR: 1.6, emissive: '#1a6a78', emissiveIntensity: 0.6 });
+    const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.42, 6), body); ab.rotation.x = Math.PI / 2; ab.position.z = -0.2; G.add(ab);
+    const th = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), body); th.scale.z = 1.4; G.add(th);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshStandardMaterial({ color: '#2a5a3a', roughness: 0.2, metalness: 0.4 })); hd.scale.x = 1.4; hd.position.z = 0.06; G.add(hd);
+    const wm = new THREE.MeshBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    const wings = [];
+    for (const [sx, wz] of [[1, 0.02], [-1, 0.02], [1, -0.05], [-1, -0.05]]) {
+      const piv = new THREE.Group(); piv.position.set(0, 0.02, wz);
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.07), wm); w.rotation.x = -Math.PI / 2; w.position.x = sx * 0.16; piv.add(w);
+      G.add(piv); wings.push({ piv, sx });
+    }
+    G.scale.setScalar(1.8); group.add(G);
+    const P = this.places;
+    this.dfly = { G, wings, pos: new THREE.Vector3(P.pool.x, this.floorY + 0.8, P.pool.z), from: new THREE.Vector3(), to: new THREE.Vector3(), k: 1, hover: 1, yaw: 0 };
+  }
+
+  _updateDragonfly(dt, t) {
+    const d = this.dfly; if (!d) return;
+    const night = this.lighting?.night || 0, rain = this.rain?.k || 0;
+    d.G.visible = night < 0.5 && rain < 0.5;
+    if (!d.G.visible) return;
+    const P = this.places;
+    if (d.k >= 1) {
+      d.hover -= dt;
+      if (d.hover < 0) {
+        const a = Math.random() * 6.28, r = Math.random() * (P.poolR + 0.6);
+        d.from.copy(d.pos); d.to.set(P.pool.x + Math.cos(a) * r, this.floorY + 0.5 + Math.random() * 1.1, P.pool.z + Math.sin(a) * r * 0.8 + 0.4);
+        d.k = 0; d.hover = 0.8 + Math.random() * 2.5;
+        const ty = Math.atan2(d.to.x - d.from.x, d.to.z - d.from.z); d.yaw = ty;
+      }
+    } else {
+      d.k = Math.min(1, d.k + dt / 0.35);
+      const e = d.k * d.k * (3 - 2 * d.k);
+      d.pos.lerpVectors(d.from, d.to, e);
+    }
+    let dy = d.yaw - d.G.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); d.G.rotation.y += dy * Math.min(1, dt * 14);
+    d.G.position.set(d.pos.x + Math.sin(t * 7) * 0.015, d.pos.y + Math.sin(t * 5.3) * 0.02, d.pos.z);
+    for (const w of d.wings) w.piv.rotation.z = w.sx * Math.sin(t * 60 + (w.piv.position.z > 0 ? 0 : 1.6)) * 0.6;
+  }
+
   _buildFlock(group) {
     // now and then a small flock crosses the far canopy: parrots by day, bats by night (instanced, 2 draws)
     const N = 7, eye = this.engine.view.eyeDistance, z = -this.D - 9;
@@ -1046,6 +1090,7 @@ export class JungleWorld extends RoomWorld {
   tick(dt, t) {
     this._updateFrog(dt, t);
     this._updateFlock(dt, t);
+    this._updateDragonfly(dt, t);
     if (this.rainU) { // passing showers: fade in, rain ~40 s, fade out; pool gets rain rings
       const R = this.rain; this.rainU.uTime.value = t;
       if (t > R.next && t > R.until) { R.until = t + 35 + Math.random() * 20; R.next = R.until + 150 + Math.random() * 200; }
