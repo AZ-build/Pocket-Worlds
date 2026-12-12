@@ -273,7 +273,10 @@ export class Dragon {
       const to = this.randomPoint();
       const r = Math.random(), idle = [];
       if (r < 0.18 && this.poses.stretch) idle.push({ type: 'pose', pose: 'stretch', dur: 2.2, look: 'none' }, { type: 'pose', pose: 'stand', dur: 0.6 });
-      Pn.push(...this._down(), ...idle, { type: 'walk', to }, { type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.6 ? 'eye' : 'around' });
+      const sit = Math.random() < 0.6;
+      // like a dog settling: sometimes turn round in a little circle before sitting down
+      const circle = sit && Math.random() < 0.3 ? [1, 2, 3].map(() => ({ type: 'face', turn: 2.1 })) : [];
+      Pn.push(...this._down(), ...idle, { type: 'walk', to }, ...circle, { type: 'pose', pose: sit ? 'sit' : 'stand', dur: 2 + Math.random() * 4 + (circle.length ? 3 : 0), look: Math.random() < 0.6 ? 'eye' : 'around' });
       if (r > 0.82 && this.poses.yawn) Pn.push({ type: 'pose', pose: 'yawn', dur: 1.8, look: 'none' }, { type: 'pose', pose: 'sit', dur: 1.5 });
     } else if (kind === 'warm') {
       this.cool.warm = t + 60;
@@ -411,6 +414,7 @@ export class Dragon {
         break;
       }
       case 'face': {
+        if (s.turn != null && s.yaw == null) s.yaw = this.yaw + s.turn; // relative turn, resolved when the step starts
         const want = s.target ? Math.atan2(s.target.x - this.pos.x, s.target.z - this.pos.z) : s.yaw;
         let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         this.yaw += THREE.MathUtils.clamp(dy, -dt * 3.5, dt * 3.5);
