@@ -513,7 +513,21 @@ export class DenWorld extends RoomWorld {
     const rugMap = toTex(rugTex, { repeat: false });
     const rug = new THREE.Mesh(new THREE.CircleGeometry(2.1, 64), new THREE.MeshStandardMaterial({ map: rugMap, bumpMap: rugMap, bumpScale: 0.6, roughness: 1 }));
     rug.rotation.x = -Math.PI / 2; rug.position.set(P.rug.x, f + 0.015, P.rug.z); rug.scale.y = 0.85;
+    rug.material = new THREE.MeshPhysicalMaterial({ map: rugMap, bumpMap: rugMap, bumpScale: 0.6, roughness: 1, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color('#8a6a48') });
     group.add(rug);
+    // woollen pile: two thin shells above the weave, speckled cut-outs, so the rug has a soft knotted depth
+    if (this.engine?.quality !== 'low') {
+      const pc = canvas(256, 256), pg = pc.getContext('2d'); pg.fillStyle = '#000'; pg.fillRect(0, 0, 256, 256);
+      let ps = 7; const prnd = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 9000; i++) { const v = 120 + prnd() * 135 | 0; pg.fillStyle = `rgb(${v},${v},${v})`; pg.fillRect(prnd() * 256, prnd() * 256, 1.5, 1.5); }
+      const pileA = toTex(pc); pileA.repeat.set(5, 5); pileA.colorSpace = THREE.NoColorSpace;
+      for (let k = 1; k <= 2; k++) {
+        const sm = new THREE.MeshStandardMaterial({ map: rugMap, alphaMap: pileA, alphaTest: 0.35 + k * 0.17, roughness: 1, color: new THREE.Color(1, 1, 1).multiplyScalar(0.92 + k * 0.04) });
+        const sh = new THREE.Mesh(rug.geometry, sm);
+        sh.rotation.x = -Math.PI / 2; sh.position.set(P.rug.x, f + 0.015 + k * 0.009, P.rug.z); sh.scale.y = 0.85; sh.userData.noShadow = true;
+        group.add(sh);
+      }
+    }
     // fringe of tassels round the edge
     const frC = canvas(512, 32), fg = frC.getContext('2d');
     for (let x = 0; x < 512; x += 3) { fg.strokeStyle = `rgba(232,${200 + (x % 7) * 4},150,1)`; fg.lineWidth = 1.6; fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x + (Math.random() - 0.5) * 3, 18 + Math.random() * 13); fg.stroke(); }
