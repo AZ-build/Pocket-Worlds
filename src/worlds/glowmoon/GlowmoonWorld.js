@@ -70,6 +70,7 @@ export class GlowmoonWorld extends RoomWorld {
     this._inPool = (x, z, pad = 0.15) => Math.hypot(x - this.pool.x, (z - this.pool.z) * 1.15) < this.pool.r + pad;
     this._buildShell(W, H, D, group, f);
     this._buildPool(group, f, rnd);
+    this._buildCrab(group, f);
     this._buildIslands(group, W, H, D, f, rnd);
     this._buildPlants(group, W, H, D, f, rnd);
     this._buildCrystal(group, W, D, f);
@@ -526,7 +527,70 @@ export class GlowmoonWorld extends RoomWorld {
   }
   resetExtra() { for (const c of this.creatures) c.dispose(); for (const s of this.spores) this.root.remove(s.mesh); this.spores = []; }
 
+  _buildCrab(group, f) {
+    // a little hermit crab wearing a glowing crystal for a shell: sidles about beside the pool, ducks in when a drifter comes low
+    const C = new THREE.Group(), body = new THREE.Group(); C.add(body);
+    const shellM = new THREE.MeshStandardMaterial({ color: '#b89aff', emissive: '#9a6aff', emissiveIntensity: 1.6, roughness: 0.2, flatShading: true });
+    const skin = new THREE.MeshStandardMaterial({ color: '#ff9a7a', emissive: '#ff6a4a', emissiveIntensity: 0.35, roughness: 0.45 });
+    const shell = new THREE.Group(); shell.position.set(0, 0.16, -0.03);
+    [[0, 0, 0, 0.11, 0.34], [0.07, -0.03, 0.03, 0.07, 0.22], [-0.07, -0.04, -0.02, 0.06, 0.18]].forEach(([x, y, z, r, h], i) => {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), shellM); c.position.set(x, y + h / 2 - 0.05, z); c.rotation.set((i - 1) * 0.25, i, (i - 1) * -0.35); shell.add(c);
+    });
+    C.add(shell);
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), skin); torso.scale.set(1.25, 0.6, 0.9); torso.position.y = 0.09; body.add(torso);
+    const legs = [];
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const piv = new THREE.Group(); piv.position.set(sx * 0.1, 0.09, 0.05 - k * 0.06); piv.rotation.z = sx * 0.9;
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.16, 5), skin); l.position.y = -0.08; piv.add(l);
+      body.add(piv); legs.push({ piv, sx, k });
+    }
+    const claws = [];
+    for (const sx of [-1, 1]) {
+      const piv = new THREE.Group(); piv.position.set(sx * 0.07, 0.1, 0.09);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 5), skin); arm.rotation.x = Math.PI / 2; arm.position.z = 0.04; piv.add(arm);
+      const cl = new THREE.Mesh(new THREE.SphereGeometry(sx > 0 ? 0.042 : 0.03, 8, 6), skin); cl.scale.set(0.8, 0.7, 1.3); cl.position.z = 0.1; piv.add(cl);
+      body.add(piv); claws.push(piv);
+    }
+    for (const sx of [-1, 1]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 4), skin); st.position.set(sx * 0.03, 0.15, 0.07); body.add(st);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: '#111' })); e.position.set(sx * 0.03, 0.195, 0.07); body.add(e);
+    }
+    C.scale.setScalar(1.7);
+    group.add(C);
+    const P = this.pool;
+    this.crab = { C, body, legs, claws, shellM, a: new THREE.Vector3(P.x - 1.4, f, P.z - 2.1), b: new THREE.Vector3(P.x + 1.3, f, P.z - 2.4), u: 0.3, dir: 1, pause: 2, hide: 0, phase: 0 };
+    this.crab.pos = new THREE.Vector3().lerpVectors(this.crab.a, this.crab.b, 0.3);
+  }
+
+  _updateCrab(dt, t) {
+    const c = this.crab; if (!c) return;
+    // ducks into its shell when a drifter floats down close
+    const scare = this.creatures.some((d) => d.pos && Math.hypot(d.pos.x - c.pos.x, d.pos.z - c.pos.z) < 1.6 && d.pos.y - c.pos.y < 2.2);
+    c.hide = THREE.MathUtils.clamp(c.hide + (scare ? dt * 4 : -dt * 0.5), 0, 1);
+    const L = Math.hypot(c.b.x - c.a.x, c.b.z - c.a.z);
+    let walk = 0;
+    if (c.hide > 0.05) { /* tucked in */ }
+    else if (c.pause > 0) c.pause -= dt;
+    else {
+      c.u += c.dir * dt * 0.22 / L; walk = 1;
+      if (c.u > 1 || c.u < 0) { c.u = THREE.MathUtils.clamp(c.u, 0, 1); c.dir = -c.dir; c.pause = 3 + Math.random() * 5; }
+      else if (Math.random() < dt * 0.15) c.pause = 1.5 + Math.random() * 3;
+    }
+    c.pos.lerpVectors(c.a, c.b, c.u);
+    c.phase += dt * walk * 14;
+    // sideways: its body faces across the path toward the viewer-ish, so it scuttles crab-wise
+    const yaw = Math.atan2(c.b.x - c.a.x, c.b.z - c.a.z) + Math.PI / 2;
+    c.C.position.set(c.pos.x, c.pos.y + Math.abs(Math.sin(c.phase)) * 0.012 * walk, c.pos.z);
+    c.C.rotation.y = yaw + Math.sin(t * 0.7) * 0.15;
+    const h = c.hide * c.hide * (3 - 2 * c.hide);
+    c.body.position.y = -h * 0.09; c.body.scale.setScalar(1 - h * 0.45);
+    for (const g of c.legs) g.piv.rotation.x = Math.sin(c.phase + g.k * 2.1 + (g.sx > 0 ? Math.PI : 0)) * 0.5 * walk;
+    c.claws.forEach((cl, i) => { cl.rotation.x = walk ? 0.2 : Math.sin(t * (i ? 3.1 : 2.3)) * 0.35 - 0.1; cl.rotation.y = (i ? -1 : 1) * 0.3; });
+    c.shellM.emissiveIntensity = (1.0 + this.lighting.glow * 1.2) * (1 - h * 0.5) * (0.85 + Math.sin(t * 1.3) * 0.15);
+  }
+
   tick(dt, t) {
+    this._updateCrab(dt, t);
     if (this.meteor) {
       const M = this.meteorS;
       if (t > M.next && M.t0 < 0) { M.t0 = t; M.from.set((Math.random() - 0.2) * M.W * 0.6, M.H * (0.2 + Math.random() * 0.25)); const a = -0.35 - Math.random() * 0.4; M.dir.set(-Math.cos(a), Math.sin(a)); }
