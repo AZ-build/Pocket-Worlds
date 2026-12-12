@@ -236,7 +236,9 @@ export class JungleWorld extends RoomWorld {
     this.branch2 = c2;
   }
 
-  _buildDeck(group, P, H) {
+  _buildDeck(outer, P, H) {
+    // everything up here is static: built into its own group and merged by material at the end
+    const group = new THREE.Group(); outer.add(group);
     const planks = plankTextures('#9a6a40');
     const map = planks.map.clone(); map.needsUpdate = true; map.repeat.set(1.2, 1.2);
     const wood = new THREE.MeshStandardMaterial({ map, normalMap: planks.normal, roughness: 0.8, color: '#e0c8a8' });
@@ -338,6 +340,7 @@ export class JungleWorld extends RoomWorld {
     nest.add(bowl, base, lining);
     nest.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     group.add(nest);
+    bakeGroup(group);
   }
 
   _buildLadder(group, P) {
