@@ -178,7 +178,7 @@ export class GlowmoonWorld extends RoomWorld {
       geo.computeVertexNormals();
       // wrap the underside's texture around it (strata run horizontally), keep the top's own uvs
       { const uv = geo.attributes.uv, pp = geo.attributes.position;
-        for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); if (y < 0.16) uv.setXY(i, (Math.atan2(pp.getZ(i), pp.getX(i)) / (Math.PI * 2) + 0.5) * 3, y * 1.4 + seed * 0.37); } uv.needsUpdate = true; }
+        for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); uv.setXY(i, (Math.atan2(pp.getZ(i), pp.getX(i)) / (Math.PI * 2) + 0.5) * 3, Math.min(y, 0.16) * 1.4 + seed * 0.37 + Math.max(0, y - 0.16) * 3); } uv.needsUpdate = true; }
       const m = new THREE.Mesh(geo, [mat, under]); m.scale.set(s, s * 0.8, s * 0.85); m.castShadow = true; m.receiveShadow = true;
       // two material groups: the top half gets veins, the underside gets the soft violet bounce
       { const idx = geo.index, pp = geo.attributes.position; geo.clearGroups();
