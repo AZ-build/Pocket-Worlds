@@ -465,7 +465,7 @@ export class Drifter {
     this.tentU.uPh.value = this.pulse; for (const m of [this.bellMat, this.innerMat]) { m.uniforms.uPhase.value = this.pulse; m.uniforms.uAmp.value = amp; m.uniforms.uTime.value = t; m.uniforms.uGlow.value = this.glow * (0.75 + 0.25 * Math.sin(this.pulse)); m.uniforms.uFlash.value = this.flash; }
     this.organMat.color.copy(this.accent).multiplyScalar((0.7 + this.glow * 0.9) * (1 + this.flash));
     this.group.position.copy(this.pos);
-    const restDim = this.activity === 'rest' && swim < 0.5 ? 0.45 : 1;
+    const restDim = this.activity === 'rest' && swim < 0.5 ? 0.42 + 0.2 * Math.sin(t * 0.55 + this.size * 9) : 1; /* resting: the glow rises and falls like slow sleepy breathing */
     this.glow += ((w.lighting.glow * restDim + (this.synced ? 0.2 : 0)) - this.glow) * Math.min(1, dt * 1.5);
     this.synced = 0;
     const beat = 0.75 + 0.25 * Math.sin(this.pulse);
