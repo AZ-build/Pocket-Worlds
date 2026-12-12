@@ -394,6 +394,7 @@ export class JungleWorld extends RoomWorld {
     this.detailMats?.push(rockMat, wetMat);
     addMossTop(rockMat, { color: '#5e8a30' }); addMossTop(wetMat, { color: '#3e6a28', amount: 0.6 });
     const L = P.lip;
+    const rockG = new THREE.Group(); group.add(rockG); // static boulders and pool stones, baked below
     // boulders behind and beside the fall (never in front of it)
     const rocks = [
       [L.x + 0.1, L.y - 0.6, L.z - 1.0, 1.5, 1.6, 0.9, 1], [L.x + 1.25, L.y - 1.4, L.z - 0.2, 0.9, 2.0, 1.0, 2], [L.x - 1.2, L.y - 1.8, L.z - 0.5, 0.75, 1.5, 0.8, 3],
@@ -401,9 +402,9 @@ export class JungleWorld extends RoomWorld {
       [L.x + 1.0, L.y + 1.3, L.z - 0.9, 1.0, 1.2, 0.8, 13], [L.x + 0.1, f + 2.2, L.z - 1.1, 1.3, 2.2, 0.8, 14],
     ];
     for (const [x, y, z, sx, sy, sz, s] of rocks) {
-      const m = new THREE.Mesh(rockGeometry(s, { lumpy: 0.22, flat: 0.9 }), rockMat);
+      const m = new THREE.Mesh(rockGeometry(s, { lumpy: 0.22, flat: 0.9, detail: 4 }), rockMat);
       m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = s;
-      m.castShadow = true; group.add(m);
+      m.castShadow = true; rockG.add(m);
     }
     // stones ringing the pool
     const pr = P.poolR;
@@ -414,8 +415,9 @@ export class JungleWorld extends RoomWorld {
       const m = new THREE.Mesh(rockGeometry(20 + i, { detail: 2 }), i % 3 ? rockMat : wetMat);
       m.position.set(P.pool.x + Math.cos(a) * (pr + 0.1), this.floorAt(P.pool.x + Math.cos(a) * (pr + 0.1), P.pool.z + Math.sin(a) * (pr + 0.1)) + s * 0.3, P.pool.z + Math.sin(a) * (pr + 0.1));
       m.scale.set(s * 1.4, s, s * 1.2);
-      m.castShadow = true; group.add(m);
+      m.castShadow = true; rockG.add(m);
     }
+    bakeGroup(rockG);
     // pool surface
     const n = 128;
     const h = fbmField(n, { octaves: 4, base: 4, seed: 7 });
