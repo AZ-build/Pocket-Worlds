@@ -159,6 +159,25 @@ export class DenWorld extends RoomWorld {
     for (let i = 0; i < uvs.count; i++) uvs.setXY(i, wp.getX(i) / ww + 0.5, wp.getY(i) / wh + 0.5);
     const win = new THREE.Mesh(wg, this.windowMat);
     win.position.copy(P.window); win.position.z += 0.03;
+    // soft snow drifting past outside: three layers of flakes at different sizes and speeds, a gentle sideways wander
+    this.snowU = { uTime: { value: 0 }, uI: { value: 1 } };
+    const snow = new THREE.Mesh(wg, new THREE.ShaderMaterial({
+      uniforms: this.snowU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime, uI; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float layer(vec2 uv, float sc, float sp, float sz){
+          uv *= vec2(sc * 0.58, sc); uv.y += uTime * sp; uv.x += sin(uTime * 0.4 + uv.y * 0.6) * 0.35;
+          vec2 id = floor(uv), f = fract(uv) - 0.5; float r = h(id);
+          if (r > 0.55) return 0.0;
+          vec2 o = vec2(h(id + 3.1), h(id + 7.7)) - 0.5; o *= 0.6;
+          return smoothstep(sz, sz * 0.2, length(f - o)); }
+        void main(){
+          float a = layer(vUv, 9.0, 0.25, 0.09) * 0.55 + layer(vUv + 0.37, 6.0, 0.42, 0.11) * 0.8 + layer(vUv + 0.71, 3.5, 0.7, 0.12);
+          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * a * 0.7 * uI, 1.0);
+        }`,
+    }));
+    snow.position.copy(P.window); snow.position.z += 0.04; snow.renderOrder = 1; group.add(snow);
     const frameMat = new THREE.MeshStandardMaterial({ color: '#3a2618', roughness: 0.8 });
     const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false, curveSegments: 16 }), new THREE.MeshStandardMaterial({ color: '#6a5a4a', roughness: 0.95 }));
     edge.scale.set(1.18, 1.1, 1); edge.position.copy(P.window); edge.position.z -= 0.24; // front face just behind the glass, so it frames the sky instead of covering it
@@ -810,6 +829,7 @@ export class DenWorld extends RoomWorld {
   resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.dragon?.dispose(); }
 
   tick(dt, t) {
+    if (this.snowU) this.snowU.uTime.value = t;
     this.flameU.uTime.value = t; this.candleU.uTime.value = t;
     const hg = this.hourglass;
     if (hg) {
@@ -854,6 +874,7 @@ export class DenWorld extends RoomWorld {
 
   applyLighting(L) {
     if (this.winLight) this.winLight.intensity = L.winI;
+    if (this.snowU) this.snowU.uI.value = 0.5 + (L.winI ?? 1) * 0.5;
     if (this.windowMat) this.windowMat.color.copy(L.window).multiplyScalar(0.4 + (L.winI ?? 1) * 0.3); // HDR: a bright sky outside should bloom a little
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.dust) this.dust.uniforms.uLight.value = 0.4 + (1 - L.night) * 0.6;
