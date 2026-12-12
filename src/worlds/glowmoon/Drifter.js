@@ -318,7 +318,7 @@ export class Drifter {
         else tgt.copy(this.pos);
         break;
       }
-      case 'glass': tgt.copy(this.target); this.lookAt = this.eye; this.lookUntil = t + 0.5; speed = 1.1; if (this.pos.distanceTo(tgt) < 0.5) swim = 0.35; if (this.pos.distanceTo(tgt) < 0.6 && Math.random() < dt * 0.6) w.glass?.tap(this.pos.x + (Math.random() - 0.5) * this.size, this.pos.y - this.size * (0.6 + Math.random() * 0.8), t, 0.22); // tentacle tips brushing the glass this.trust = Math.min(1, this.trust + dt * 0.002); break;
+      case 'glass': tgt.copy(this.target); this.lookAt = this.eye; this.lookUntil = t + 0.5; speed = 1.1; if (this.pos.distanceTo(tgt) < 0.5) swim = 0.35; if (this.pos.distanceTo(tgt) < 0.6 && Math.random() < dt * 0.6) w.glass?.tap(this.pos.x + (Math.random() - 0.5) * this.size, this.pos.y - this.size * (0.6 + Math.random() * 0.8), t, 0.22); /* tentacle tips brushing the glass */ this.trust = Math.min(1, this.trust + dt * 0.002); break;
       case 'social': {
         const p = this.partner;
         if (!p) { this.until = 0; tgt.copy(this.pos); break; }
