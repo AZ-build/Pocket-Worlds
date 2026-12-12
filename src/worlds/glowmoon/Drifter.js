@@ -362,6 +362,24 @@ export class Drifter {
       // squash vertically: islands are wide and shallow (underside cone ~0.75r deep)
       const cy = c.y - isl.r * 0.25, dy = (this.pos.y - cy) * 1.7, l = Math.hypot(dx, dy, dz);
       if (l < R && l > 1e-3) { const k = (R - l) / l; this.pos.x += dx * k; this.pos.y += dy * k / 1.7; this.pos.z += dz * k; const vn = (this.vel.x * dx + this.vel.y * dy + this.vel.z * dz) / l; if (vn < 0) { this.vel.x -= vn * dx / l; this.vel.y -= vn * dy / l; this.vel.z -= vn * dz / l; } }
+      // the hanging cone of rock under the island: at this height, how wide is it? (mirrors the
+      // island's shape in GlowmoonWorld: depth d below the rim maps to y = 0.15 - 2.3d - 0.8d²)
+      const s = isl.r, ly = (this.pos.y - c.y) / (s * 0.8);
+      if (ly >= 0.15 && Math.hypot(dx, dz / 0.85) < s * 0.95) {
+        // above the top: float clear of the moss and lumps
+        const minY = c.y + 0.3 * s * 0.8 + this.size * 0.55;
+        if (this.pos.y < minY) { this.pos.y = minY; if (this.vel.y < 0) this.vel.y = 0; }
+      } else if (ly < 0.15 && ly > -5) {
+        const d = (-2.3 + Math.sqrt(5.29 + 3.2 * (0.15 - ly))) / 1.6;
+        const rad = Math.sqrt(Math.max(0, 1 - (0.15 - d) * (0.15 - d))) * Math.max(0.12, 1 - d * 0.75) * 1.12;
+        if (rad > 0.02) {
+          const ex = dx, ez = dz / 0.85, h = Math.hypot(ex, ez), Rc = rad * s + this.size * 0.6;
+          if (h < Rc && h > 1e-3) {
+            const k = (Rc - h) / h; this.pos.x += ex * k; this.pos.z += ez * k * 0.85;
+            const vn = (this.vel.x * ex + this.vel.z * ez) / h; if (vn < 0) { this.vel.x -= vn * ex / h; this.vel.z -= vn * ez / h; }
+          }
+        }
+      }
     }
     if (this.activity !== 'rest') for (const bp of w.bulbPerchList || []) {
       // lantern bulbs (the perch point sits just above each bulb)

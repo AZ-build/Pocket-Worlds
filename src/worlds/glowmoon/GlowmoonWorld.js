@@ -142,7 +142,7 @@ export class GlowmoonWorld extends RoomWorld {
   _buildIslands(group, W, H, D, f, rnd) {
     const rock = stoneTextures({ key: 'moonIsle', lo: '#3a3058', hi: '#9a8ac0', moss: '#3aa8a0' });
     // lit from below by the glowing garden: rock map doubles as a faint violet bounce, veins glow cyan
-    const mat = new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.8, color: '#d8d0f0', emissiveMap: this.veinMap, emissive: '#5ad8ff', emissiveIntensity: 0.9 });
+    const mat = new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.8, color: '#c8c0e0', emissiveMap: this.veinMap, emissive: '#5ad8ff', emissiveIntensity: 0.9 });
     mat.userData.detailOpts = { emissive: false, strength: 0.5 }; this.detailMats = [mat];
     // the hanging undersides: layered strata (bands of lighter and darker rock, a few glinting seams)
     const sc = canvas(256, 512), sg = sc.getContext('2d');
@@ -152,7 +152,7 @@ export class GlowmoonWorld extends RoomWorld {
       // cracks running down
       sg.strokeStyle = 'rgba(10,6,24,0.55)'; for (let i = 0; i < 14; i++) { let x = rnd() * 256, y = rnd() * 300; sg.lineWidth = 1 + rnd() * 1.5; sg.beginPath(); sg.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (rnd() - 0.5) * 14; y += 10 + rnd() * 18; sg.lineTo(x, y); } sg.stroke(); } }
     const strata = toTex(sc); strata.repeat.set(1, 1);
-    const under = new THREE.MeshStandardMaterial({ map: strata, normalMap: rock.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.75, color: '#e0d8ff', emissiveMap: strata, emissive: '#8a6af0', emissiveIntensity: 1.5 });
+    const under = new THREE.MeshStandardMaterial({ map: strata, normalMap: rock.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.75, color: '#b8b0d8', emissiveMap: strata, emissive: '#8a6af0', emissiveIntensity: 0.6 });
     this.detailMats.push(under);
     this.isleMats = [mat, under];
     const rootMat = new THREE.MeshStandardMaterial({ color: '#4a3a8a', emissive: '#7a5aff', emissiveIntensity: 0.6, roughness: 0.6 });
