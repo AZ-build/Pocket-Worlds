@@ -371,6 +371,22 @@ export class DenWorld extends RoomWorld {
     glow.rotation.x = -Math.PI / 2; glow.position.set(x, f + 0.02, z + 2.3); glow.renderOrder = 1; glow.userData.noShadow = true;
     group.add(glow);
     this.firePos = new THREE.Vector3(x, f + 0.6, z + 0.6);
+    { // an iron kettle hung on a pot-hook to one side of the fire, steam curling from the spout
+      const iron = new THREE.MeshStandardMaterial({ color: '#3a3430', metalness: 0.7, roughness: 0.45 });
+      const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new THREE.Vector2(0.05 + Math.sin(u * Math.PI) * 0.2 + u * 0.02, u * 0.36)); }
+      const k = new THREE.Group();
+      const pot = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), iron); k.add(pot);
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), iron); lid.scale.y = 0.4; lid.position.y = 0.35; k.add(lid);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), iron); knob.position.y = 0.4; k.add(knob);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.04, 0.24, 8), iron); spout.position.set(0.24, 0.2, 0); spout.rotation.z = -0.9; k.add(spout);
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 5, 18, Math.PI), iron); bail.position.y = 0.36; k.add(bail);
+      const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.9, 5), iron); hook.position.y = 0.56 + 0.45; k.add(hook);
+      k.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      bakeGroup(k);
+      k.position.set(x + fw * 0.3, f + 0.85, z + 0.3); k.rotation.y = -0.5; k.scale.setScalar(1.25);
+      group.add(k);
+      this.kettle = { k, spout: new THREE.Vector3(x + fw * 0.3 + 0.36 * Math.cos(0.5), f + 0.85 + 0.38, z + 0.3 + 0.36 * Math.sin(0.5)), t: 0 };
+    }
     // soot scorch on the flagstones where sparks land, and a scatter of straw blown about the floor
     { const sc = canvas(128, 128), sx = sc.getContext('2d'), rr = mulberry32(73);
       for (let i = 0; i < 14; i++) { const cx = 64 + (rr() - 0.5) * 60, cy = 40 + rr() * 50, r = 10 + rr() * 26; const g2 = sx.createRadialGradient(cx, cy, 0, cx, cy, r); g2.addColorStop(0, 'rgba(10,6,4,0.35)'); g2.addColorStop(1, 'rgba(10,6,4,0)'); sx.fillStyle = g2; sx.fillRect(0, 0, 128, 128); }
@@ -1007,6 +1023,11 @@ export class DenWorld extends RoomWorld {
     this._updateItems(dt);
     this._updateGlints(dt);
     this._updateMouse(dt, t);
+    if (this.kettle && this.fire > 0.35) { // steam once the fire is going
+      const K = this.kettle; K.t -= dt;
+      if (K.t < 0) { K.t = 0.18 + Math.random() * 0.2; this.puffs.spawn(_v.copy(K.spout), _v2.set(0.15 + Math.random() * 0.1, 0.5 + Math.random() * 0.3, 0.05), { life: 2.2, size: 0.12, grow: 0.5, color: '#f4eee8', alpha: 0.16 * Math.min(1, (this.fire - 0.35) * 3), gravity: -0.1, drag: 0.8 }); }
+      K.k.rotation.z = Math.sin(t * 0.8) * 0.015; // the hook sways a touch in the draught
+    }
     if (this.fire > 0.3 && Math.random() < dt * 4 * this.fire) {
       const fp = this.firePos;
       this.sparks.spawn(_v.set(fp.x + (Math.random() - 0.5) * 1.2, fp.y + 0.6, fp.z), _v2.set((Math.random() - 0.5) * 0.3, 1.2 + Math.random(), 0.2), { life: 1.6, size: 0.06, color: '#ffb050', alpha: 1, drag: 0.4 });
