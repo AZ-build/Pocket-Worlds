@@ -1110,10 +1110,32 @@ export class GrottoWorld extends RoomWorld {
     n.stalks.forEach((st, i) => { st.rotation.x = 0.5 + Math.sin(t * 1.3 + i * 1.7) * 0.18; st.rotation.z = (i ? -1 : 1) * (0.35 + Math.sin(t * 0.9 + i) * 0.12); });
   }
 
+  /** Pip's glowing tail tip throws a soft warm pool of light on the moss under it (stronger at night, fades as it rises) */
+  _tailPool() {
+    const pip = this.pip, tip = pip?.spade; if (!tip) return;
+    if (!this._tailGlow) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      rg.addColorStop(0, 'rgba(255,232,160,0.9)'); rg.addColorStop(0.35, 'rgba(255,214,130,0.35)'); rg.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+      this._tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+      this._tailGlow.rotation.x = -Math.PI / 2; this._tailGlow.renderOrder = 2; this._tailGlow.userData.noShadow = true;
+      this.root.add(this._tailGlow);
+    }
+    tip.getWorldPosition(_v);
+    const f = this.floorY, h = Math.max(0, _v.y - f);
+    const k = Math.max(0, 1 - h / 2.2) * (0.25 + 0.75 * (this.lighting?.night || 0));
+    this._tailGlow.visible = k > 0.02;
+    this._tailGlow.position.set(_v.x, f + 0.03, _v.z);
+    const sc = 0.7 + h * 0.5; this._tailGlow.scale.set(sc, sc, 1);
+    this._tailGlow.material.opacity = Math.min(1, 1.1 * k);
+  }
+
   tick(dt, t) {
     this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
     eyeshine(this.pip?.rig, this.engine.view.camera.position, this.lighting?.night || 0, dt, { glow: '#b8ff70', gain: 1.6 }); // foxes' eyes glow green-gold in the dark
+    this._tailPool();
     if (this.pondU) { // a bead of water falls from the roots just before each of the shader's drip rings (same timing and centres)
       const P = this.places, R = P.pondR, f = this.floorY, h = 4.5, fall = Math.sqrt(2 * h / 9);
       this._dripPh = this._dripPh || [0, 0];
