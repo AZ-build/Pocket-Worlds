@@ -161,6 +161,26 @@ export class DenWorld extends RoomWorld {
     for (let i = 0; i < uvs.count; i++) uvs.setXY(i, wp.getX(i) / ww + 0.5, wp.getY(i) / wh + 0.5);
     const win = new THREE.Mesh(wg, this.windowMat);
     win.position.copy(P.window); win.position.z += 0.03;
+    { // a little owl sometimes lands on the outside sill at night: blinks, turns its head, flies off
+      const c = canvas(384, 128), g = c.getContext('2d');
+      for (let k = 0; k < 3; k++) {
+        const ox = k * 128 + 64;
+        g.fillStyle = '#4a4252'; g.beginPath(); g.ellipse(ox, 82, 30, 38, 0, 0, 7); g.fill(); // body
+        g.beginPath(); g.ellipse(ox, 44, 26, 22, 0, 0, 7); g.fill(); // head
+        g.beginPath(); g.moveTo(ox - 24, 34); g.lineTo(ox - 20, 14); g.lineTo(ox - 10, 28); g.fill(); g.beginPath(); g.moveTo(ox + 24, 34); g.lineTo(ox + 20, 14); g.lineTo(ox + 10, 28); g.fill(); // ear tufts
+        g.strokeStyle = 'rgba(120,110,130,0.5)'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(ox, 74 + i * 9, 12, 0.5, 2.6); g.stroke(); } // breast barring
+        const sh = k === 2 ? 9 : 0;
+        if (k === 1) { g.strokeStyle = '#d8b040'; g.lineWidth = 3; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(ox + sx * 11 - 6 + sh, 44); g.lineTo(ox + sx * 11 + 6 + sh, 44); g.stroke(); } }
+        else for (const sx of [-1, 1]) { const rg = g.createRadialGradient(ox + sx * 11 + sh, 44, 0, ox + sx * 11 + sh, 44, 9); rg.addColorStop(0, '#fff6a0'); rg.addColorStop(0.5, '#f0c030'); rg.addColorStop(1, 'rgba(240,192,48,0)'); g.fillStyle = rg; g.beginPath(); g.arc(ox + sx * 11 + sh, 44, 9, 0, 7); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(ox + sx * 11 + sh, 44, 3, 0, 7); g.fill(); }
+        g.fillStyle = '#c89a40'; g.beginPath(); g.moveTo(ox - 3 + sh, 50); g.lineTo(ox + 3 + sh, 50); g.lineTo(ox + sh, 57); g.fill(); // beak
+      }
+      const map = toTex(c, { repeat: false }); map.repeat.set(1 / 3, 1);
+      this.owlMat = new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, fog: false });
+      this.owl = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), this.owlMat);
+      this.owl.position.set(P.window.x + 0.25, P.window.y - wh / 2 + 0.62, P.window.z + 0.035); this.owl.userData.noShadow = true; this.owl.visible = false;
+      group.add(this.owl);
+      this.owlS = { y0: this.owl.position.y, next: 40 + Math.random() * 60, on: 0, stay: 0, blink: 0, look: 0 };
+    }
     // soft snow drifting past outside: three layers of flakes at different sizes and speeds, a gentle sideways wander
     this.snowU = { uTime: { value: 0 }, uI: { value: 1 } };
     const snow = new THREE.Mesh(wg, new THREE.ShaderMaterial({
@@ -931,6 +951,19 @@ export class DenWorld extends RoomWorld {
 
   tick(dt, t) {
     if (this.snowU) this.snowU.uTime.value = t;
+    if (this.owl) {
+      const O = this.owlS, night = this.lighting?.night ?? 0;
+      if (O.stay <= 0 && t > O.next && night > 0.5) { O.stay = 25 + Math.random() * 35; this.owl.visible = true; }
+      O.stay -= dt; O.on += ((O.stay > 0 ? 1 : 0) - O.on) * Math.min(1, dt * 2.5);
+      this.owlMat.opacity = O.on;
+      if (O.on < 0.01 && O.stay <= 0) { if (this.owl.visible) { this.owl.visible = false; O.next = t + 90 + Math.random() * 120; } }
+      else {
+        O.blink -= dt; if (O.blink < -3 - Math.random() * 4) O.blink = 0.18;
+        O.look -= dt; if (O.look < -6) O.look = 1.5 + Math.random() * 1.5;
+        this.owlMat.map.offset.x = (O.blink > 0 ? 1 : O.look > 0 ? 2 : 0) / 3;
+        this.owl.position.y = O.y0 + Math.sin(t * 1.7) * 0.01;
+      }
+    }
     this.flameU.uTime.value = t; this.candleU.uTime.value = t;
     const hg = this.hourglass;
     if (hg) {

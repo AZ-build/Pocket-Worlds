@@ -690,6 +690,8 @@ export class Dragon {
     // the den mouse is out: hard not to stare
     const mo = this.world.mouse;
     if (mo && (mo.state === 'peek' || mo.state === 'roam') && Math.random() < 0.04) { this.lookAt = mo.M.position; this.lookUntil = this.t + 1.5 + Math.random() * 2.5; return; } // live ref: eyes follow it
+    const ow = this.world.owl; // the owl at the window is worth a long look
+    if (ow?.visible && this.world.owlS.on > 0.8 && Math.random() < 0.01) { this._glance(ow.position, 2.5 + Math.random() * 2); return; }
     const sn = this.world.snail; // Pip keeps an eye on the slow neighbour
     if (sn && Math.random() < 0.003) { this.lookAt = sn.S.position; this.lookUntil = this.t + 2 + Math.random() * 2; return; }
     if (Math.random() < 0.004 * (0.5 + this.traits.curiosity)) { this._glance(this.eye, 1.2 + Math.random() * 1.5); return; }
