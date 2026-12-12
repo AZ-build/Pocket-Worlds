@@ -304,13 +304,14 @@ export class GrottoWorld extends RoomWorld {
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, f, -D / 2);
     group.add(floor);
     // moss carpet patches (soft bumps)
-    const mossMat = new THREE.MeshStandardMaterial({ color: '#4a6a24', roughness: 1, normalMap: soil.normal });
+    const mossMat = new THREE.MeshStandardMaterial({ color: '#4a6a24', roughness: 1, normalMap: soil.normal }), mossG = new THREE.Group();
     for (let i = 0; i < 16; i++) {
       const x = (rnd() - 0.5) * (W - 0.8), z = -1.5 - rnd() * (D - 2.5);
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.5 + rnd() * 0.7, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mossMat);
       m.scale.y = 0.12 + rnd() * 0.08; m.position.set(x, f - 0.02, z); m.userData.noShadow = false;
-      group.add(m);
+      mossG.add(m);
     }
+    group.add(mossG); bakeGroup(mossG);
     // soil cross-section at the glass, with roots and pebbles
     const edgeH = f + H / 2;
     const ec = canvas(512, 128), g = ec.getContext('2d');
@@ -489,9 +490,11 @@ export class GrottoWorld extends RoomWorld {
     group.add(this.fairyLight);
   }
 
-  _mushroom(capR, h, color, glow, rnd) {
+  _mushroom(capR, h, color, glow, rnd, shared = null) {
     const g = new THREE.Group();
-    const stemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#f2e8d6').offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.06), map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, emissiveMap: mushroomTextures().stem, bumpScale: 1.6, roughness: 0.78, emissive: glow, emissiveIntensity: 0 });
+    // a cluster passes `shared` so its mushrooms reuse materials and can be merged into a few draws
+    const fresh = !shared || !shared.stem;
+    const stemMat = shared?.stem || new THREE.MeshStandardMaterial({ color: new THREE.Color('#f2e8d6').offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.06), map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, emissiveMap: mushroomTextures().stem, bumpScale: 1.6, roughness: 0.78, emissive: glow, emissiveIntensity: 0 });
     const pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08), u * h)); }
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
@@ -509,7 +512,7 @@ export class GrottoWorld extends RoomWorld {
       bulb.scale.y = 0.55; bulb.position.y = 0.02; g.add(bulb);
     }
     const { cap: capTex, gills: gillTex } = mushroomTextures();
-    const capMat = new THREE.MeshPhysicalMaterial({ color, map: capTex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, emissive: glow, emissiveMap: capTex, emissiveIntensity: 0.4, sheen: 0.6, sheenColor: new THREE.Color(glow), bumpMap: capTex, bumpScale: 1.6 });
+    const capMat = shared?.cap || new THREE.MeshPhysicalMaterial({ color, map: capTex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, emissive: glow, emissiveMap: capTex, emissiveIntensity: 0.4, sheen: 0.6, sheenColor: new THREE.Color(glow), bumpMap: capTex, bumpScale: 1.6 });
     const cp = [];
     for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI / 2; cp.push(new THREE.Vector2(Math.sin(a) * capR * (1 + 0.06 * Math.sin(a * 6)), Math.cos(a) * capR * 0.55)); }
     cp.push(new THREE.Vector2(capR * 0.95, -0.05)); cp.push(new THREE.Vector2(capR * 0.2, -0.02));
@@ -528,19 +531,20 @@ export class GrottoWorld extends RoomWorld {
     cap.position.set(-Math.sin(lean) * h, h * Math.cos(lean) - 0.05, 0); cap.castShadow = true;
     g.add(cap);
     // gills underneath glow most
-    const gillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(1.6), map: gillTex, side: THREE.DoubleSide, toneMapped: false });
+    const gillMat = shared?.gill || new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(1.6), map: gillTex, side: THREE.DoubleSide, toneMapped: false });
     const gills = new THREE.Mesh(new THREE.RingGeometry(capR * 0.22, capR * 0.95, 32, 1), gillMat);
     gills.rotation.x = -Math.PI / 2; gills.position.copy(cap.position); gills.position.y -= 0.03;
     g.add(gills);
     // spots
-    const spotMat = new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.6, emissive: '#fff4d8', emissiveIntensity: 0.2 });
+    const spotMat = shared?.spot || new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.6, emissive: '#fff4d8', emissiveIntensity: 0.2 });
     for (let i = 0; i < 9; i++) {
       const a = rnd() * Math.PI * 2, el = 0.25 + rnd() * 0.9;
       const s = new THREE.Mesh(new THREE.SphereGeometry(capR * (0.06 + rnd() * 0.05), 8, 6), spotMat);
       s.position.set(cap.position.x + Math.sin(el) * Math.cos(a) * capR * 0.98, cap.position.y + Math.cos(el) * capR * 0.54, Math.sin(el) * Math.sin(a) * capR * 0.98);
       s.scale.y = 0.4; s.lookAt(cap.position); g.add(s);
     }
-    this.glowMats.push({ mat: capMat, base: 0.4 }, { mat: stemMat, base: 0.07 }, { mat: gillMat, gill: new THREE.Color(glow) });
+    if (fresh) this.glowMats.push({ mat: capMat, base: 0.4 }, { mat: stemMat, base: 0.07 }, { mat: gillMat, gill: new THREE.Color(glow) });
+    if (shared && fresh) Object.assign(shared, { stem: stemMat, cap: capMat, gill: gillMat, spot: spotMat });
     g.userData.capY = h;
     return bakeGroup(g);
   }
@@ -559,22 +563,24 @@ export class GrottoWorld extends RoomWorld {
     const spots = [[-W / 2 + 0.7, -2.6], [W / 2 - 0.6, -8.6], [-W / 2 + 0.6, -6.0], [P.stump.x - 1.4, P.stump.z + 1.2], [P.door.x + P.doorR + 0.6, -D + 1.3], [W / 2 - 0.7, -3.8]];
     spots.forEach(([x, z], i) => {
       const [col, glow] = small[i % small.length];
-      const count = 3 + Math.floor(rnd() * 3);
+      const count = 3 + Math.floor(rnd() * 3), shared = {}, cl = new THREE.Group();
       for (let k = 0; k < count; k++) {
         const s = 0.18 + rnd() * 0.25;
-        const g = this._mushroom(s, s * (2 + rnd() * 1.6), col, glow, rnd);
+        const g = this._mushroom(s, s * (2 + rnd() * 1.6), col, glow, rnd, shared);
         g.position.set(x + (rnd() - 0.5) * 0.8, f, z + (rnd() - 0.5) * 0.8); g.rotation.y = rnd() * 6;
-        group.add(g);
+        cl.add(g);
       }
+      group.add(cl); bakeGroup(cl);
     });
     // bracket fungi on the bark walls
-    const brMat = new THREE.MeshStandardMaterial({ color: '#c89a6a', roughness: 0.8 });
+    const brMat = new THREE.MeshStandardMaterial({ color: '#c89a6a', roughness: 0.8 }), brG = new THREE.Group();
     for (let i = 0; i < 7; i++) {
       const s = rnd() < 0.5 ? -1 : 1, z = -2.5 - rnd() * (D - 4), y = f + 2 + rnd() * 7;
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.4 + rnd() * 0.35, 16, 8, 0, Math.PI, 0, Math.PI / 2), brMat);
       b.scale.y = 0.25; b.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2; b.position.set(s * (W / 2 - 0.25), y, z); b.castShadow = true;
-      group.add(b);
+      brG.add(b);
     }
+    group.add(brG); bakeGroup(brG);
     this.mushLight?.removeFromParent();
     this.mushLight = new THREE.PointLight('#c88aff', 0, 8, 1.5);
     this.mushLight.position.set(P.mush1.x + 0.4, f + P.mush1.h - 0.4, P.mush1.z + 0.8);
