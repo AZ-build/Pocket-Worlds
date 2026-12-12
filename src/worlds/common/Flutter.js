@@ -162,3 +162,11 @@ export function headVisit(F, c, st, dt, { lift = 0.3, fwd = 0, after = 6, rate =
   }
   return on;
 }
+
+/** eyes follow a passing flutterer (or any item with .pos) that comes within `r` of the creature's head */
+export function watchNearby(items, c, dt, { r = 2.4, rate = 0.5, dur = 2 } = {}) {
+  if (!items?.length || !c?.rig?.head || c.lookUntil === undefined || c.lookUntil >= c.t || Math.random() > dt * rate) return;
+  c.rig.head.getWorldPosition(_p);
+  const it = items.find((q) => q.pos.distanceTo(_p) < r && q.pos.distanceTo(_p) > 0.5);
+  if (it) { c.lookAt = it.pos; c.lookUntil = c.t + dur; }
+}

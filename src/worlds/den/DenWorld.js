@@ -9,7 +9,7 @@ import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Dragon } from './Dragon.js';
 import { bakeGroup } from '../common/bake.js';
-import { Flutterers, headVisit } from '../common/Flutter.js';
+import { Flutterers, headVisit, watchNearby } from '../common/Flutter.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
@@ -984,6 +984,7 @@ export class DenWorld extends RoomWorld {
       this.moths.group.visible = (this.lighting?.night ?? 0) > 0.5;
       headVisit(this.moths, this.dragon, this._mVisit || (this._mVisit = {}), dt, { lift: 0.45, fwd: 0.05, rate: 0.02 });
       this.moths.update(dt, t);
+      if (this.moths.group.visible) watchNearby(this.moths.list, this.dragon, dt);
     }
     if (this.snowU) this.snowU.uTime.value = t;
     if (this.owl) {
