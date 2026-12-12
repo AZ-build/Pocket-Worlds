@@ -220,6 +220,7 @@ export class GrottoWorld extends RoomWorld {
     this._buildGlowMoss(group, W, H, D, f, rnd);
     this._buildRoots(group, W, H, D, f, rnd);
     this._buildMushrooms(group, P, W, D, f, rnd);
+    this._buildBrackets(group, W, D, f, rnd);
     this._buildStump(group, P, f, rnd);
     this._buildLantern(group, P, f);
     this._buildFloorBits(group, P, W, D, f, rnd);
@@ -366,6 +367,32 @@ export class GrottoWorld extends RoomWorld {
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(W, edgeH), new THREE.MeshStandardMaterial({ map: edgeMap, roughness: 1, emissiveMap: edgeMap, emissive: '#5a4a3a' })); // faint bounce so the cross-section isn't a black band
     edge.position.set(0, f - edgeH / 2, -0.15);
     group.add(edge);
+  }
+
+  _buildBrackets(group, W, D, f, rnd) {
+    // shelf fungi stepping up the bare heartwood of the back wall: banded half-discs, each tier a little smaller
+    const bc = canvas(16, 256), bg = bc.getContext('2d');
+    const bands = ['#e8c890', '#c88a50', '#a86a3a', '#d8a868', '#8a5a34', '#c89058', '#6a4428', '#b07a48'];
+    // canvas rows map to uv.y flipped: bottom rows = top-centre of the cap, top rows = underside centre
+    for (let y = 128, i = 0; y < 256; i++) { const h = 6 + Math.random() * 12; bg.fillStyle = bands[i % bands.length]; bg.fillRect(0, y, 16, h); y += h; }
+    bg.fillStyle = '#fff4e0'; bg.fillRect(0, 108, 16, 22); // pale growing rim
+    bg.fillStyle = '#efe0c4'; bg.fillRect(0, 0, 16, 108); // creamy pored underside
+    for (let i = 0; i < 200; i++) { bg.fillStyle = 'rgba(150,120,80,0.35)'; bg.fillRect(Math.random() * 16, Math.random() * 108, 1, 1); }
+    const bm = toTex(bc, { repeat: false });
+    const mat = new THREE.MeshStandardMaterial({ map: bm, roughness: 0.8, emissiveMap: bm, emissive: '#8a7058', side: THREE.DoubleSide });
+    const g = new THREE.Group();
+    const tiers = [[0.9, 5.2, 0.95], [1.55, 5.9, 0.7], [0.55, 6.5, 0.55], [-1.4, 7.4, 0.85], [-0.9, 8.1, 0.6], [1.5, 9.2, 0.5]];
+    for (const [x, y, r] of tiers) {
+      const prof = [[0, 0.2], [r * 0.45, 0.18], [r * 0.75, 0.12], [r * 0.93, 0.05], [r, 0], [r * 0.97, -0.05], [r * 0.7, -0.08], [0, -0.1]].map(([a, b]) => new THREE.Vector2(a, b * (r / 0.6)));
+      const geo = new THREE.LatheGeometry(prof, 18, -Math.PI / 2, Math.PI);
+      geo.scale(1, 1.2, 0.85);
+      const m = new THREE.Mesh(geo, mat);
+      const a = x / W + 0.5;
+      m.position.set(x, f + y, -D - Math.sin(a * Math.PI) * 0.9 + 0.08);
+      m.rotation.set(-0.3, 0, (rnd() - 0.5) * 0.12); m.castShadow = true; // seen from below: creamy undersides and banded rims
+      g.add(m);
+    }
+    group.add(g); bakeGroup(g);
   }
 
   _buildGlowMoss(group, W, H, D, f, rnd) {
