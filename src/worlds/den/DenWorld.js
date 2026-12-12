@@ -551,11 +551,13 @@ export class DenWorld extends RoomWorld {
     }
     const tc = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.06, -0.14), new THREE.Vector3(0.05, 0.03, -0.25), new THREE.Vector3(-0.04, 0.01, -0.36), new THREE.Vector3(0.02, 0.01, -0.46)]);
     const tail = new THREE.Mesh(new THREE.TubeGeometry(tc, 12, 0.008, 5), pink); M.add(tail);
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.015, 14), new THREE.MeshStandardMaterial({ color: '#e0aa40', metalness: 0.9, roughness: 0.3 }));
+    coin.material.userData.noBake = true; coin.rotation.x = 1.2; coin.position.set(0, -0.05, 0.13); coin.visible = false; head.add(coin);
     M.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     bakeGroup(head);
     M.scale.setScalar(1.5);
     group.add(M);
-    this.mouse = { M, head, home: new THREE.Vector3(hx, f, hz - 0.35), door: new THREE.Vector3(hx, f, hz + 0.12), pos: new THREE.Vector3(hx, f, hz - 0.35), state: 'in', wait: 15 + Math.random() * 20, yaw: 0, goal: null };
+    this.mouse = { M, head, home: new THREE.Vector3(hx, f, hz - 0.35), door: new THREE.Vector3(hx, f, hz + 0.12), pos: new THREE.Vector3(hx, f, hz - 0.35), state: 'in', wait: 15 + Math.random() * 20, yaw: 0, goal: null, coin, carry: false };
   }
 
   _updateMouse(dt, t) {
@@ -572,13 +574,15 @@ export class DenWorld extends RoomWorld {
         break;
       case 'roam': {
         if (near) { m.state = 'flee'; this.audio?.voice?.({ base: 2400, slide: 1.4, dur: 0.08, gain: 0.015, type: 'sine' }); break; }
-        if (go(m.goal, 1.3)) { sniff = 1; if (Math.random() < dt * 0.5) { m.goal.set(m.home.x + (Math.random() - 0.6) * 1.6, m.home.y, m.door.z + 0.3 + Math.random() * 1.0); } }
+        if (go(m.goal, 1.3)) { sniff = 1; if (!m.carry && Math.random() < dt * 0.12) { m.carry = true; m.coin.visible = true; m.state = 'home'; break; } /* pinches a coin and hurries home with it */ if (Math.random() < dt * 0.5) { m.goal.set(m.home.x + (Math.random() - 0.6) * 1.6, m.home.y, m.door.z + 0.3 + Math.random() * 1.0); } }
         else moving = true;
         if (m.wait < 0) m.state = 'flee';
         break;
       }
+      case 'home': { const target = m.pos.z > m.door.z + 0.01 && Math.hypot(m.pos.x - m.door.x, m.pos.z - m.door.z) > 0.05 ? m.door : m.home; moving = !go(target, near ? 2.2 : 1.1);
+        if (target === m.home && !moving) { m.state = 'in'; m.carry = false; m.coin.visible = false; m.wait = 30 + Math.random() * 40; } break; }
       case 'flee': { const target = Math.hypot(m.pos.x - m.door.x, m.pos.z - m.door.z) > 0.05 && m.pos.z > m.door.z + 0.01 ? m.door : m.home; moving = !go(target, 2.2);
-        if (target === m.home && !moving) { m.state = 'in'; m.wait = 25 + Math.random() * 40; } break; }
+        if (target === m.home && !moving) { m.state = 'in'; m.carry = false; m.coin.visible = false; m.wait = 25 + Math.random() * 40; } break; }
     }
     // hop-scurry bob, twitchy sniffing head
     const bob = moving ? Math.abs(Math.sin(t * 28)) * 0.025 : 0;
