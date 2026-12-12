@@ -36,6 +36,7 @@ function fruitTexture() {
   return _fruitTex;
 }
 
+const _sqM = new THREE.Matrix4();
 export class JungleWorld extends RoomWorld {
   setup() {
     this.audio = new Ambience({
@@ -1259,7 +1260,7 @@ export class JungleWorld extends RoomWorld {
     const gy = this.floorAt(B.pos.x, B.pos.z) + B.r;
     if (B.pos.y < gy) {
       B.pos.y = gy;
-      if (B.vel.y < -1) { B.vel.y *= -0.45; this.audio?.tap(220); } else B.vel.y = 0;
+      if (B.vel.y < -1) { B.sqV = (B.sqV || 0) + Math.min(6, -B.vel.y * 1.6); B.vel.y *= -0.45; this.audio?.tap(220); } else B.vel.y = 0;
       B.vel.x *= Math.exp(-dt * 1.2); B.vel.z *= Math.exp(-dt * 1.2);
     }
     const b = nav.bounds;
@@ -1279,6 +1280,13 @@ export class JungleWorld extends RoomWorld {
       _v.set(B.vel.z, 0, -B.vel.x).normalize();
       B.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(_v, (sp * dt) / B.r));
     }
+    /* squash on landing: a damped spring on vertical scale, applied in world space so it stays upright as the ball spins */
+    B.sq = B.sq || 0; B.sqV = B.sqV || 0;
+    B.sqV += (-B.sq * 260 - B.sqV * 14) * dt; B.sq += B.sqV * dt; B.sq = THREE.MathUtils.clamp(B.sq, -0.25, 0.25);
+    B.mesh.matrixAutoUpdate = false;
+    const m = B.mesh.matrix.makeRotationFromQuaternion(B.mesh.quaternion), k = B.sq;
+    m.premultiply(_sqM.makeScale(1 + k * 0.5, 1 - k, 1 + k * 0.5));
+    m.setPosition(B.pos.x, B.pos.y - B.r * Math.max(0, k), B.pos.z);
     B.mesh.position.copy(B.pos);
   }
 
