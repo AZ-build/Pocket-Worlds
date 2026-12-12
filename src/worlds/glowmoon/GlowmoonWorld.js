@@ -137,6 +137,15 @@ export class GlowmoonWorld extends RoomWorld {
     this.skyMat = new THREE.MeshBasicMaterial({ map: skyTexture(), fog: false });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.skyMat);
     back.position.set(0, 0, -D); group.add(back);
+    { // now and then a shooting star streaks across the painted sky
+      const sc = canvas(256, 16), sg = sc.getContext('2d'), gr = sg.createLinearGradient(0, 0, 256, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.85, 'rgba(200,220,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+      sg.fillStyle = gr; sg.beginPath(); sg.moveTo(0, 8); sg.lineTo(250, 4); sg.arc(250, 8, 4, -1.57, 1.57); sg.lineTo(0, 8); sg.fill();
+      this.meteorMat = new THREE.MeshBasicMaterial({ map: toTex(sc, { repeat: false }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 });
+      this.meteor = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.15), this.meteorMat);
+      this.meteor.position.set(0, 0, -D + 0.05); this.meteor.userData.noShadow = true; group.add(this.meteor);
+      this.meteorS = { next: 8 + Math.random() * 15, t0: -1, from: new THREE.Vector2(), dir: new THREE.Vector2(), W, H };
+    }
     // dark rock walls with crystal seams
     const rock = stoneTextures({ key: 'moonRock', lo: '#2e2648', hi: '#7a6aa8' });
     // walls glow faintly with reflected garden light (rock at low strength) plus bright veins on top
@@ -518,6 +527,15 @@ export class GlowmoonWorld extends RoomWorld {
   resetExtra() { for (const c of this.creatures) c.dispose(); for (const s of this.spores) this.root.remove(s.mesh); this.spores = []; }
 
   tick(dt, t) {
+    if (this.meteor) {
+      const M = this.meteorS;
+      if (t > M.next && M.t0 < 0) { M.t0 = t; M.from.set((Math.random() - 0.2) * M.W * 0.6, M.H * (0.2 + Math.random() * 0.25)); const a = -0.35 - Math.random() * 0.4; M.dir.set(-Math.cos(a), Math.sin(a)); }
+      if (M.t0 >= 0) {
+        const k = (t - M.t0) / 0.9;
+        if (k > 1) { M.t0 = -1; M.next = t + 12 + Math.random() * 30; this.meteorMat.opacity = 0; }
+        else { this.meteor.position.x = M.from.x + M.dir.x * k * 6; this.meteor.position.y = M.from.y + M.dir.y * k * 6; this.meteor.rotation.z = Math.atan2(M.dir.y, M.dir.x); this.meteorMat.opacity = Math.sin(k * Math.PI) * (this.lighting?.stars ?? 1); }
+      }
+    }
     if (this.wallT) this.wallT.value = t;
     // each drifter throws a soft pool of its own colour on the garden floor, brighter the lower it floats
     if (!this._glowTex) {
