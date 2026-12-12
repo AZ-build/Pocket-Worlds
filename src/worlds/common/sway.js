@@ -13,6 +13,9 @@ export function makeSwayUniforms() {
     uGust: { value: 0 },
     uPushPos: { value: new THREE.Vector3(0, -99, 0) },
     uPushStrength: { value: 0 },
+    // sunlight glowing through thin leaves and blades (0 = off); worlds drive it from their lighting
+    uTrans: { value: 0 },
+    uTransColor: { value: new THREE.Color(1, 0.95, 0.7) },
   };
 }
 
@@ -47,6 +50,12 @@ export function swayMaterial(mat, uniforms, { amount = 1, freq = 1, useAttr = fa
           #endif
           transformed += off;
         }`);
+    if (sh.fragmentShader.includes('#include <emissivemap_fragment>') && uniforms.uTrans) {
+      // cheap translucency: the leaf's own colour lets light through, strongest on the side facing away
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uTrans; uniform vec3 uTransColor;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uTransColor * uTrans * (gl_FrontFacing ? 0.45 : 1.0);');
+    }
   };
   mat.customProgramCacheKey = () => 'sway' + (useAttr ? 'A' : 'U');
   return mat;
