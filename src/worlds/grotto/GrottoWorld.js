@@ -61,14 +61,36 @@ function forestLayers() {
         const lg = g.createRadialGradient(cx - r * 0.3, cy - r * 0.45, r * 0.1, cx, cy, r);
         lg.addColorStop(0, shade(leaf, 1.25)); lg.addColorStop(0.7, leaf); lg.addColorStop(1, shade(leaf, 0.72));
         g.fillStyle = lg; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+        // break the clump into leaves: small dabs, sunlit on top, shadowed below, with dark gaps
+        const dabs = Math.min(70, 12 + r * r * 0.9);
+        for (let d = 0; d < dabs; d++) {
+          const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * r * 1.02, lx = cx + Math.cos(a) * rr, ly = cy + Math.sin(a) * rr;
+          const lit = THREE.MathUtils.clamp(0.5 - (ly - cy) / (r * 2) - (lx - cx) / (r * 5), 0, 1);
+          const gap = rnd() < 0.12 && rr > r * 0.5;
+          g.fillStyle = gap ? shade(leaf, 0.5) : shade(leaf, 0.72 + lit * 0.7 + (rnd() - 0.5) * 0.15);
+          g.beginPath(); g.ellipse(lx, ly, 0.6 + rnd() * 1.1, 0.4 + rnd() * 0.6, rnd() * 3.14, 0, 7); g.fill();
+        }
+      }
+    }
+  };
+  // undergrowth along a ground line: low leafy mounds built from dabs
+  const bushes = (g, y, leaf, h, n) => {
+    for (let i = 0; i < n; i++) {
+      const cx = rnd() * 256, r = h * (0.5 + rnd() * 0.7), cy = y - r * 0.35;
+      for (let d = 0; d < r * r * 1.4 + 10; d++) {
+        const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * r, lx = cx + Math.cos(a) * rr * 1.4, ly = cy + Math.sin(a) * rr * 0.8;
+        if (ly > y + 2) continue;
+        const lit = THREE.MathUtils.clamp(0.55 - (ly - cy) / (r * 1.6), 0, 1);
+        g.fillStyle = shade(leaf, 0.6 + lit * 0.75 + (rnd() - 0.5) * 0.18);
+        g.beginPath(); g.ellipse(lx, ly, 0.7 + rnd() * 1.2, 0.4 + rnd() * 0.7, rnd() * 3.14, 0, 7); g.fill();
       }
     }
   };
   _layers = [
     mk((g) => { const sky = g.createLinearGradient(0, 0, 0, 256); sky.addColorStop(0, '#eef8ff'); sky.addColorStop(0.6, '#dcefdc'); sky.addColorStop(1, '#b8d8a8'); g.fillStyle = sky; g.fillRect(0, 0, 256, 256); }),
-    mk((g) => { g.fillStyle = '#a8c8a0'; g.fillRect(0, 196, 256, 60); trees(g, 9, '#a8bca4', '#b4d0a8', 6, 92, 2.8, 200); }),
+    mk((g) => { g.fillStyle = '#a8c8a0'; g.fillRect(0, 196, 256, 60); trees(g, 9, '#a8bca4', '#b4d0a8', 6, 92, 2.8, 200); bushes(g, 200, '#a4c49c', 7, 26); }),
     mk((g) => {
-      g.fillStyle = '#7aa860'; g.fillRect(0, 206, 256, 50); trees(g, 5, '#6a5a48', '#5f9a50', 12, 78, 2.6, 210);
+      g.fillStyle = '#7aa860'; g.fillRect(0, 206, 256, 50); trees(g, 5, '#6a5a48', '#5f9a50', 12, 78, 2.6, 210); bushes(g, 211, '#5a9048', 9, 22);
       // a few sun shafts slanting down between the trunks
       g.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 4; k++) { const x = 30 + k * 60 + rnd() * 20, sg = g.createLinearGradient(0, 0, 0, 220); sg.addColorStop(0, 'rgba(255,250,210,0.22)'); sg.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = sg; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 14, 0); g.lineTo(x + 44, 220); g.lineTo(x + 22, 220); g.fill(); }
@@ -116,11 +138,28 @@ function mushroomTextures() {
   const rg = gg.createRadialGradient(128, 128, 20, 128, 128, 128); rg.addColorStop(0, 'rgba(0,0,0,0.6)'); rg.addColorStop(0.4, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.2)');
   gg.fillStyle = rg; gg.fillRect(0, 0, 256, 256);
   const gills = toTex(gc, { repeat: false });
-  // stem: soft vertical fibres, slightly darker at the base
-  const sc = canvas(128, 256), sg = sc.getContext('2d');
-  const sgr = sg.createLinearGradient(0, 256, 0, 0); sgr.addColorStop(0, '#c8b8a8'); sgr.addColorStop(0.3, '#f4ece4'); sgr.addColorStop(1, '#ffffff');
-  sg.fillStyle = sgr; sg.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 120; i++) { sg.fillStyle = `rgba(120,100,90,${0.04 + rnd() * 0.07})`; sg.fillRect(rnd() * 128, rnd() * 256, 0.6 + rnd(), 20 + rnd() * 80); }
+  // stem: fibres, a faint snakeskin of torn scales, soil staining at the foot and the
+  // shadow the cap throws on the top of the stem (lathe uv.y runs from the foot up)
+  const sc = canvas(256, 512), sg = sc.getContext('2d');
+  const sgr = sg.createLinearGradient(0, 512, 0, 0);
+  sgr.addColorStop(0, '#8a7462'); sgr.addColorStop(0.07, '#c4b2a0'); sgr.addColorStop(0.2, '#f0e6da'); sgr.addColorStop(0.75, '#fffaf2'); sgr.addColorStop(0.9, '#e2d6c8'); sgr.addColorStop(1, '#a8988a');
+  sg.fillStyle = sgr; sg.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * 256, y = rnd() * 512, l = 30 + rnd() * 140, w = 0.5 + rnd() * 1.6;
+    sg.fillStyle = rnd() < 0.65 ? `rgba(110,88,72,${0.05 + rnd() * 0.09})` : `rgba(255,255,255,${0.08 + rnd() * 0.1})`;
+    sg.fillRect(x, y, w, l); if (x + w > 256) sg.fillRect(x - 256, y, w, l);
+  }
+  // snakeskin: rows of small upward-pointing torn scales on the lower two thirds
+  for (let row = 0; row < 26; row++) {
+    const y = 470 - row * 13 - rnd() * 4, a = 0.1 * (1 - row / 26);
+    for (let x = (row % 2) * 9; x < 256; x += 18) {
+      const xx = x + (rnd() - 0.5) * 5, ww = 6 + rnd() * 6;
+      sg.strokeStyle = `rgba(120,95,78,${a + rnd() * 0.05})`; sg.lineWidth = 1;
+      sg.beginPath(); sg.moveTo(xx - ww / 2, y); sg.quadraticCurveTo(xx, y - 6 - rnd() * 3, xx + ww / 2, y); sg.stroke();
+    }
+  }
+  // speckles of soil splashed up the foot
+  for (let i = 0; i < 260; i++) { const y = 512 - Math.pow(rnd(), 2.2) * 150; sg.fillStyle = `rgba(70,52,38,${0.15 + rnd() * 0.3})`; sg.fillRect(rnd() * 256, y, 1 + rnd() * 2, 1 + rnd() * 2); }
   const stem = toTex(sc);
   return (_mushTex = { cap, gills, stem });
 }
@@ -444,7 +483,7 @@ export class GrottoWorld extends RoomWorld {
 
   _mushroom(capR, h, color, glow, rnd) {
     const g = new THREE.Group();
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#efe4d0', map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, bumpScale: 1.2, roughness: 0.7, emissive: glow, emissiveIntensity: 0 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#f2e8d6').offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.06), map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, bumpScale: 1.6, roughness: 0.78, emissive: glow, emissiveIntensity: 0 });
     const pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08), u * h)); }
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
