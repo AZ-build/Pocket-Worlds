@@ -462,12 +462,20 @@ export class DenWorld extends RoomWorld {
         if (rnd() < 0.3) {
           // potion bottle
           const c = new THREE.Color().setHSL(rnd(), 0.8, 0.55);
-          const pm = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.2, transparent: true, opacity: 0.85 });
+          // glass bottle (round flask or tall square-shouldered) with glowing liquid filled partway
+          const pm = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.3 });
           this.potionMats.push(pm);
-          const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), pm); b.position.set(-W / 2 + 0.38, y + 0.18, z);
-          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.14, 8), pm); neck.position.set(-W / 2 + 0.38, y + 0.34, z);
-          const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.06, 8), wood); cork.position.set(-W / 2 + 0.38, y + 0.43, z);
-          group.add(b, neck, cork);
+          const glassM = this._potionGlass || (this._potionGlass = new THREE.MeshPhysicalMaterial({ color: '#e8f0f0', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+          const tall = rnd() < 0.45, prof = [];
+          if (tall) { for (const [r, h] of [[0.001, 0], [0.085, 0.005], [0.09, 0.02], [0.09, 0.24], [0.07, 0.28], [0.035, 0.31], [0.035, 0.38], [0.042, 0.39]]) prof.push(new THREE.Vector2(r, h)); }
+          else { for (let k = 0; k <= 10; k++) { const t = k / 10 * Math.PI; prof.push(new THREE.Vector2(Math.max(0.001, Math.sin(t) * 0.13), 0.13 - Math.cos(t) * 0.13)); } prof.push(new THREE.Vector2(0.04, 0.27), new THREE.Vector2(0.04, 0.36), new THREE.Vector2(0.048, 0.37)); }
+          const bx = -W / 2 + 0.38, fill = 0.4 + rnd() * 0.45;
+          const glassB = new THREE.Mesh(new THREE.LatheGeometry(prof, 14), glassM); glassB.position.set(bx, y + 0.05, z); glassB.renderOrder = 3;
+          const top = tall ? 0.24 * fill : 0.26 * fill;
+          const lp = prof.filter((v) => v.y <= top).map((v) => new THREE.Vector2(v.x * 0.9, v.y)); lp.push(new THREE.Vector2(lp[lp.length - 1].x, top), new THREE.Vector2(0.001, top));
+          const liquid = new THREE.Mesh(new THREE.LatheGeometry(lp, 14), pm); liquid.position.copy(glassB.position);
+          const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.07, 8), wood); cork.position.set(bx, y + 0.05 + (tall ? 0.41 : 0.39), z);
+          group.add(glassB, liquid, cork);
           z -= 0.36;
         } else {
           const th = 0.07 + rnd() * 0.1, bh = 0.34 + rnd() * 0.32;
