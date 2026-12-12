@@ -391,10 +391,13 @@ export class Lemur {
         const dl = Math.hypot(dirx, dirz) || 1; dirx /= dl; dirz /= dl;
         const want = Math.atan2(dirx, dirz);
         let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
+        this.yaw += THREE.MathUtils.clamp(dy * (1 - Math.exp(-dt * 7)), -dt * 5, dt * 5);
         const align = Math.max(0, Math.cos(dy));
         const top = step.speed || (this.activity === 'follow' || this.activity === 'eat' || this.activity === 'ball' ? 2.2 : 1.5);
-        const sp = top * align * Math.min(1, dist / 0.5 + 0.3);
+        const spT = top * align * Math.min(1, dist / 0.6 + 0.25);
+        if (step.v === undefined) step.v = this.t - (this._walkT ?? -9) < 0.25 ? this._walkV || 0 : 0;
+        step.v += (spT - step.v) * (1 - Math.exp(-dt * (spT > step.v ? 3 : 7)));
+        const sp = step.v; this._walkV = sp; this._walkT = this.t;
         this.speed = sp;
         this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt;
         if (this.surface === 'deck') {

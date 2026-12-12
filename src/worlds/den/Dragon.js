@@ -368,8 +368,13 @@ export class Dragon {
         }
         const want = Math.atan2(ux, uz);
         let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        this.yaw += THREE.MathUtils.clamp(dy, -dt * 4, dt * 4);
-        const sp = (s.speed || 1.3) * Math.max(0, Math.cos(dy)) * Math.min(1, dist / 0.5 + 0.3);
+        // ease into the new heading instead of swinging round at a fixed rate
+        this.yaw += THREE.MathUtils.clamp(dy * (1 - Math.exp(-dt * 6)), -dt * 4, dt * 4);
+        const spT = (s.speed || 1.3) * Math.max(0, Math.cos(dy)) * Math.min(1, dist / 0.6 + 0.25);
+        // build up speed over a few strides, settle quicker when stopping
+        if (s.v === undefined) s.v = this.t - (this._walkT ?? -9) < 0.25 ? this._walkV || 0 : 0;
+        s.v += (spT - s.v) * (1 - Math.exp(-dt * (spT > s.v ? 2.6 : 6)));
+        const sp = s.v; this._walkV = sp; this._walkT = this.t;
         this.speed = sp;
         this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt;
         this._clamp();
