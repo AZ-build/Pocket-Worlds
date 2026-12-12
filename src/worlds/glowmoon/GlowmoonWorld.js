@@ -312,7 +312,7 @@ export class GlowmoonWorld extends RoomWorld {
       }
       // a tuft-garden of glowing grass on top, leaving the drifters' landing spot clear
       grassField(g, this.sway, {
-        count: 46, seed: seed + 60, size: [0.15, 0.32], root: '#0a0620', tip: seed % 2 ? '#7affd8' : '#c08aff', unlit: true,
+        count: 46, seed: seed + 60, size: [0.24, 0.48], root: '#0a0620', tip: seed % 2 ? '#7affd8' : '#c08aff', unlit: true,
         place: (r) => { const a = r() * 6.3, d = Math.sqrt(r()) * s * 0.72; const x = Math.cos(a) * d, zz = Math.sin(a) * d * 0.8; if (Math.hypot(x - 0.3, zz) < 0.45) return null; return { x, y: 0.12 * s, z: zz }; },
       });
       bakeGroup(g); // roots and pearls: 14 draws down to 2 per island (the island moves as one piece)
