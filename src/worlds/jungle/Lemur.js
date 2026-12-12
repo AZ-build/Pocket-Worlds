@@ -371,6 +371,10 @@ export class Lemur {
       if (rk > 0.25 && !dry) W.value = Math.min(1, W.value + dt * rk / 22);
       else W.value = Math.max(0, W.value - dt / 110);
       if (s0?.shake) W.value *= Math.exp(-dt * 0.9);
+      /* caught out in the shower: once it eases off, stop and shake the water out */
+      if (W.value > 0.45 && rk < 0.3 && !s0?.shake && t > (this._shookAt ?? -99) + 20 && (this.surface === 'floor' || this.surface === 'deck') && this._interruptible() && Math.random() < dt * 0.5) {
+        this._shookAt = t; this.plan.unshift({ type: 'pose', pose: 'stand', dur: 1.3, look: null, shake: true });
+      }
       if (W.value > 0.35 && Math.random() < dt * 3 * W.value) w.sparks?.spawn(_v.copy(this.pos).add(_v2.set((Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.35, (Math.random() - 0.5) * 0.2)), _v2.set(0, -0.2, 0), { life: 0.45, size: 0.05, color: '#d8ecff', alpha: 0.7, gravity: 6, drag: 0.2 });
     }
     // a finger held on the glass is the most interesting thing in the world
