@@ -381,15 +381,49 @@ export class DenWorld extends RoomWorld {
       rings.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(256, 256, 256 - i * 34, 0, Math.PI * 2); g.fill(); });
       g.strokeStyle = 'rgba(255,230,180,0.35)'; g.lineWidth = 3;
       for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.beginPath(); g.arc(256 + Math.cos(a) * 150, 256 + Math.sin(a) * 150, 18, 0, Math.PI * 2); g.stroke(); }
+      // a band of small diamonds and a border of stepped triangles, like a hand-knotted rug
+      g.fillStyle = '#e8c890';
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, x = 256 + Math.cos(a) * 218, y = 256 + Math.sin(a) * 218; g.save(); g.translate(x, y); g.rotate(a); g.fillRect(-5, -5, 10, 10); g.restore(); }
+      g.fillStyle = '#3a1818';
+      for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; g.save(); g.translate(256, 256); g.rotate(a); g.beginPath(); g.moveTo(244, -10); g.lineTo(254, 0); g.lineTo(244, 10); g.fill(); g.restore(); }
+      g.fillStyle = '#c8903a'; g.save(); g.translate(256, 256);
+      for (let k = 0; k < 8; k++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(0, -30); g.lineTo(12, -52); g.lineTo(0, -74); g.lineTo(-12, -52); g.fill(); }
+      g.restore();
+      // knotted pile: per-knot speckle on a fine grid, plus wear toward the middle
       const img = g.getImageData(0, 0, 512, 512);
-      for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - 0.5) * 30; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }
+      for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+        const i = (y * 512 + x) * 4, knot = ((x >> 1) + (y >> 1)) & 1 ? 6 : -6, n = (Math.random() - 0.5) * 26 + knot;
+        const wear = Math.max(0, 1 - Math.hypot(x - 256, y - 280) / 140) * 18;
+        img.data[i] += n + wear; img.data[i + 1] += n + wear * 0.9; img.data[i + 2] += n + wear * 0.7;
+      }
       g.putImageData(img, 0, 0);
     }
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.1, 48), new THREE.MeshStandardMaterial({ map: toTex(rugTex, { repeat: false }), roughness: 1 }));
+    const rugMap = toTex(rugTex, { repeat: false });
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.1, 64), new THREE.MeshStandardMaterial({ map: rugMap, bumpMap: rugMap, bumpScale: 0.6, roughness: 1 }));
     rug.rotation.x = -Math.PI / 2; rug.position.set(P.rug.x, f + 0.015, P.rug.z); rug.scale.y = 0.85;
     group.add(rug);
+    // fringe of tassels round the edge
+    const frC = canvas(512, 32), fg = frC.getContext('2d');
+    for (let x = 0; x < 512; x += 3) { fg.strokeStyle = `rgba(232,${200 + (x % 7) * 4},150,1)`; fg.lineWidth = 1.6; fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x + (Math.random() - 0.5) * 3, 18 + Math.random() * 13); fg.stroke(); }
+    const fringe = new THREE.Mesh(new THREE.RingGeometry(2.08, 2.26, 96, 1), new THREE.MeshStandardMaterial({ map: toTex(frC, { repeat: false }), alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }));
+    { // map u around the ring, v outward
+      const uv = fringe.geometry.attributes.uv, pp = fringe.geometry.attributes.position;
+      for (let i = 0; i < uv.count; i++) { const x = pp.getX(i), y = pp.getY(i); uv.setXY(i, (Math.atan2(y, x) / (Math.PI * 2) + 0.5) * 6, 1 - (Math.hypot(x, y) - 2.08) / 0.18); }
+      fringe.material.map.wrapS = THREE.RepeatWrapping;
+    }
+    fringe.rotation.x = -Math.PI / 2; fringe.position.set(P.rug.x, f + 0.012, P.rug.z); fringe.scale.y = 0.85;
+    group.add(fringe);
     // cushion bed
-    const cush = new THREE.Mesh(new THREE.SphereGeometry(0.9, 28, 14), new THREE.MeshStandardMaterial({ color: '#7a3a6a', roughness: 0.85 }));
+    // velvet cushion, buttoned: a tufting bump pattern and a soft sheen at grazing angles
+    const tuftC = canvas(256, 128), tg2 = tuftC.getContext('2d');
+    tg2.fillStyle = '#ffffff'; tg2.fillRect(0, 0, 256, 128);
+    for (let row = 0; row < 3; row++) for (let k = 0; k < 8; k++) {
+      const x = k * 32 + (row % 2) * 16 + 16, y = 24 + row * 40;
+      const rg = tg2.createRadialGradient(x, y, 0, x, y, 20); rg.addColorStop(0, '#404040'); rg.addColorStop(0.25, '#9a9a9a'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+      tg2.fillStyle = rg; tg2.fillRect(x - 20, y - 20, 40, 40);
+    }
+    const tuftTex = toTex(tuftC, { srgb: false });
+    const cush = new THREE.Mesh(new THREE.SphereGeometry(0.9, 40, 18), new THREE.MeshPhysicalMaterial({ color: '#7a3a6a', roughness: 0.8, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color('#e0a0d0'), bumpMap: tuftTex, bumpScale: 3, aoMap: null }));
     cush.scale.set(1, 0.3, 0.85); cush.position.set(P.cushion.x, f + 0.18, P.cushion.z);
     const tuft = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.14, 10, 30), new THREE.MeshStandardMaterial({ color: '#c8903a', roughness: 0.7 }));
     tuft.rotation.x = Math.PI / 2; tuft.scale.y = 0.85; tuft.position.set(P.cushion.x, f + 0.16, P.cushion.z);
