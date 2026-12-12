@@ -158,7 +158,7 @@ export function headVisit(F, c, st, dt, { lift = 0.3, fwd = 0, after = 6, rate =
   const on = F.list.find((b) => b.perch === hp);
   if (on && !still) { on.perch = null; on.restT = 10 + Math.random() * 10; }
   else if (!on && st.still > after && F.group.visible && Math.random() < dt * rate) {
-    const b = F.list.find((b) => !b.perch); if (b) { b.perch = hp; b.rest = 6 + Math.random() * 8; }
+    const b = F.list.find((b) => !b.perch); if (b) { b.perch = hp; b.rest = 6 + Math.random() * 8; if (c.lookUntil !== undefined && c.lookUntil < c.t) { c.lookAt = b.pos; c.lookUntil = c.t + 1.8; } } // watches it come in
   }
   return on;
 }
