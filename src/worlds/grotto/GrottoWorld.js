@@ -876,6 +876,28 @@ export class GrottoWorld extends RoomWorld {
     pond.rotation.x = -Math.PI / 2; pond.scale.y = 0.75; pond.position.set(P.pond.x, f + 0.02, P.pond.z);
     group.add(pond);
     this.pond = pond;
+    // a glassy sheen on top: soft reflected light from the doorway, slow ripple rings and the odd water-strider dimple
+    this.pondU = { uTime: { value: 0 }, uLight: { value: 1 } };
+    const sheen = new THREE.Mesh(new THREE.CircleGeometry(P.pondR * 0.97, 48), new THREE.ShaderMaterial({
+      uniforms: this.pondU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime, uLight; varying vec2 vP;
+        void main(){
+          vec2 p = vP / ${P.pondR.toFixed(2)};
+          float r = length(p);
+          float wob = sin(p.x * 11. + uTime * 0.8) * sin(p.y * 9. - uTime * 0.6) * 0.03;
+          // reflected doorway glow toward the far side
+          float refl = exp(-pow((p.x + 0.2 + wob) * 2.2, 2.) - pow((p.y - 0.45) * 2.6, 2.)) * 0.35;
+          // ripple rings from two slow drips
+          float rings = 0.;
+          for (int i = 0; i < 2; i++) { float fi = float(i); vec2 c = vec2(sin(fi * 2.1 + 0.6) * 0.4, cos(fi * 1.7) * 0.3); float age = fract(uTime * 0.13 + fi * 0.5) * 7.; float d = length(p - c); rings += smoothstep(0.03, 0., abs(d - age * 0.18)) * (1. - age / 7.) * 0.5; }
+          float edge = smoothstep(1., 0.85, r);
+          vec3 col = vec3(0.75, 0.9, 0.85) * (refl + rings * 0.6) * edge * uLight;
+          gl_FragColor = vec4(col, 1.);
+        }`,
+    }));
+    sheen.rotation.x = -Math.PI / 2; sheen.scale.y = 0.75; sheen.position.set(P.pond.x, f + 0.025, P.pond.z); sheen.renderOrder = 2; sheen.userData.noShadow = true;
+    group.add(sheen);
     // a ring of mossy stones instead of a smooth torus
     const pondG = new THREE.Group();
     const stoneMat = addMossTop(new THREE.MeshStandardMaterial({ color: '#7a7868', roughness: 0.85 }), { color: '#5a8a34', amount: 0.8 });
@@ -934,6 +956,7 @@ export class GrottoWorld extends RoomWorld {
   resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.pip?.dispose(); }
 
   tick(dt, t) {
+    if (this.pondU) this.pondU.uTime.value = t;
     this.fire = Math.max(0.12, this.fire - dt / 300);
     const L = this.lighting;
     const shimmer = 0.92 + Math.sin(t * 2.3) * 0.05 + Math.sin(t * 5.7) * 0.03;
