@@ -1149,6 +1149,14 @@ export class JungleWorld extends RoomWorld {
     if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
     const L = this.lighting;
     if (this.motes) { this.motes.update(t); this.flies.update(t); }
+    { // Mango's eyes follow a leaf that drifts down close by
+      const l = this.lemur, LF = this.leavesFalling;
+      if (l && LF && l.lookUntil < l.t && Math.random() < dt * 0.6) {
+        l.rig.head.getWorldPosition(_v);
+        const lf = LF.list.find((q) => q.pos.y > this.floorY + 0.3 && q.pos.distanceTo(_v) < 2.6);
+        if (lf) { l.lookAt = lf.pos; l.lookUntil = l.t + 2.2; }
+      }
+    }
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
