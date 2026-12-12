@@ -1166,6 +1166,7 @@ export class GrottoWorld extends RoomWorld {
     }
     // mushrooms pulse, brighter after you tap them
     for (const m of this.mushTaps || []) m.kick = Math.max(0, m.kick - dt * 0.6);
+    if (this._pipSneeze && this.time > this._pipSneeze) { this._pipSneeze = 0; const p = this.pip; if (p && p.plan[0]?.type !== 'sleep' && p._interruptible()) p.plan.unshift({ type: 'sneeze' }); }
     { // the giant mushrooms answer Pip: a soft pulse when it brushes past a stem or lands on a cap
       const pp = this.pip?.pos;
       if (pp) for (const m of this.mushTaps || []) {
@@ -1187,6 +1188,8 @@ export class GrottoWorld extends RoomWorld {
       this.sporeT = 8 + Math.random() * 10;
       const m = this.mushTaps[Math.floor(Math.random() * this.mushTaps.length)];
       m.kick = Math.max(m.kick, 0.25);
+      const pp = this.pip; // Pip perched under a puffing cap gets a noseful of spores
+      if (pp && Math.hypot(pp.pos.x - m.pos.x, pp.pos.z - m.pos.z) < m.r + 0.6 && pp.pos.y > m.pos.y - 2.5) { this._pipSneeze = this.time + 1.2 + Math.random(); this.sneezeColor = m.glow; }
       for (let i = 0; i < 18; i++) {
         const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * m.r * 0.8;
         this.sparks.spawn(_v.copy(m.pos).add(_v2.set(Math.cos(a) * rr, -0.15 - Math.random() * 0.1, Math.sin(a) * rr)),
