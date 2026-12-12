@@ -377,7 +377,7 @@ export class DenWorld extends RoomWorld {
     lx.strokeStyle = '#ff7a20'; for (let i = 0; i < 26; i++) { let px = lr() * 128, py = lr() * 256; lx.lineWidth = 1 + lr() * 2.5; lx.beginPath(); lx.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (lr() - 0.5) * 18; py += 8 + lr() * 16; lx.lineTo(px, py); } lx.stroke(); }
     for (let i = 0; i < 40; i++) { lx.fillStyle = `rgba(255,${80 + lr() * 80 | 0},20,${0.3 + lr() * 0.5})`; lx.fillRect(lr() * 128, lr() * 256, 2 + lr() * 6, 1 + lr() * 3); }
     const crack = toTex(lc);
-    const logMat = new THREE.MeshStandardMaterial({ color: '#2a1a12', roughness: 0.95, emissiveMap: crack, emissive: '#ff6a1a', emissiveIntensity: 1 });
+    const lbk = barkTextures(); const logMat = new THREE.MeshStandardMaterial({ map: lbk.map, color: new THREE.Color('#6a5040').multiplyScalar(1.6), normalMap: lbk.normal, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.95, emissiveMap: crack, emissive: '#ff6a1a', emissiveIntensity: 1 });
     this.logMat = logMat;
     for (const [lx, ly, lz, rz, ry] of [[-0.3, 0.22, 0.6, 0.1, 0.3], [0.35, 0.22, 0.55, -0.1, -0.35], [0, 0.48, 0.55, 0, 0.05]]) {
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, fw * 0.6, 10), logMat);
