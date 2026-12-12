@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pushOut } from '../common/Collide.js';
 import { Rig, pose, ellipsoid, limbMesh } from '../common/Rig.js';
 import { furNormal, gradientTex } from '../common/tex.js';
 import { haptic } from '../../core/haptics.js';
@@ -374,7 +375,8 @@ export class Lemur {
         if (dist < 0.08 || step.age > 12) { done = true; break; }
         let dirx = dx / dist, dirz = dz / dist;
         // steer around obstacles on the floor / deck
-        const obs = this.surface === 'deck' ? this.nav.deck.avoid : this.nav.obstacles;
+        const ball = this.world.ball;
+        const obs = this.surface === 'deck' ? this.nav.deck.avoid : ball && this.activity !== 'ball' ? [...this.nav.obstacles, { x: ball.pos.x, z: ball.pos.z, r: 0.25 }] : this.nav.obstacles;
         for (const o of obs) {
           const ox = this.pos.x - o.x, oz = this.pos.z - o.z, od = Math.hypot(ox, oz);
           const reach = o.r + 0.6;
@@ -400,7 +402,7 @@ export class Lemur {
           const ddx = this.pos.x - c.x, ddz = this.pos.z - c.z, dd = Math.hypot(ddx, ddz);
           if (dd > r) { this.pos.x = c.x + ddx / dd * r; this.pos.z = c.z + ddz / dd * r; }
           this.pos.y = this.nav.deck.y;
-        } else this._clampFloor();
+        } else { pushOut(this.pos, 0.28, this.nav.obstacles, to); this._clampFloor(); }
         this.rig.setPose(LEMUR_POSES.stand);
         gaitKind = 'bound'; gaitAmp = Math.min(1, sp / 1.6);
         this._lookDefault();

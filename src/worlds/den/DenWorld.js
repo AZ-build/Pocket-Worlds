@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { plankTextures, stoneTextures, ashlarTextures, canvas, toTex } from '../common/tex.js';
 import { Motes, buildShafts } from '../common/Particles.js';
@@ -581,6 +582,7 @@ export class DenWorld extends RoomWorld {
     if (sp > 0.01) Y.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(_v.set(Y.vel.z, 0, -Y.vel.x).normalize(), sp * dt / Y.r));
     Y.mesh.position.copy(Y.pos);
   }
+  collide(dt) { const d = this.dragon; if (d) bumpBall(d, this.yarn, { len: 0.85, r: 0.3, floorY: this.floorY, onFloor: d.alt < 0.1, dt }); }
   kickYarn(dir, power) { const Y = this.yarn; Y.vel.x += dir.x * power; Y.vel.z += dir.z * power; Y.vel.y += power * 0.4; this.audio?.tap(260); }
 
   /** drop something from the top: a gem/coin (shiny) or a chili (treat) */

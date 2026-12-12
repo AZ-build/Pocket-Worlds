@@ -213,6 +213,7 @@ export class RoomWorld {
 
     this.tick(dt, t);
     for (const c of this.creatures) c.update(dt, t);
+    this.collide?.(dt);
     this.puffs.update(dt);
     this.sparks.update(dt);
     this.glass.update(t, this.engine.motion.offset, dt);

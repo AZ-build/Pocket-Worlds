@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pushOut } from '../common/Collide.js';
 import { Rig, pose, ellipsoid, limbMesh } from '../common/Rig.js';
 import { scaleNormal, gradientTex } from '../common/tex.js';
 import { haptic } from '../../core/haptics.js';
@@ -359,7 +360,9 @@ export class Dragon {
         const dx = s.to.x - this.pos.x, dz = s.to.z - this.pos.z, dist = Math.hypot(dx, dz);
         if (dist < 0.1 || s.age > 12) { done = true; break; }
         let ux = dx / dist, uz = dz / dist;
-        for (const o of n.obstacles) {
+        // walk around the toy too, unless we're going to play with it
+        const toy = this.world.yarn, avoid = toy && this.activity !== 'yarn' && toy.pos.y < n.f + 0.8 ? [...n.obstacles, { x: toy.pos.x, z: toy.pos.z, r: 0.25 }] : n.obstacles;
+        for (const o of avoid) {
           const ox = this.pos.x - o.x, oz = this.pos.z - o.z, od = Math.hypot(ox, oz), reach = o.r + 0.6;
           if (od < reach && od > 1e-3) { const k = (reach - od) / reach, side = Math.sign(ox * uz - oz * ux) || 1; ux += ox / od * k * 1.2 - oz / od * side * k * 1.4; uz += oz / od * k * 1.2 + ox / od * side * k * 1.4; }
         }
@@ -370,6 +373,7 @@ export class Dragon {
         this.speed = sp;
         this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt;
         this._clamp();
+        if (this.alt < 0.05) pushOut(this.pos, 0.3, n.obstacles, s.to);
         this.rig.setPose(this.poses.stand);
         gait = 'trot'; amp = Math.min(1, sp / 1.1);
         this._lookIdle();

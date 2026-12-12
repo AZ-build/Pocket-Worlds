@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
 import { barkTextures, plankTextures, stoneTextures, soilTextures, leafAtlas, canvas, toTex } from '../common/tex.js';
@@ -737,6 +738,7 @@ export class JungleWorld extends RoomWorld {
     B.mesh.position.copy(B.pos);
   }
 
+  collide(dt) { const l = this.lemur; if (l) bumpBall(l, this.ball, { len: 0.8, r: 0.27, floorY: this.floorAt(l.pos.x, l.pos.z), onFloor: l.surface === 'floor', dt }); }
   kickBall(dir, power = 3) {
     const B = this.ball;
     B.vel.x += dir.x * power; B.vel.z += dir.z * power; B.vel.y += power * 0.45;

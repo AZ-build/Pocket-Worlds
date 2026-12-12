@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { barkTextures, heartwoodTextures, soilTextures, stoneTextures, canvas, toTex } from '../common/tex.js';
 import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
@@ -803,6 +804,7 @@ export class GrottoWorld extends RoomWorld {
     const wob = Math.min(0.12, Y.vel.length() * 0.03);
     Y.mesh.scale.set(1 + wob * Math.sin(this.time * 9), 1 - wob * Math.sin(this.time * 9), 1 + wob * Math.cos(this.time * 9));
   }
+  collide(dt) { const p = this.pip; if (p) bumpBall(p, this.yarn, { len: 0.75, r: 0.26, floorY: this.floorY, onFloor: p.alt < 0.1, dt }); }
   kickYarn(dir, power) { const Y = this.yarn; Y.vel.x += dir.x * power * 0.8; Y.vel.z += dir.z * power * 0.8; Y.vel.y += power * 0.9; this.audio?.tap(1200); }
 
   /** drop something from the top: a treasure, or a moonberry (treat) */
