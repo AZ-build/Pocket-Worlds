@@ -485,6 +485,19 @@ export class JungleWorld extends RoomWorld {
     const h = fbmField(n, { octaves: 4, base: 4, seed: 7 });
     if (!this.waterNormal) { this.waterNormal = normalMapFromHeight(h, n, 2.5); this.waterNormal.repeat.set(2, 2); }
     this.poolMat = new THREE.MeshStandardMaterial({ color: '#5fb7b0', roughness: 0.06, metalness: 0.1, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.86, envMapIntensity: 1.4 });
+    { // depth: deep teal-dark in the middle, light shallow edge where the stones show through
+      const c = new THREE.Vector3(P.pool.x, 0, P.pool.z);
+      this.poolMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uPoolC = { value: c }; sh.uniforms.uPoolR = { value: pr + 0.05 };
+        sh.vertexShader = 'varying vec3 vPw;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = 'uniform vec3 uPoolC; uniform float uPoolR; varying vec3 vPw;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+          `#include <color_fragment>
+          { float d = length(vPw.xz - uPoolC.xz) / uPoolR;
+            float deep = smoothstep(0.95, 0.15, d);
+            diffuseColor.rgb *= mix(vec3(1.25, 1.2, 1.0), vec3(0.42, 0.62, 0.66), deep);
+            diffuseColor.a = mix(diffuseColor.a * 0.7, min(1.0, diffuseColor.a * 1.1), deep); }`);
+      };
+    }
     const pool = new THREE.Mesh(new THREE.CircleGeometry(pr + 0.05, 40), this.poolMat);
     pool.rotation.x = -Math.PI / 2; pool.position.set(P.pool.x, f + 0.02, P.pool.z);
     pool.receiveShadow = true;
