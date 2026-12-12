@@ -549,6 +549,8 @@ export class DenWorld extends RoomWorld {
     const L = this.lighting;
     this.sun.intensity = L.sunI * (0.3 + this.fire * 0.9) * flick;
     if (this.fireLight) this.fireLight.intensity = (3 + L.night * 5) * this.fire * flick;
+    // light from the fire glows through the dragon's thin wing membranes
+    if (this.dragon?.rig.wingMat) this.dragon.rig.wingMat.emissiveIntensity = 0.18 + this.fire * flick * 0.3;
     this.coalMat.emissiveIntensity = 0.6 + this.fire * 1.4 * flick;
     if (this.floorGlowMat) this.floorGlowMat.opacity = (0.18 + this.fire * 0.4) * flick;
     // firelight bouncing around the stone room (a hemisphere light can't do this)

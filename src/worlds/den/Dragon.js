@@ -40,7 +40,24 @@ function buildDragon(rig) {
   const teal = skin(null, '#2f9a82');
   const belly = skin(null, '#f2c870');
   const horn = new THREE.MeshStandardMaterial({ color: '#f4e6cc', roughness: 0.45 });
-  const wingMat = new THREE.MeshPhysicalMaterial({ color: '#f26a3a', roughness: 0.55, side: THREE.DoubleSide, sheen: 0.6, sheenColor: new THREE.Color('#ffd0b0'), emissive: '#7a1a00', emissiveIntensity: 0.25 });
+  // membrane texture in the wing shape's own coordinates (x 0..1, y -0.55..0.2): pale between
+  // dark veins that fan out from the wrist to each finger tip, so firelight seems to glow through
+  const vc = document.createElement('canvas'); vc.width = vc.height = 256; const vg = vc.getContext('2d');
+  const toPx = (x, y) => [x * 256, (1 - (y + 0.55) / 0.75) * 256];
+  vg.fillStyle = '#ffffff'; vg.fillRect(0, 0, 256, 256);
+  const grd = vg.createRadialGradient(...toPx(0, 0), 10, ...toPx(0, 0), 260); grd.addColorStop(0, 'rgba(120,40,20,0.5)'); grd.addColorStop(1, 'rgba(120,40,20,0)');
+  vg.fillStyle = grd; vg.fillRect(0, 0, 256, 256);
+  vg.strokeStyle = 'rgba(90,20,10,0.75)'; vg.lineCap = 'round';
+  for (const [tx, ty] of [[0.95, 0.18], [0.85, -0.32], [0.55, -0.5], [0.18, -0.52], [0.7, -0.05], [0.4, -0.35]]) {
+    const [x0, y0] = toPx(0, 0), [x1, y1] = toPx(tx, ty); vg.lineWidth = 3;
+    vg.beginPath(); vg.moveTo(x0, y0); vg.quadraticCurveTo((x0 + x1) / 2 + 8, (y0 + y1) / 2 + 6, x1, y1); vg.stroke();
+    vg.lineWidth = 1.2;
+    for (let k = 0; k < 5; k++) { const u = 0.3 + k * 0.14, bx = x0 + (x1 - x0) * u, by = y0 + (y1 - y0) * u; vg.beginPath(); vg.moveTo(bx, by); vg.lineTo(bx + (Math.random() - 0.5) * 30, by + 10 + Math.random() * 16); vg.stroke(); }
+  }
+  const veinTex = new THREE.CanvasTexture(vc); veinTex.colorSpace = THREE.SRGBColorSpace;
+  veinTex.repeat.set(1, 1 / 0.75); veinTex.offset.set(0, 0.55 / 0.75);
+  const wingMat = new THREE.MeshPhysicalMaterial({ color: '#f26a3a', map: veinTex, roughness: 0.55, side: THREE.DoubleSide, sheen: 0.6, sheenColor: new THREE.Color('#ffd0b0'), emissive: '#a02a08', emissiveMap: veinTex, emissiveIntensity: 0.25 });
+  rig.wingMat = wingMat;
   const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffc838', roughness: 0.1, clearcoat: 1, emissive: '#ff9a00', emissiveIntensity: 0.35 });
   const pupilMat = new THREE.MeshBasicMaterial({ color: '#060403' });
   const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
