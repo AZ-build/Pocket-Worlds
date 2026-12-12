@@ -287,13 +287,17 @@ export class JungleWorld extends RoomWorld {
       bp.setXYZ(i, _v.x, _v.y, _v.z);
     }
     bg.computeVertexNormals();
+    /* tile the bark along the branch (tube uv.x runs 0..1 over its whole length, which smeared the texture into a smooth brown pipe) */
+    const tileTube = (g, len) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 1.2); };
+    tileTube(bg, curve.getLength());
     const branch = new THREE.Mesh(bg, barkMat);
     branch.castShadow = true;
     group.add(branch);
     this.branchCurve = curve;
     // a second, lower branch on the other side
     const c2 = new THREE.CatmullRomCurve3([new THREE.Vector3(P.trunk.x - 0.2, 2.2, P.trunk.z), new THREE.Vector3(P.trunk.x - 1.0, 3.0, P.trunk.z + 0.8), new THREE.Vector3(-W / 2 - 0.3, 3.6, P.trunk.z + 1.6)]);
-    const b2 = new THREE.Mesh(new THREE.TubeGeometry(c2, 20, 0.2, 10, false), barkMat);
+    const b2g = new THREE.TubeGeometry(c2, 20, 0.2, 10, false); tileTube(b2g, c2.getLength());
+    const b2 = new THREE.Mesh(b2g, barkMat);
     b2.castShadow = true;
     group.add(b2);
     this.branch2 = c2;
