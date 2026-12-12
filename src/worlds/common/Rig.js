@@ -346,6 +346,13 @@ export class Rig {
         const r = this.spec.tail.radius(i / (n - 1)) * (this.spec.scale || 1) + 0.01;
         const gy = typeof ground === 'function' ? ground(P[i].x, P[i].z) : ground;
         if (P[i].y < gy + r) P[i].y = gy + r;
+        // low-lying tail stays out of solid props (stumps, the teacup, the pool...) instead of passing through
+        const obs = this.tailObstacles;
+        if (obs && P[i].y < gy + 0.6) for (const o of obs) {
+          if (Math.hypot(P[0].x - o.x, P[0].z - o.z) < o.r) continue; // sitting in or on it: let the tail lie there
+          const dx = P[i].x - o.x, dz = P[i].z - o.z, d = Math.hypot(dx, dz), R = o.r * 0.85;
+          if (d < R && d > 1e-4) { P[i].x = o.x + dx / d * R; P[i].z = o.z + dz / d * R; }
+        }
       }
     }
     this.tail.update(P);

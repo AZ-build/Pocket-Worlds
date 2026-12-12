@@ -131,7 +131,7 @@ export class Lemur {
     this.speciesId = 'lemur';
     this.traits = s.traits || { curiosity: 0.5 + Math.random() * 0.5, playfulness: 0.45 + Math.random() * 0.55, boldness: 0.3 + Math.random() * 0.6, appetite: 0.3 + Math.random() * 0.6 };
     this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
-    this.rig = new Rig(LEMUR_SPEC);
+    this.rig = new Rig(LEMUR_SPEC); this.rig.tailObstacles = nav.obstacles;
     const detail = world.engine?.quality?.detail ?? 1;
     skinCreature(this.rig, LEMUR_BODY).then((b) => addFur(b, { layers: [0, 7, 11][detail], length: 0.032, density: 165, lengths: { '^(head|jaw)$': 0.45, '2$': 0.4, '^tail': 1.5, '^(neck|chest)$': 1.2 } }));
     this.size = 1.4;
@@ -153,7 +153,7 @@ export class Lemur {
     this.plan = [{ type: 'pose', pose: 'sit', dur: 2.5, look: 'eye' }];
   }
 
-  relayout(nav) { this.nav = nav; this.plan = []; this._dropHeld(); if (this.surface !== 'floor') { this.surface = 'floor'; } this._clampFloor(); this._place(); }
+  relayout(nav) { this.nav = nav; this.rig.tailObstacles = nav.obstacles; this.plan = []; this._dropHeld(); if (this.surface !== 'floor') { this.surface = 'floor'; } this._clampFloor(); this._place(); }
 
   /* ------------------------------------------------------------ helpers */
   get eye() { return this.world.engine.view.eye; }

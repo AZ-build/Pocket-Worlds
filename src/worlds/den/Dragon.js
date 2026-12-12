@@ -186,7 +186,7 @@ export class Dragon {
     this.id = s.id; this.name = s.name; this.speciesId = opts.speciesId || 'dragon';
     this.traits = s.traits || { curiosity: 0.5 + Math.random() * 0.5, playfulness: 0.4 + Math.random() * 0.6, boldness: 0.4 + Math.random() * 0.6, greed: 0.5 + Math.random() * 0.5 };
     this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
-    this.rig = new Rig(this.spec);
+    this.rig = new Rig(this.spec); this.rig.tailObstacles = nav.obstacles;
     const detail = world.engine?.quality?.detail ?? 1;
     const bodyUrl = opts.body === undefined ? DRAGON_BODY : opts.body;
     if (bodyUrl) {
@@ -215,7 +215,7 @@ export class Dragon {
 
   get eye() { return this.world.engine.view.eye; }
   get night() { return this.world.night; }
-  relayout(nav) { this.nav = nav; this.plan = []; this.surface = 'floor'; this.alt = 0; this._clamp(); this._place(); }
+  relayout(nav) { this.nav = nav; this.rig.tailObstacles = nav.obstacles; this.plan = []; this.surface = 'floor'; this.alt = 0; this._clamp(); this._place(); }
   pickCenter() { return this.rig.pickCenter(_v2); }
   _place() { this.rig.group.position.set(this.pos.x, this.nav.f + this.alt, this.pos.z); this.rig.group.rotation.y = this.yaw; }
   _clamp() { const b = this.nav.bounds; this.pos.x = THREE.MathUtils.clamp(this.pos.x, b.minX, b.maxX); this.pos.z = THREE.MathUtils.clamp(this.pos.z, b.minZ, b.maxZ); }
