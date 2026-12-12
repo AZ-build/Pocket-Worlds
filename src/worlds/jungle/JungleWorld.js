@@ -218,7 +218,7 @@ export class JungleWorld extends RoomWorld {
   _buildTree(W, H, D, group, P) {
     const bark = barkTextures();
     bark.map.repeat.set(2, 1); bark.normal.repeat.set(2, 1);
-    const barkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92, color: '#d8ccb8' });
+    const barkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92, color: new THREE.Color('#d8ccb8').multiplyScalar(1.7), emissiveMap: bark.map, emissive: '#62704a' }); // bark map is dark in linear space; green forest bounce keeps the shaded side from going black
     this.barkMat = barkMat;
     barkMat.userData.detailOpts = { scale: 6, strength: 0.5 };
     (this.detailMats ||= []).push(barkMat);
