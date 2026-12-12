@@ -635,7 +635,7 @@ export class DenWorld extends RoomWorld {
 
   applyLighting(L) {
     if (this.winLight) this.winLight.intensity = L.winI;
-    if (this.windowMat) this.windowMat.color.copy(L.window);
+    if (this.windowMat) this.windowMat.color.copy(L.window).multiplyScalar(0.6 + (L.winI ?? 1) * 0.5); // HDR: a bright sky outside should bloom a little
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.dust) this.dust.uniforms.uLight.value = 0.4 + (1 - L.night) * 0.6;
     if (this.chandLight) this.chandLight.intensity = L.candles * 3;
