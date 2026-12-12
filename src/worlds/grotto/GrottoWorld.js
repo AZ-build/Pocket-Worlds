@@ -117,6 +117,31 @@ function forestLayers() {
 }
 
 let _mushTex = null;
+/** a little deer in three frames (two walking, one grazing), drawn flat like the painted forest outside */
+let _deer = null;
+function deerAtlas() {
+  if (_deer) return _deer;
+  const c = canvas(384, 128), g = c.getContext('2d');
+  const body = '#8a5a34', dark = '#5a3a22', pale = '#e8d8b8';
+  for (let k = 0; k < 3; k++) {
+    g.save(); g.translate(k * 128, 0); g.translate(0, 128); g.scale(1, -1); // flip so q.y = 0 is the hooves
+    const legs = k === 0 ? [[40, 6], [52, -6], [80, -5], [90, 6]] : k === 1 ? [[40, -6], [52, 6], [80, 6], [90, -5]] : [[42, 0], [52, 0], [82, 0], [92, 0]];
+    g.strokeStyle = dark; g.lineWidth = 4; g.lineCap = 'round';
+    for (const [x, sw] of legs) { g.beginPath(); g.moveTo(x, 52); g.lineTo(x + sw * 0.5, 28); g.lineTo(x + sw, 6); g.stroke(); }
+    g.fillStyle = body; g.beginPath(); g.ellipse(66, 58, 32, 14, 0, 0, 7); g.fill();
+    g.fillStyle = pale; g.beginPath(); g.ellipse(36, 62, 6, 5, 0, 0, 7); g.fill(); // tail flash
+    const graze = k === 2;
+    g.fillStyle = body; g.beginPath(); g.moveTo(88, 64); g.lineTo(graze ? 104 : 98, graze ? 36 : 88); g.lineTo(graze ? 112 : 106, graze ? 38 : 86); g.lineTo(98, 54); g.fill(); // neck
+    const hx = graze ? 110 : 104, hy = graze ? 20 : 94;
+    g.beginPath(); g.ellipse(hx + 4, hy, 10, 6, graze ? -1.2 : 0.3, 0, 7); g.fill();
+    g.fillStyle = dark; g.beginPath(); g.ellipse(hx - 2, hy + (graze ? 2 : 8), 3, 6, -0.4, 0, 7); g.fill(); // ear
+    g.fillStyle = 'rgba(255,240,220,0.35)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(52 + i * 8, 62 + (i % 2) * 4, 2, 0, 7); g.fill(); } // fawn spots
+    g.restore();
+  }
+  _deer = toTex(c, { repeat: false });
+  return _deer;
+}
+
 /** shared mushroom textures (greyscale, tinted by material colour): cap streaks, gill fans, fibrous stem */
 function mushroomTextures() {
   if (_mushTex) return _mushTex;
@@ -453,10 +478,10 @@ export class GrottoWorld extends RoomWorld {
     // different depths behind the opening, so tilting the phone slides them past each other
     const L = forestLayers();
     this.doorMat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uRain: { value: 0 }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
+      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uRain: { value: 0 }, uDeer: { value: deerAtlas() }, uDeerS: { value: new THREE.Vector4(-1, 1, 0, 0) }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uSky, uFar, uMid, uNear; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime, uRain; varying vec2 vUv; varying vec3 vW;
+        uniform sampler2D uSky, uFar, uMid, uNear, uDeer; uniform vec4 uDeerS; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime, uRain; varying vec2 vUv; varying vec3 vW;
         // canopies (upper part of a layer) sway in the breeze; amp scales with how near the layer is
         vec4 layer(sampler2D t, float d, vec3 dir, float amp){
           vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * d / uSize * 0.78;
@@ -481,6 +506,15 @@ export class GrottoWorld extends RoomWorld {
           vec4 f = layer(uFar, 9.0, dir, 0.0012); col = mix(col, f.rgb, f.a);
           vec4 m = layer(uMid, 4.0, dir, 0.0035); col = mix(col, m.rgb, m.a);
           col = mix(col, vec3(0.62, 0.56, 0.22), leaves(vUv) * 0.85);
+          if (uDeerS.w > 0.01) { // now and then a deer wanders across the meadow outside
+            vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * 2.5 / uSize * 0.78;
+            vec2 q = (uv - vec2(uDeerS.x, uDeerS.z)) / vec2(0.26, 0.26) + vec2(0.5, 0.0);
+            if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
+              if (uDeerS.y < 0.0) q.x = 1.0 - q.x;
+              vec4 d = texture2D(uDeer, vec2((q.x + floor(uDeerS.w - 0.5 + 0.001)) / 3.0, q.y));
+              col = mix(col, d.rgb * mix(vec3(1.0), vec3(0.85, 0.9, 0.95), 0.3), d.a);
+            }
+          }
           vec4 n = layer(uNear, 1.2, dir, 0.004); col = mix(col, n.rgb, n.a);
           if (uRain > 0.01) { // a soft shower outside: greyer light and fine slanting streaks
             col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.85, 0.9, 0.95), uRain * 0.45);
@@ -1072,6 +1106,17 @@ export class GrottoWorld extends RoomWorld {
     this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
     if (this.doorMat) this.doorMat.uniforms.uTime.value = t;
+    if (this.doorMat) { // the deer: walk in, maybe stop to graze, walk on (w = 1|2 walking frames, 3 grazing)
+      const D = this._deer ??= { next: 30 + Math.random() * 60, x: 0, dir: 1, on: false, graze: 0, grazed: false };
+      const u = this.doorMat.uniforms.uDeerS.value, night = this.lighting?.night || 0;
+      if (!D.on && t > D.next && night < 0.5 && (this._rain?.k || 0) < 0.3) { D.on = true; D.dir = Math.random() < 0.5 ? 1 : -1; D.x = D.dir > 0 ? -0.2 : 1.2; D.grazed = false; }
+      if (D.on) {
+        if (D.graze > 0) { D.graze -= dt; u.w = 3; }
+        else { D.x += D.dir * dt * 0.035; u.w = 1 + (Math.floor(t * 3) % 2); if (!D.grazed && Math.abs(D.x - 0.5) < 0.15 && Math.random() < dt * 0.4) { D.graze = 5 + Math.random() * 6; D.grazed = true; } }
+        u.x = D.x; u.y = D.dir; u.z = 0.12;
+        if (D.x < -0.25 || D.x > 1.25) { D.on = false; u.w = 0; D.next = t + 70 + Math.random() * 90; }
+      } else u.w = 0;
+    }
     if (this.doorMat) { // now and then a shower passes outside the doorway
       const R = (this._rain ||= { next: 120 + Math.random() * 120, until: 0, k: 0 });
       if (t > R.next && t > R.until) { R.until = t + 40 + Math.random() * 20; R.next = R.until + 180 + Math.random() * 240; }
