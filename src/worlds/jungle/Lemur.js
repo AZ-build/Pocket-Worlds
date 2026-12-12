@@ -727,7 +727,7 @@ export class Lemur {
     const moods = {
       sleep: 'Curled up in the nest, tail wrapped around like a blanket.', eat: 'Busy with a fruit. Crumbs everywhere.', swing: 'Swinging! Best day ever.',
       ball: 'Chasing the ball around.', sunbathe: 'Sunbathing with arms out wide. Very serious business.', glass: 'Pressed up to the glass, looking right at you.',
-      follow: 'Following your finger.', lookout: 'Watching the world from the treehouse.', drink: 'Having a drink at the pool.', groom: 'Tidying its fur.',
+      shelter: 'Sheltering from the rain under the hut eaves.', follow: 'Following your finger.', lookout: 'Watching the world from the treehouse.', drink: 'Having a drink at the pool.', groom: 'Tidying its fur.',
     };
     let mood = moods[this.activity] || 'Exploring the jungle floor.';
     if (this.hunger > 0.7 && this.activity !== 'eat') mood = 'Hungry. Tap the leaves at the top to drop a fruit.';

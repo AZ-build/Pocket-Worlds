@@ -711,7 +711,7 @@ export class Dragon {
     for (const [k, [lo, hi]] of Object.entries(TRAIT_WORDS)) { const v = this.traits[k]; if (v >= 0.62) words.push(hi); else if (v <= 0.38) words.push(lo); }
     if (!words.length) words.push('Easygoing');
     const moods = {
-      sleep: 'Asleep on the hoard. Little puffs of smoke.', mousehole: 'Staking out the mouse hole. Very patient. Very obvious.', deerwatch: 'Watching the fawn outside.', nap: 'Napping on the cushion.', collect: 'Carrying something shiny to the hoard.', eat: 'Eating a chili. Uh oh, hiccups.',
+      sleep: 'Asleep on the hoard. Little puffs of smoke.', mousehole: 'Staking out the mouse hole. Very patient. Very obvious.', deerwatch: 'Watching the fawn outside.', snowwatch: 'Watching the snow from the beam.', nap: 'Napping on the cushion.', collect: 'Carrying something shiny to the hoard.', eat: 'Eating a chili. Uh oh, hiccups.',
       glass: 'Fogging up the glass to say hello. Wipe it with a finger.', perch: 'Watching everything from the beam.', yarn: 'Pouncing on the yarn.', warm: 'Warming up by the fire.',
       relight: 'Relighting the fire.', admire: 'Admiring the hoard.', follow: 'Following your finger.',
     };
