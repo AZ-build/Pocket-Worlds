@@ -27,9 +27,13 @@ function crystalGeometry(r, h, both = false) {
 /** crystals glow from their edges and facets, not as flat colour */
 function facetGlow(mat) {
   mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCu;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCu = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCu;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
-        totalEmissiveRadiance *= 0.22 + 1.9 * fr; }`);
+        /* bright facet edges (lathe uv.x wraps the 6 faces) and faint inner fracture streaks */
+        float fu = fract(vCu.x * 6.0), ed = pow(1.0 - smoothstep(0.0, 0.22, min(fu, 1.0 - fu)), 2.0);
+        float st = sin(vCu.y * 17.0 + fu * 5.0 + sin(vCu.x * 31.0) * 1.5); st = smoothstep(0.8, 1.0, st) * (0.5 + 0.5 * sin(vCu.x * 6.2832 * 2.0 + 1.3));
+        totalEmissiveRadiance *= 0.2 + 1.7 * fr + 0.75 * ed + 0.35 * st; }`);
   };
   mat.customProgramCacheKey = () => 'facetGlow';
   return mat;
