@@ -28,6 +28,7 @@ export const PIP_POSES = {
   pounce: tweak(DRAGON_POSES.pounce, { tailLift: 0.8, tailCurl: 0.4 }),
   eat: tweak(DRAGON_POSES.eat, { tailSide: 1.8, tailLift: -0.2 }),
   land: tweak(DRAGON_POSES.land, { tailLift: 0.7 }),
+  bask: tweak(DRAGON_POSES.bask, { tailLift: -0.2, tailSide: 1.8, tailCurl: 0.4, tailDroop: 0.3, ears: 0.1 }),
   stretch: tweak(DRAGON_POSES.stretch, { tailLift: 1.1, tailCurl: 0.8, ears: -0.2 }),
   yawn: tweak(DRAGON_POSES.yawn, { tailLift: -0.2, tailSide: 1.8, tailCurl: 0.4, tailDroop: 0.3, ears: -0.3 }),
   bind: tweak(DRAGON_POSES.bind, { hipH: 0.44, tailLift: 0.25, tailCurl: 0, tailDroop: 0, neckPitch: 0.3, headPitch: -0.25 }),

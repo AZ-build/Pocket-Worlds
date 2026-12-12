@@ -34,6 +34,8 @@ export const DRAGON_POSES = {
   eat: pose({ hipH: 0.24, pitch: 0.8, fSL: 0.2, fSR: 0.25, fEL: -1.7, fER: -1.6, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.0, headPitch: -0.5, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7 }),
   land: pose({ hipH: 0.3, pitch: 0.05, fS: -0.2, fE: 0.5, bS: -1.0, bK: 1.8, wing: 0.7, squash: 0.9, tailLift: 0.2 }),
   // idle moments: a long front stretch with the rump in the air, and a big jaw-cracking yawn
+  // sitting up, wings slowly opening and closing to soak up warmth (moth-like basking for Pip)
+  bask: pose({ hipH: 0.24, pitch: 0.8, fS: 0.8, fE: -0.15, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.15, headPitch: -0.6, tailLift: -0.3, tailSide: 1.4, tailDroop: 0.6, wing: 0.9, eyesOpen: 0.5 }),
   stretch: pose({ hipH: 0.5, pitch: -0.42, fS: -1.15, fE: 0.1, bS: -0.05, bK: 0.25, neckPitch: -0.1, headPitch: 0.15, tailLift: 0.7, tailCurl: 0.2, tailDroop: 0.1, wing: 0.85 }),
   yawn: pose({ hipH: 0.24, pitch: 0.85, fS: 0.8, fE: -0.15, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: -0.15, headPitch: 0.35, jaw: 1.2, eyesOpen: 0.15, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7, wing: 0.35, squash: 1.04 }),
   bind: pose({ hipH: 0.46, pitch: 0.06, fS: 0.1, fE: -0.2, bS: -0.3, bK: 0.55, neckPitch: 0.35, headPitch: -0.3, tailLift: 0.15, tailCurl: 0, tailDroop: 0, wing: 0.05 }),
@@ -277,6 +279,7 @@ export class Dragon {
       // like a dog settling: sometimes turn round in a little circle before sitting down
       const circle = sit && Math.random() < 0.3 ? [1, 2, 3].map(() => ({ type: 'face', turn: 2.1 })) : [];
       Pn.push(...this._down(), ...idle, { type: 'walk', to }, ...circle, { type: 'pose', pose: sit ? 'sit' : 'stand', dur: 2 + Math.random() * 4 + (circle.length ? 3 : 0), look: Math.random() < 0.6 ? 'eye' : 'around' });
+      if (r > 0.6 && r <= 0.76 && this.poses.bask) Pn.push({ type: 'pose', pose: 'bask', dur: 4 + Math.random() * 3, look: 'none' }, { type: 'pose', pose: 'sit', dur: 1 });
       if (r > 0.82 && this.poses.yawn) Pn.push({ type: 'pose', pose: 'yawn', dur: 1.8, look: 'none' }, { type: 'pose', pose: 'sit', dur: 1.5 });
     } else if (kind === 'warm') {
       this.cool.warm = t + 60;
@@ -426,6 +429,7 @@ export class Dragon {
       case 'pose': {
         s.el = (s.el || 0) + dt;
         this.rig.setPose(this.poses[s.pose]);
+        if (s.pose === 'bask') this.rig.target = { ...this.poses.bask, wing: 0.55 + 0.4 * Math.sin(s.el * 1.4) };
         if (s.look === 'eye') this._glanceSoft(this.eye);
         else if (s.look === 'fire') this._glanceSoft(w.firePos);
         else if (s.look === 'around') { if (!s.lt || s.lt < s.el) { s.lt = s.el + 1.5 + Math.random() * 2; s.lp = this.pos.clone().add(_v.set((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6)); } this._glanceSoft(s.lp); }
