@@ -1184,6 +1184,11 @@ export class JungleWorld extends RoomWorld {
       }
     }
     if (this.butterflies?.group.visible) watchNearby(this.butterflies.list, this.lemur, dt, { rate: 0.3 });
+    if (this.butterflies?.group.visible && Math.random() < dt * 0.3) { // a butterfly dancing right past his nose: up on his hind legs to reach for it
+      const l = this.lemur; l.rig.head.getWorldPosition(_v);
+      const b = this.butterflies.list.find((q) => !q.perch && q.pos.distanceTo(_v) < 1.3 && q.pos.y > _v.y - 0.2);
+      if (b && l.surface === 'floor' && l.plan[0]?.type !== 'pose' && l._interruptible()) l.plan.unshift({ type: 'pose', pose: 'upright', dur: 1.4, look: b.pos });
+    }
     if (this.dfly?.G.visible) watchNearby([this.dfly], this.lemur, dt, { r: 2.2, rate: 0.4, dur: 1.5 });
     if (this.shroomCapMat) { // the glow-mushrooms brighten when Mango brushes past them, then slowly settle
       const l = this.lemur, near = l && Math.hypot(l.pos.x + 0.9, l.pos.z + 3.4) < 1.25 && l.pos.y < this.floorY + 0.5;

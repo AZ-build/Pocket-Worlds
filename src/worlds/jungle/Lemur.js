@@ -442,6 +442,7 @@ export class Lemur {
         this.rig.setPose(LEMUR_POSES[step.pose]);
         if (step.look === 'eye') this._glanceSoft(this.eye);
         else if (step.look === 'rope') this._glanceSoft(this.nav.rope.end);
+        else if (step.look?.isVector3) { this.lookAt = step.look; this.lookUntil = this.t + 0.3; }
         else if (step.look === 'around') { if (!step.lt || step.lt < step.el) { step.lt = step.el + 1.5 + Math.random() * 2; step.lp = this.pos.clone().add(_v.set((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6)); } this._glanceSoft(step.lp); }
         else this._lookDefault();
         if (step.glass) {
