@@ -996,10 +996,13 @@ export class DenWorld extends RoomWorld {
 
   tick(dt, t) {
     this._updateRings(dt, t);
+    this._candleGust ??= 0;
     if (this._candleGust > 0) { this._candleGust = Math.max(0, this._candleGust - dt * 0.9); this.candleU.uGust.value = this._candleGust * this._candleGust; }
     { // now and then, while settled, Cinder blows a smoke ring just for fun
       const d = this.dragon;
       if (d && (d.speed || 0) < 0.05 && d.alt < 0.05 && d.plan[0]?.type !== 'sleep' && d._interruptible() && Math.random() < dt * 0.008) d.plan.unshift({ type: 'puff' });
+      // and sometimes the coin dust up on the hoard ledge makes it sneeze
+      if (d && d.alt > 0.05 && Math.hypot(d.pos.x - this.places.hoard.x, d.pos.z - this.places.hoard.z) < 2 && d.plan[0]?.type !== 'sleep' && d.plan[0]?.type !== 'sneeze' && d._interruptible() && Math.random() < dt * 0.012) d.plan.unshift({ type: 'sneeze' });
     }
     if (this.moths) {
       this.moths.group.visible = (this.lighting?.night ?? 0) > 0.5;

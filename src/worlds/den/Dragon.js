@@ -550,6 +550,19 @@ export class Dragon {
         if (s.el > 0.9) done = true;
         break;
       }
+      case 'sneeze': {
+        // coin dust tickles: head lifts with a few hitching breaths... then snaps down in a sneeze of sparks and smoke
+        s.el = (s.el || 0) + dt;
+        const base = this.poses[this.alt > 0.05 ? 'sit' : 'stand'];
+        if (s.el < 0.9) this.rig.setPose({ ...base, headPitch: (base.headPitch || 0) + 0.45 * Math.min(1, s.el / 0.6), jaw: 0.35 * Math.min(1, s.el / 0.6), eyesOpen: 0.25 });
+        else this.rig.setPose({ ...base, headPitch: (base.headPitch || 0) - 0.5, jaw: 0.2, eyesOpen: 0 });
+        if (!s.hic && s.el > 0.35) { s.hic = true; this._voice('hic'); }
+        if (!s.did && s.el > 0.9) { s.did = true; const m = this._mouth(), d = this._headDir();
+          for (let i = 0; i < 14; i++) w.sparks.spawn(m, _v.copy(d).multiplyScalar(1.2 + Math.random() * 1.5).add(_v2.set((Math.random() - 0.5) * 1.2, Math.random() * 0.6, (Math.random() - 0.5) * 1.2)), { life: 0.5 + Math.random() * 0.4, size: 0.07, color: '#ffc060', alpha: 1, drag: 1.5 });
+          w.smoke(m, 3); w.audio?.whoosh({ freq: 1400, dur: 0.25, gain: 0.08 }); if (w._candleGust !== undefined) w._candleGust = 0.6; }
+        if (s.el > 1.6) done = true;
+        break;
+      }
       case 'pickup': {
         const it = this.target;
         s.el = (s.el || 0) + dt;
