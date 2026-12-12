@@ -412,7 +412,7 @@ export class Dragon {
     // inner fire: embers glow between the scales while breathing flame and when basking by the hearth, then cool slowly
     if (this._heat) {
       const s0 = this.plan[0];
-      const want = s0?.type === 'breathe' ? 1 : this.activity === 'warm' && s0?.type === 'pose' && s0.pose === 'sit' ? 0.35 * Math.min(1, (w.fire || 0) * 1.3) : 0;
+      const want = s0?.type === 'breathe' ? 1 : s0?.type === 'sleep' ? 0.1 + 0.08 * Math.sin(this.rig.breath || 0) : this.activity === 'warm' && s0?.type === 'pose' && s0.pose === 'sit' ? 0.35 * Math.min(1, (w.fire || 0) * 1.3) : 0;
       const H = this._heat; H.value += (want - H.value) * Math.min(1, dt * (want > H.value ? 1.5 : 0.12));
     }
     this.hunger = Math.min(1, this.hunger + dt / 900);
@@ -659,7 +659,19 @@ export class Dragon {
         this.rig.setPose(this.poses.sleep);
         this.energy = Math.min(1, this.energy + dt / (s.nap ? 120 : 240));
         if (s.stir > 0) { s.stir -= dt; this.rig.target = { ...this.poses.sleep, headPitch: 0.1, headYaw: 0.5, eyesOpen: 0.35 }; this._glanceSoft(this.eye); }
-        else this.lookAt = null;
+        else {
+          this.lookAt = null;
+          /* dreaming: every so often a little twitch runs through it (a paw paddles, the head flicks, the wings shiver) */
+          if (!s.dream && Math.random() < dt * 0.06) s.dream = { el: 0, kind: Math.floor(Math.random() * 3) };
+          if (s.dream) {
+            const D = s.dream; D.el += dt; const k = Math.sin(Math.min(1, D.el / 1.6) * Math.PI);
+            const P = this.poses.sleep;
+            if (D.kind === 0) this.rig.target = { ...P, fE: P.fE + Math.sin(D.el * 14) * 0.35 * k };
+            else if (D.kind === 1) this.rig.target = { ...P, headYaw: P.headYaw + Math.sin(D.el * 9) * 0.12 * k, eyesOpen: 0.08 * k };
+            else this.rig.target = { ...P, wing: P.wing + (0.2 + Math.sin(D.el * 20) * 0.08) * k };
+            if (D.el > 1.6) s.dream = null;
+          }
+        }
         if (Math.random() < dt * 0.35) w.smoke(this._mouth(), 1);
         const wake = s.nap ? this.energy > 0.9 || this.night > 0.6 : (this.night < 0.35 && this.energy > 0.5);
         if (wake) { done = true; this.plan.push({ type: 'pose', pose: 'proud', dur: 1.5, look: 'eye' }, { type: 'puff' }); this._voice('rumble'); }
