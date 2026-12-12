@@ -904,6 +904,11 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _shroomGlow() {
+    const k = this._shroomK || 0, b = 1 + (this._shroomKick || 0) * 1.6;
+    this.shroomCapMat.emissiveIntensity = (0.05 + k * 2.6) * b; this.shroomStemMat.emissiveIntensity = k * 0.5 * b; this.shroomPoolMat.opacity = k * 0.35 * Math.min(b, 1.8);
+  }
+
   _buildDragonfly(group) {
     // a dragonfly patrols the pool by day: darts, hovers, darts again; wings a shimmering blur
     const G = new THREE.Group();
@@ -1179,6 +1184,12 @@ export class JungleWorld extends RoomWorld {
     }
     if (this.butterflies?.group.visible) watchNearby(this.butterflies.list, this.lemur, dt, { rate: 0.3 });
     if (this.dfly?.G.visible) watchNearby([this.dfly], this.lemur, dt, { r: 2.2, rate: 0.4, dur: 1.5 });
+    if (this.shroomCapMat) { // the glow-mushrooms brighten when Mango brushes past them, then slowly settle
+      const l = this.lemur, near = l && Math.hypot(l.pos.x + 0.9, l.pos.z + 3.4) < 1.25 && l.pos.y < this.floorY + 0.5;
+      if (near && !this._shroomNear) this._shroomKick = 1;
+      this._shroomNear = near;
+      if (this._shroomKick > 0) { this._shroomKick = Math.max(0, this._shroomKick - dt * 0.4); this._shroomGlow(); }
+    }
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
@@ -1208,7 +1219,7 @@ export class JungleWorld extends RoomWorld {
     if (this.sway.uTrans) this.sway.uTrans.value = 0.7 * (1 - L.night);
     if (this.shafts) { const u = this.shafts.userData.uniforms; u.uI.value = (L.shafts * 0.16 + L.night * 0.07) * (1 - rk * 0.85); u.uColor.value.set('#fff3cf').lerp(_moonTint, L.night); }
     if (this.motes) { this.motes.uniforms.uLight.value = L.motes; this.flies.uniforms.uLight.value = L.fireflies; }
-    if (this.shroomCapMat) { const k = L.night; this.shroomCapMat.emissiveIntensity = 0.05 + k * 2.6; this.shroomStemMat.emissiveIntensity = k * 0.5; this.shroomPoolMat.opacity = k * 0.35; }
+    if (this.shroomCapMat) { this._shroomK = L.night; this._shroomGlow(); }
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
     if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
     if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
