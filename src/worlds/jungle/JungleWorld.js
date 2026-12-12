@@ -14,7 +14,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { addMossTop } from '../common/detail.js';
 import { Lemur } from './Lemur.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
-import { Flutterers, FallingLeaves, headVisit } from '../common/Flutter.js';
+import { Flutterers, FallingLeaves, headVisit, watchNearby } from '../common/Flutter.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 const _fq = new THREE.Quaternion(), _fm = new THREE.Matrix4(), _fs = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -1157,6 +1157,8 @@ export class JungleWorld extends RoomWorld {
         if (lf) { l.lookAt = lf.pos; l.lookUntil = l.t + 2.2; }
       }
     }
+    if (this.butterflies?.group.visible) watchNearby(this.butterflies.list, this.lemur, dt, { rate: 0.3 });
+    if (this.dfly?.G.visible) watchNearby([this.dfly], this.lemur, dt, { r: 2.2, rate: 0.4, dur: 1.5 });
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
