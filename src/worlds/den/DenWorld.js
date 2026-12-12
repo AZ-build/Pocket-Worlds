@@ -10,6 +10,7 @@ import { haptic } from '../../core/haptics.js';
 import { Dragon } from './Dragon.js';
 import { eyeshine } from '../common/Rig.js';
 import { bakeGroup } from '../common/bake.js';
+import { TubeChain } from '../common/Chain.js';
 import { Flutterers, headVisit, watchNearby } from '../common/Flutter.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -1203,6 +1204,35 @@ export class DenWorld extends RoomWorld {
     const sp = Math.hypot(Y.vel.x, Y.vel.z);
     if (sp > 0.01) Y.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(_v.set(Y.vel.z, 0, -Y.vel.x).normalize(), sp * dt / Y.r));
     Y.mesh.position.copy(Y.pos);
+    this._updateStrand(dt);
+  }
+
+  /** a loose end of yarn: unwound from the ball's surface, it trails and drags across the floor as the ball rolls */
+  _updateStrand(dt) {
+    const Y = this.yarn;
+    if (!Y.strand) {
+      const N = 10, mat = new THREE.MeshStandardMaterial({ color: '#9a3424', roughness: 0.9 });
+      Y.strand = { N, seg: 0.13, pts: Array.from({ length: N }, () => Y.pos.clone()), prev: Array.from({ length: N }, () => Y.pos.clone()), anchor: new THREE.Vector3(0.2, -0.6, 0.77).normalize().multiplyScalar(Y.r * 0.97) };
+      Y.strand.tube = new TubeChain(N, { radial: 5, radius: () => 0.022, material: mat, smooth: 2 });
+      Y.strand.tube.mesh.castShadow = true; Y.strand.tube.mesh.frustumCulled = false;
+      this.root.add(Y.strand.tube.mesh);
+    }
+    const S = Y.strand, f = this.floorY + 0.03, h = Math.min(dt, 1 / 30);
+    S.pts[0].copy(S.anchor).applyQuaternion(Y.mesh.quaternion).add(Y.pos);
+    for (let i = 1; i < S.N; i++) { /* verlet: keep momentum, fall, rest on the floor with friction */
+      const p = S.pts[i], q = S.prev[i], vx = (p.x - q.x) * 0.9, vy = (p.y - q.y) * 0.98, vz = (p.z - q.z) * 0.9;
+      q.copy(p); p.x += vx; p.y += vy - 9.8 * h * h; p.z += vz;
+      if (p.y < f) { p.y = f; q.x = p.x - vx * 0.5; q.z = p.z - vz * 0.5; }
+    }
+    for (let it = 0; it < 3; it++) for (let i = 1; i < S.N; i++) {
+      const a = S.pts[i - 1], b = S.pts[i], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-4, k = (d - S.seg) / d;
+      if (i === 1) { b.x -= dx * k; b.y -= dy * k; b.z -= dz * k; } else { b.x -= dx * k * 0.5; b.y -= dy * k * 0.5; b.z -= dz * k * 0.5; a.x += dx * k * 0.5; a.y += dy * k * 0.5; a.z += dz * k * 0.5; }
+      /* the strand can't pass through the ball */
+      const ox = b.x - Y.pos.x, oy = b.y - Y.pos.y, oz = b.z - Y.pos.z, od = Math.hypot(ox, oy, oz);
+      if (od < Y.r + 0.03 && od > 1e-4) { const m = (Y.r + 0.03) / od; b.set(Y.pos.x + ox * m, Y.pos.y + oy * m, Y.pos.z + oz * m); }
+      if (b.y < f) b.y = f;
+    }
+    S.tube.update(S.pts);
   }
   collide(dt) { const d = this.dragon; if (d) bumpBall(d, this.yarn, { len: 0.85, r: 0.3, floorY: this.floorY, onFloor: d.alt < 0.1, dt }); }
   kickYarn(dir, power) { const Y = this.yarn; Y.vel.x += dir.x * power; Y.vel.z += dir.z * power; Y.vel.y += power * 0.4; this.audio?.tap(260); }
