@@ -539,7 +539,15 @@ export class DenWorld extends RoomWorld {
     }
     // gems, a goblet and a little crown
     const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
-    this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.06, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.28, clearcoat: 0.3, flatShading: true, ior: 2.4, specularIntensity: 0.7, sheen: 0.4, sheenColor: new THREE.Color(c) }));
+    this.gemMats = gemCols.map((c) => {
+      const m = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.06, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.28, clearcoat: 0.3, flatShading: true, ior: 2.4, specularIntensity: 0.7, sheen: 0.4, sheenColor: new THREE.Color(c) });
+      /* facets catch light unevenly: some flash bright, some go deep, like light bouncing inside a cut stone */
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { float f1 = pow(max(0.0, dot(normal, normalize(vec3(0.35, 0.8, 0.5)))), 6.0), f2 = pow(max(0.0, dot(normal, normalize(vec3(-0.6, 0.3, 0.75)))), 10.0);
+          totalEmissiveRadiance *= 0.35 + 3.0 * f1 + 2.0 * f2; totalEmissiveRadiance += vec3(1.0, 0.95, 0.85) * pow(f1, 4.0) * 1.2; }`); };
+      m.customProgramCacheKey = () => 'gemFacets';
+      return m;
+    });
     const hoardG = new THREE.Group(); group.add(hoardG); // static treasure, merged per material below
     for (let i = 0; i < 12; i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * P.hoardR * 0.9;
