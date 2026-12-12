@@ -698,6 +698,9 @@ export class Lemur {
   _glanceSoft(p) { if (this.lookUntil < this.t) { this.lookAt = p; this._lookFixed = false; } }
   _lookDefault() {
     if (this.lookUntil > this.t) return;
+    // a croak or a plop from the frog turns its head
+    const fr = this.world.frog;
+    if (fr && fr.F.visible && (fr.croak > 0.6 || fr.state === 'hop') && Math.random() < 0.08) { this.lookAt = fr.F.position; this.lookUntil = this.t + 1.5 + Math.random() * 2; this._lookFixed = false; return; }
     // now and then, look at the viewer for a moment
     if (Math.random() < 0.004 * (0.5 + this.traits.curiosity)) { this._glance(this.eye, 1.2 + Math.random() * 1.5); return; }
     this.lookAt = null;
