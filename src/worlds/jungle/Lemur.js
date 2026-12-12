@@ -464,7 +464,9 @@ export class Lemur {
         const n = this.nav, a = n.ladder.bottom, b = n.ladder.top;
         if (step.u === undefined) { step.u = step.dir === 'up' ? 0 : 1; this.surface = 'ladder'; }
         const len = a.distanceTo(b);
-        step.u += (step.dir === 'up' ? 1 : -1) * dt * 1.5 / len;
+        // hand-over-hand: the body surges while the limbs pull, and pauses as they reach for the next rung
+        const surge = 0.3 + 1.1 * Math.abs(Math.cos(this.rig.gait.phase || 0));
+        step.u += (step.dir === 'up' ? 1 : -1) * dt * 1.5 * surge / len;
         const u = THREE.MathUtils.clamp(step.u, 0, 1);
         this.pos.lerpVectors(a, b, u);
         this.pos.z += 0.22; this.pos.y += 0.05;
