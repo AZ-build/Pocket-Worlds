@@ -72,13 +72,13 @@ function forestLayers() {
         lg.addColorStop(0, shade(leaf, 1.25)); lg.addColorStop(0.7, leaf); lg.addColorStop(1, shade(leaf, 0.72));
         g.fillStyle = lg; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
         // break the clump into leaves: small dabs, sunlit on top, shadowed below, with dark gaps
-        const dabs = Math.min(70, 12 + r * r * 0.9);
+        const dabs = Math.min(320, 20 + r * r * 1.6);
         for (let d = 0; d < dabs; d++) {
           const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * r * 1.02, lx = cx + Math.cos(a) * rr, ly = cy + Math.sin(a) * rr;
           const lit = THREE.MathUtils.clamp(0.5 - (ly - cy) / (r * 2) - (lx - cx) / (r * 5), 0, 1);
           const gap = rnd() < 0.12 && rr > r * 0.5;
           g.fillStyle = gap ? shade(leaf, 0.5) : shade(leaf, 0.72 + lit * 0.7 + (rnd() - 0.5) * 0.15);
-          g.beginPath(); g.ellipse(lx, ly, 0.6 + rnd() * 1.1, 0.4 + rnd() * 0.6, rnd() * 3.14, 0, 7); g.fill();
+          g.beginPath(); g.ellipse(lx, ly, 0.7 + rnd() * 1.3, 0.45 + rnd() * 0.7, rnd() * 3.14, 0, 7); g.fill();
         }
       }
     }
@@ -427,17 +427,35 @@ export class GrottoWorld extends RoomWorld {
     // different depths behind the opening, so tilting the phone slides them past each other
     const L = forestLayers();
     this.doorMat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
+      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uSky, uFar, uMid, uNear; uniform vec3 uColor; uniform vec2 uSize; varying vec2 vUv; varying vec3 vW;
-        vec4 layer(sampler2D t, float d, vec3 dir){ vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * d / uSize * 0.78; return texture2D(t, clamp(uv, 0.002, 0.998)); }
+        uniform sampler2D uSky, uFar, uMid, uNear; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime; varying vec2 vUv; varying vec3 vW;
+        // canopies (upper part of a layer) sway in the breeze; amp scales with how near the layer is
+        vec4 layer(sampler2D t, float d, vec3 dir, float amp){
+          vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * d / uSize * 0.78;
+          float up = smoothstep(0.35, 0.8, uv.y);
+          uv.x += amp * up * (sin(uTime * 0.9 + uv.y * 7.0 + uv.x * 3.0) * 0.7 + sin(uTime * 2.1 + uv.x * 11.0) * 0.3);
+          return texture2D(t, clamp(uv, 0.002, 0.998)); }
+        // a few leaves tumbling down through the sunlit gap
+        float leaves(vec2 uv){
+          float a = 0.0;
+          for (int i = 0; i < 6; i++) {
+            float fi = float(i), sp = 0.035 + fract(fi * 0.37) * 0.03;
+            float y = 1.0 - fract(uTime * sp + fi * 0.173);
+            float x = fract(fi * 0.618 + 0.1) + sin(uTime * (0.7 + fi * 0.13) + fi) * 0.05;
+            vec2 d = (uv - vec2(x, y)) * vec2(1.0, 1.25);
+            float ang = uTime * (1.5 + fi * 0.3) + fi; vec2 r = vec2(cos(ang) * d.x - sin(ang) * d.y, sin(ang) * d.x + cos(ang) * d.y);
+            a = max(a, smoothstep(1.0, 0.6, length(r / vec2(0.012, 0.005 + 0.004 * abs(sin(ang * 0.7))))) * smoothstep(0.2, 0.35, y));
+          }
+          return a; }
         void main(){
           vec3 dir = normalize(vW - cameraPosition);
-          vec3 col = layer(uSky, 30.0, dir).rgb;
-          vec4 f = layer(uFar, 9.0, dir); col = mix(col, f.rgb, f.a);
-          vec4 m = layer(uMid, 4.0, dir); col = mix(col, m.rgb, m.a);
-          vec4 n = layer(uNear, 1.2, dir); col = mix(col, n.rgb, n.a);
+          vec3 col = layer(uSky, 30.0, dir, 0.0).rgb;
+          vec4 f = layer(uFar, 9.0, dir, 0.0012); col = mix(col, f.rgb, f.a);
+          vec4 m = layer(uMid, 4.0, dir, 0.0035); col = mix(col, m.rgb, m.a);
+          col = mix(col, vec3(0.62, 0.56, 0.22), leaves(vUv) * 0.85);
+          vec4 n = layer(uNear, 1.2, dir, 0.004); col = mix(col, n.rgb, n.a);
           gl_FragColor = vec4(col * uColor, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -968,6 +986,7 @@ export class GrottoWorld extends RoomWorld {
 
   tick(dt, t) {
     if (this.pondU) this.pondU.uTime.value = t;
+    if (this.doorMat) this.doorMat.uniforms.uTime.value = t;
     this.fire = Math.max(0.12, this.fire - dt / 300);
     const L = this.lighting;
     const shimmer = 0.92 + Math.sin(t * 2.3) * 0.05 + Math.sin(t * 5.7) * 0.03;
