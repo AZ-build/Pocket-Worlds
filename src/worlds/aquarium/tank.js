@@ -210,7 +210,16 @@ void main(){
   } else {
     // side glass at a grazing angle: mirrors the bright water, caustic light dances on it
     float zf = clamp(-vWPos.z / uD, 0.0, 1.0);
-    col = mix(uBot, uTop, pow(y, 1.1)) * (0.7 + 0.3 * zf);
+    col = mix(uBot, uTop, pow(y, 0.95)) * (0.82 + 0.28 * zf);
+    // the glass half-mirrors the reef inside: soft, blurred silhouettes that slide as you tilt
+    vec3 dir = normalize(vWPos - cameraPosition);
+    float par = dir.z * 2.0;
+    float reef = layer(vec2(vWPos.z * 1.2 + par, vWPos.y + uH * 0.08), 5.0 + uSide * 0.0, -uH * 0.5, uH * 0.32);
+    vec3 reefCol = mix(vec3(0.05, 0.16, 0.12), uTop * 0.5, 0.35 + 0.4 * y);
+    col = mix(col, reefCol, reef * 0.38 * (1.0 - smoothstep(0.35, 0.75, y)));
+    // a slow sheen sweeping across the pane, like light on real glass
+    float sheen = smoothstep(0.0, 1.0, 1.0 - abs(fract(vWPos.z * 0.07 - vWPos.y * 0.03 + par * 0.15) - 0.5) * 4.0);
+    col += uTop * sheen * 0.06 * uLight;
     vec2 cuv = vec2(vWPos.z * 0.035, vWPos.y * 0.11) + vec2(uTime * 0.004, uTime * 0.005);
     vec3 c1 = texture2D(uCausticTex, cuv, 1.0).rgb;
     vec3 c2 = texture2D(uCausticTex, cuv * 1.7 + vec2(0.31, 0.17), 1.0).rgb;
@@ -219,7 +228,10 @@ void main(){
     // the surface seen in the side glass: a bright rippling band along the top
     float topBand = smoothstep(0.8, 1.0, y);
     col += uTop * topBand * (0.5 + c1.g * 1.2) * uLight;
-    col = mix(col, uFog, 0.12);
+    col = mix(col, uFog, 0.1);
+    // glass edges catch the light: thin bright lines at the front and back corners
+    float edge = smoothstep(0.035, 0.0, zf) + smoothstep(0.975, 1.0, zf) * 0.7;
+    col += mix(uTop, vec3(1.0), 0.5) * edge * (0.25 + 0.5 * y) * (0.4 + 0.6 * uLight);
   }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
