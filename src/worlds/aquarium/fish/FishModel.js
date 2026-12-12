@@ -152,6 +152,13 @@ function patchSwim(material, u, variant) {
             vec3 sp = c + normalize(d) * R * (0.85 + 0.15 * length(d) / R);
             p = mix(p, sp, uInflate * (isBody * 0.9 + 0.1));
           }
+          // breathing: gill covers flare and the mouth works, a little faster when tired
+          float isHead = 1.0 - step(0.5, flex + abs(kind));
+          float br = sin(uTime * (5.5 + uAmp * 30.0) + uFinPhase);
+          // gill flare sits behind the eye, so the skin never swallows it
+          float gill = isHead * smoothstep(0.2, 0.26, tb) * (1.0 - smoothstep(0.28, 0.36, tb)) * (0.5 + 0.5 * br);
+          p.z *= 1.0 + gill * 0.035;
+          p.y -= isHead * step(p.y, 0.0) * (1.0 - smoothstep(0.0, 0.07, tb)) * (0.5 + 0.5 * br) * 0.012;
           float env = 0.025 + 0.22 * tb * tb;
           float wave = sin(tb * 5.2 - uPhase);
           p.z += uAmp * env * wave;
@@ -408,6 +415,8 @@ export class FishModel {
     u.uFlutter.value = (this.sp.pectoralHz ?? 7) * (0.75 + 0.5 * hover);
     u.uFinFlow.value = (this.sp.finFlow ?? 0.02) * (1 + coast * 0.6);
     u.uInflate.value += (inflate - u.uInflate.value) * Math.min(1, dt * (inflate > u.uInflate.value ? 7 : 1.5));
+    // each tail stroke shoves the fish forward a touch: thrust comes in pulses, twice per beat
+    this.pivot.position.x = Math.sin(u.uPhase.value * 2) * u.uAmp.value * 0.35 * this.pivot.scale.x;
   }
 
   dispose() {
