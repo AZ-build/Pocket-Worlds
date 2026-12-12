@@ -24,13 +24,13 @@ export class Motes {
       uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uSize: { value: size }, uSpeed: { value: speed },
       uBlink: { value: blink }, uRise: { value: rise }, uOpacity: { value: opacity }, uGlow: { value: glow },
       uBoxMin: { value: box.min.clone() }, uBoxMax: { value: box.max.clone() }, uScale: { value: window.innerHeight / 16 },
-      uLight: { value: 1 },
+      uLight: { value: 1 }, uSync: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       vertexShader: /* glsl */ `
-        attribute vec4 aSeed; uniform float uTime, uSize, uSpeed, uBlink, uRise, uScale; uniform vec3 uBoxMin, uBoxMax;
+        attribute vec4 aSeed; uniform float uTime, uSize, uSpeed, uBlink, uRise, uScale, uSync; uniform vec3 uBoxMin, uBoxMax;
         varying float vA;
         void main(){
           vec3 p = position;
@@ -41,6 +41,8 @@ export class Motes {
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           float tw = mix(1.0, smoothstep(0.55, 1.0, sin(uTime * (0.6 + aSeed.z) * 1.7 + aSeed.x * 6.0)), uBlink);
+          // synchronous mode: flashes roll across the scene in waves, everyone in step
+          tw = mix(tw, smoothstep(0.8, 1.0, sin(uTime * 2.6 - p.x * 0.45 - p.z * 0.15)) * 1.4, uSync * uBlink);
           float edge = smoothstep(0.0, 0.08, (p.y - uBoxMin.y) / span.y) * smoothstep(1.0, 0.85, (p.y - uBoxMin.y) / span.y);
           vA = tw * edge * (0.5 + aSeed.w * 0.5);
           gl_PointSize = uSize * (0.6 + aSeed.w * 0.8) * uScale * 34.0 / -mv.z;

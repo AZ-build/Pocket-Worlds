@@ -1190,6 +1190,13 @@ export class JungleWorld extends RoomWorld {
       this._shroomNear = near;
       if (this._shroomKick > 0) { this._shroomKick = Math.max(0, this._shroomKick - dt * 0.4); this._shroomGlow(); }
     }
+    if (this.flies) { // some nights the fireflies fall into step and flash in rolling waves for a while
+      const S = this._sync || (this._sync = { next: 40 + Math.random() * 60, until: 0, k: 0 });
+      const night = this.lighting?.night || 0;
+      if (t > S.next && night > 0.6) { S.until = t + 20 + Math.random() * 15; S.next = S.until + 90 + Math.random() * 120; }
+      S.k += ((t < S.until ? 1 : 0) - S.k) * Math.min(1, dt * 0.5);
+      this.flies.uniforms.uSync.value = S.k;
+    }
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;
