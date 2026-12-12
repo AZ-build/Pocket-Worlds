@@ -179,9 +179,12 @@ export class GlowmoonWorld extends RoomWorld {
     const wallGlow = toTex(wc);
     this.wallT = { value: 0 };
     for (const s of [-1, 1]) {
-      const g = new THREE.PlaneGeometry(D, H, 30, 40);
+      const g = new THREE.PlaneGeometry(D, H, 64, 84);
       const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.35 * Math.sin(x * 0.9 + y * 0.5) + 0.2 * Math.sin(y * 1.7 - x * 1.2)); }
+      // big slow folds, then craggy ridges and small knobbly detail so it reads as rock, not silk
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i);
+        const ridge = 1 - Math.abs(Math.sin(x * 1.9 + y * 0.7 + Math.sin(y * 0.9) * 1.3));
+        p.setZ(i, 0.35 * Math.sin(x * 0.9 + y * 0.5) + 0.2 * Math.sin(y * 1.7 - x * 1.2) + ridge * ridge * 0.28 + 0.07 * Math.sin(x * 6.3 - y * 4.7) * Math.sin(y * 5.1 + x * 2.2) + 0.035 * Math.sin(x * 13.0 + y * 11.0)); }
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.7, color: new THREE.Color('#c8c0ff').multiplyScalar(1.6), emissiveMap: wallGlow, emissive: '#9a7aff', emissiveIntensity: 0.8 }));
       m.rotation.y = -s * Math.PI / 2; m.position.set(s * W / 2, 0, -D / 2); m.userData.noShadow = true;
