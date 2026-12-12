@@ -263,6 +263,7 @@ export class Dragon {
     if (cd('warm')) opts.push(['warm', 0.45]);
     if (cd('hoard')) opts.push(['admire', 0.3 + T.greed * 0.3]);
     if (w.snowU && cd('snowwatch') && this.night < 0.8) opts.push(['snowwatch', 0.3 + T.curiosity * 0.3]); // Cinder: watch the snow from the beam under the window
+    if (w.places?.door && w.flies && this.night > 0.4 && this.energy > 0.3 && cd('fireflies')) opts.push(['fireflies', 0.5 + T.playfulness * 0.6]); // Pip: leap at fireflies after dark
     if (w._rain?.k > 0.5 && w.places?.door && cd('rainwatch')) opts.push(['rainwatch', 3]); // Pip: watch a shower from the doorway
     opts.push(['explore', 0.55]);
     const scored = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]);
@@ -273,7 +274,16 @@ export class Dragon {
     const n = this.nav, t = this.t, w = this.world;
     this.activity = kind;
     const Pn = [];
-    if (kind === 'rainwatch') {
+    if (kind === 'fireflies') {
+      this.cool.fireflies = t + 60 + Math.random() * 60;
+      Pn.push(...this._down());
+      for (let i = 0; i < 3; i++) {
+        const to = this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 2));
+        const p = this.randomPoint(); to.lerp(p, 0.3); to.y = n.f;
+        Pn.push({ type: 'walk', to }, { type: 'pose', pose: 'stand', dur: 0.8 + Math.random(), look: 'around' }, { type: 'pose', pose: 'crouch', dur: 0.35 }, { type: 'hop', alt: 0, h: 0.6 + Math.random() * 0.3, dur: 0.6 });
+      }
+      Pn.push({ type: 'pose', pose: 'sit', dur: 3, look: 'eye' });
+    } else if (kind === 'rainwatch') {
       this.cool.rainwatch = t + 90;
       const d = w.places.door, spot = new THREE.Vector3(d.x + (Math.random() - 0.5) * 0.6, n.f, d.z + 2.4);
       Pn.push(...this._down(), { type: 'walk', to: spot }, { type: 'face', target: new THREE.Vector3(d.x, n.f + 1, d.z) }, { type: 'pose', pose: 'sit', dur: 18 + Math.random() * 12, look: 'none' });
