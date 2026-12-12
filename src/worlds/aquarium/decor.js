@@ -294,14 +294,18 @@ function branchCoral({ seed, scale, color, depth = 4, spread = 0.55, branches = 
       const r0 = r * (1 - (s / segs) * 0.35), r1 = r * (1 - ((s + 1) / segs) * 0.35);
       const g = new THREE.CylinderGeometry(r1, r0, segL, 9, 2, true);
       g.translate(0, segL / 2, 0);
+      // colour ramps smoothly along each segment (a constant per segment made bamboo-like bands)
+      const tip0 = (depth - lvl + s / segs) / (depth + 1);
+      const tip = (depth - lvl + (s + 1) / segs) / (depth + 1);
+      const gp = g.attributes.position;
+      const tipAttr = new Float32Array(gp.count);
+      for (let k = 0; k < gp.count; k++) tipAttr[k] = THREE.MathUtils.clamp(THREE.MathUtils.lerp(tip0, tip, gp.getY(k) / segL), 0, 1);
       const qq = new THREE.Quaternion().setFromUnitVectors(up, d);
       g.applyQuaternion(qq); g.translate(p.x, p.y, p.z);
-      const tip = (depth - lvl + (s + 1) / segs) / (depth + 1);
-      const tipAttr = new Float32Array(g.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1));
       g.setAttribute('aTip', new THREE.BufferAttribute(tipAttr, 1));
       parts.push(g);
       // joint ball
-      const j = new THREE.SphereGeometry(r1 * 1.02, 9, 6); j.translate(p.x + d.x * segL, p.y + d.y * segL, p.z + d.z * segL);
+      const j = new THREE.SphereGeometry(r1 * 0.995, 9, 6); j.translate(p.x + d.x * segL, p.y + d.y * segL, p.z + d.z * segL);
       j.setAttribute('aTip', new THREE.BufferAttribute(new Float32Array(j.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1)), 1));
       parts.push(j);
       p.addScaledVector(d, segL);
