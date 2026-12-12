@@ -729,7 +729,7 @@ export class Dragon {
       const asleep = this.rig.cur.eyesOpen < 0.3;
       const p = 0.75 + 0.25 * Math.sin(this.rig.breath * (asleep ? 0.6 : 1.0));
       S.material.color.copy(S.userData.base).multiplyScalar((asleep ? 0.6 : 1) * p);
-      S.userData.halo.material.opacity = (asleep ? 0.45 : 0.75) * p;
+      S.userData.halo.material.opacity = (asleep ? 0.45 : 0.75) * p * (0.25 + 0.75 * (this.world.lighting?.night ?? 1)); /* a halo only reads in the dark: by day it was a pale disc */
       S.userData.halo.scale.setScalar(0.75 + 0.25 * p);
     }
     this.spade.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _v2.subVectors(a, b).normalize());

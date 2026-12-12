@@ -1043,6 +1043,17 @@ export class GrottoWorld extends RoomWorld {
     if (!Y.mesh) {
       Y.mesh = new THREE.Mesh(new THREE.SphereGeometry(Y.r, 28, 20), new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.02, metalness: 0, transmission: 0, transparent: true, opacity: 0.35, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600, clearcoat: 1, envMapIntensity: 2.0, depthWrite: false }));
       Y.mesh.renderOrder = 5;
+      /* a soap film is nearly invisible face-on and bright at the rim (fresnel), with swirling colour bands */
+      Y.mesh.material.onBeforeCompile = (sh) => {
+        sh.uniforms.uBT = this._bubbleT = { value: 0 };
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBT;')
+          .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+          { float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);
+            float sw = sin(vViewPosition.y * 18.0 + vViewPosition.x * 9.0 + uBT * 1.3) * 0.5 + 0.5;
+            vec3 band = 0.5 + 0.5 * cos(6.2831 * (sw * 0.8 + fr + vec3(0.0, 0.33, 0.67)));
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.6 + band * 0.55, 0.45);
+            gl_FragColor.a = clamp(0.05 + fr * 0.85, 0.0, 0.9); }`);
+      };
       this.root.add(Y.mesh);
       Y.pos.set(0.05 * W, f + Y.r, -5.6);
     }
@@ -1132,6 +1143,7 @@ export class GrottoWorld extends RoomWorld {
   }
 
   tick(dt, t) {
+    if (this._bubbleT) this._bubbleT.value = t;
     this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
     eyeshine(this.pip?.rig, this.engine.view.camera.position, this.lighting?.night || 0, dt, { glow: '#b8ff70', gain: 1.6 }); // foxes' eyes glow green-gold in the dark
