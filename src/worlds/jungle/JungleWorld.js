@@ -662,18 +662,30 @@ export class JungleWorld extends RoomWorld {
       m.scale.set(1, 1.25, 1); m.position.set(pt.x + (rnd() - 0.5) * 0.3, pt.y - 0.45, pt.z + (rnd() - 0.5) * 0.3);
       m.castShadow = true; group.add(m);
     }
-    const capMat = new THREE.MeshStandardMaterial({ color: '#d8673f', roughness: 0.6 });
+    // a little troop of bonnet mushrooms at the roots: domed caps with a paler rim and gill fringe,
+    // fibrous stems; merged into a few draws
+    const mc = canvas(64, 64), mg = mc.getContext('2d');
+    const mgr = mg.createLinearGradient(0, 0, 0, 64); mgr.addColorStop(0, '#8a3a1a'); mgr.addColorStop(0.6, '#d8673f'); mgr.addColorStop(0.9, '#f0b080'); mgr.addColorStop(1, '#f8e0c0');
+    mg.fillStyle = mgr; mg.fillRect(0, 0, 64, 64);
+    for (let k = 0; k < 40; k++) { mg.fillStyle = `rgba(90,30,10,${0.08 + rnd() * 0.1})`; mg.fillRect(rnd() * 64, 0, 1, 40 + rnd() * 24); }
+    const capMat = new THREE.MeshStandardMaterial({ map: toTex(mc), roughness: 0.55, side: THREE.DoubleSide });
     const stemMat = new THREE.MeshStandardMaterial({ color: '#f0e4cc', roughness: 0.8 });
+    const troop = new THREE.Group();
     for (let i = 0; i < 6; i++) {
       const a = 2.2 + i * 0.45, r = P.trunkR * 1.9 + (i % 2) * 0.2;
       const x = P.trunk.x + Math.cos(a) * r, z = P.trunk.z + Math.sin(a) * r * 0.8;
-      const s = 0.12 + (i % 3) * 0.05;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.35, s * 0.45, s * 1.6, 8), stemMat);
-      stem.position.set(x, this.floorAt(x, z) + s * 0.8, z);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-      cap.position.set(x, this.floorAt(x, z) + s * 1.5, z); cap.scale.y = 0.7;
-      group.add(stem, cap);
+      const s = 0.12 + (i % 3) * 0.05, y0 = this.floorAt(x, z), lean = (rnd() - 0.5) * 0.3;
+      const sp = []; for (let k = 0; k <= 6; k++) { const u = k / 6; sp.push(new THREE.Vector2(s * (0.42 - u * 0.12 + (k === 0 ? 0.08 : 0)), u * s * 1.6)); }
+      const stem = new THREE.Mesh(new THREE.LatheGeometry(sp, 10), stemMat);
+      stem.position.set(x, y0, z); stem.rotation.z = lean;
+      const cp = []; for (let k = 0; k <= 10; k++) { const t = k / 10 * Math.PI * 0.5; cp.push(new THREE.Vector2(Math.sin(t) * s * (1 + 0.08 * Math.sin(t * 5)), Math.cos(t) * s * 0.75)); }
+      cp.push(new THREE.Vector2(s * 0.92, -0.01)); cp.push(new THREE.Vector2(s * 0.3, 0.02));
+      const cap = new THREE.Mesh(new THREE.LatheGeometry(cp.reverse(), 18), capMat);
+      cap.position.set(x - Math.sin(lean) * s * 1.6, y0 + Math.cos(lean) * s * 1.55, z); cap.rotation.z = lean * 1.3;
+      stem.castShadow = cap.castShadow = true;
+      troop.add(stem, cap);
     }
+    group.add(troop); bakeGroup(troop);
   }
 
   _buildRope(group) {
