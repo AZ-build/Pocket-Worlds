@@ -890,6 +890,15 @@ export class DenWorld extends RoomWorld {
       const hot = Math.random();
       this.sparks.spawn(from, v, { life: 0.45 + Math.random() * 0.4, size: 0.18 + Math.random() * 0.25, grow: 0.8, color: hot < 0.4 ? '#fff0a0' : hot < 0.8 ? '#ff9a2a' : '#ff4a10', alpha: 0.9, drag: 2.2, gravity: -1.5 });
     }
+    // the flame burns out into curling smoke at its tip, and a few embers drift down and wink out
+    for (let i = 0; i < 3 * power + 1; i++) {
+      const p = _v.copy(from).addScaledVector(dir, 1.3 + Math.random() * 0.8);
+      this.puffs.spawn(p, _v2.set((Math.random() - 0.5) * 0.4 + dir.x * 0.6, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4 + dir.z * 0.6), { life: 1.6 + Math.random(), size: 0.18, grow: 0.7, color: Math.random() < 0.5 ? '#5a524a' : '#7a7068', alpha: 0.32, drag: 0.9 });
+    }
+    for (let i = 0; i < 2; i++) {
+      const p = _v.copy(from).addScaledVector(dir, 0.6 + Math.random());
+      this.sparks.spawn(p, _v2.set((Math.random() - 0.5) * 0.8, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8), { life: 1.0 + Math.random() * 0.8, size: 0.05 + Math.random() * 0.03, grow: -0.02, color: '#ffb040', alpha: 1, drag: 1.2, gravity: 1.2 });
+    }
     this.flash.position.copy(from).addScaledVector(dir, 0.8);
     this.flash.intensity = 6 * power;
     this.audio?.whoosh({ freq: 500, dur: 0.6, gain: 0.18 * power, type: 'lowpass' });
