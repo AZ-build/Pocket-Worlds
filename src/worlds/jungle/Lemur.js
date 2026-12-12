@@ -488,9 +488,17 @@ export class Lemur {
           step.from = this.pos.clone(); step.el = 0;
           const dist = step.from.distanceTo(step.to);
           step.dur = step.dur || THREE.MathUtils.clamp(0.35 + dist * 0.09, 0.4, 1.0);
-          this.surface = 'air';
-          this.yaw = Math.atan2(step.to.x - step.from.x, step.to.z - step.from.z) || this.yaw;
-          this._voice('chirp');
+          step.yawTo = Math.atan2(step.to.x - step.from.x, step.to.z - step.from.z) || this.yaw;
+          step.crouch = 0;
+        }
+        // gather: turn toward the target and sink onto the haunches before springing
+        if (step.crouch < 0.2) {
+          step.crouch += dt;
+          const dy = Math.atan2(Math.sin(step.yawTo - this.yaw), Math.cos(step.yawTo - this.yaw));
+          this.yaw += dy * Math.min(1, dt * 14);
+          this.rig.setPose(LEMUR_POSES.crouch);
+          if (step.crouch >= 0.2) { this.yaw = step.yawTo; this.surface = 'air'; this._voice('chirp'); }
+          break;
         }
         step.el += dt;
         const k = Math.min(1, step.el / step.dur);
