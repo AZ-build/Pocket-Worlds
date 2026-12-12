@@ -228,6 +228,7 @@ export class JungleWorld extends RoomWorld {
     bark.map.repeat.set(2, 1); bark.normal.repeat.set(2, 1);
     const barkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92, color: new THREE.Color('#d8ccb8').multiplyScalar(1.7), emissiveMap: bark.map, emissive: '#62704a' }); // bark map is dark in linear space; green forest bounce keeps the shaded side from going black
     this.barkMat = barkMat;
+    (this.wetMats ||= []).push([barkMat, 0.92]);
     barkMat.userData.detailOpts = { scale: 6, strength: 0.5 };
     (this.detailMats ||= []).push(barkMat);
     const trunk = new THREE.Mesh(trunkGeometry(P.trunkR, H + 1, { seed: 5, flare: 2.0, roots: 7 }), barkMat);
@@ -266,6 +267,7 @@ export class JungleWorld extends RoomWorld {
     const planks = plankTextures('#9a6a40');
     const map = planks.map.clone(); map.needsUpdate = true; map.repeat.set(1.2, 1.2);
     const wood = new THREE.MeshStandardMaterial({ map, normalMap: planks.normal, roughness: 0.8, color: '#e0c8a8' });
+    (this.wetMats ||= []).push([wood, 0.8]);
     const darkWood = new THREE.MeshStandardMaterial({ color: '#5a3d26', roughness: 0.85, map: planks.map });
     // round poles and the rim log are lashed timber, so they get bark rather than planks
     const bk = barkTextures();
@@ -458,6 +460,7 @@ export class JungleWorld extends RoomWorld {
     // green forest light bounces into the shaded rocks (see applyLighting)
     const rockMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d0d0c0', emissiveMap: stone.map, emissive: '#000000' });
     const wetMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.35, color: '#8a8a80', emissiveMap: stone.map, emissive: '#000000' });
+    (this.wetMats ||= []).push([rockMat, 0.9]);
     this.rockMats = [rockMat, wetMat];
     this.detailMats?.push(rockMat, wetMat);
     addMossTop(rockMat, { color: '#5e8a30' }); addMossTop(wetMat, { color: '#3e6a28', amount: 0.6 });
@@ -886,6 +889,9 @@ export class JungleWorld extends RoomWorld {
       const want = t < R.until ? 1 : 0; R.k += (want - R.k) * Math.min(1, dt * 0.4);
       this.rainU.uI.value = R.k;
       this.audio?.setRain(R.k);
+      // things stay wet for a while after the shower: glossier and a touch darker, then slowly dry
+      R.wet = Math.max(R.k, (R.wet || 0) - dt / 90);
+      if (this.wetMats && Math.abs((R.wetShown ?? -1) - R.wet) > 0.01) { R.wetShown = R.wet; for (const [m, r0] of this.wetMats) { m.roughness = r0 - R.wet * 0.5; } }
       if (R.k > 0.3 && Math.random() < dt * 6 * R.k) { const P = this.places.pool, a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * this.places.poolR * 0.9; this.addRipple(P.x + Math.cos(a) * rr, P.z + Math.sin(a) * rr); }
     }
     if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
