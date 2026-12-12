@@ -10,6 +10,7 @@ import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { makePip } from './Pip.js';
 import { bakeGroup } from '../common/bake.js';
+import { addMossTop } from '../common/detail.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Flutterers } from '../common/Flutter.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
@@ -423,6 +424,7 @@ export class GrottoWorld extends RoomWorld {
     const rn = hw.normal.clone(); rn.needsUpdate = true; rn.repeat.set(6, 1); rn.rotation = Math.PI / 2;
     const rootMat = new THREE.MeshStandardMaterial({ map: rm, normalMap: rn, color: '#d8c8b0', roughness: 0.85, emissiveMap: rm, emissive: '#000000' });
     rootMat.userData.bounce = 1.3;
+    addMossTop(rootMat, { color: '#6a8a34', amount: 0.75, lo: 0.45, hi: 0.85 });
     this.wallMats.push(rootMat);
     // big roots twisting down the corners of the hollow
     for (const [sx, sz] of [[-1, -D + 0.5], [1, -D + 0.5], [-1, -2.2], [1, -2.6]]) {
@@ -704,7 +706,7 @@ export class GrottoWorld extends RoomWorld {
     for (let i = 0; i < 6; i++) fo.clump('heart', new THREE.Vector3((rnd() - 0.5) * (W - 1.5), f, -1.6 - rnd() * 2.5), { count: 4, size: [0.2, 0.3], tilt: [0.9, 1.3], color: '#6aa84a' });
     group.add(fo.build({ amount: 0.5, freq: 0.6 }));
     // pebbles
-    const pebMat = new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.8 }), pebG = new THREE.Group();
+    const pebMat = addMossTop(new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.8 }), { color: '#6a9a3a', amount: 0.7 }), pebG = new THREE.Group();
     for (let i = 0; i < 14; i++) {
       const r = new THREE.Mesh(rockGeometry(100 + i, { detail: 1, flat: 0.5 }), pebMat);
       r.scale.setScalar(0.1 + rnd() * 0.18); r.position.set((rnd() - 0.5) * (W - 1), f, -1.5 - rnd() * (D - 3)); r.castShadow = true;

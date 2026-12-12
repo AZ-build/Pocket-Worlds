@@ -190,7 +190,7 @@ export class Dragon {
       skinCreature(this.rig, bodyUrl, mat).then((b) => (opts.coat ? opts.coat(b, detail) : addScales(b, { density: 15, depth: 0.7, crevice: 0.35 })));
     }
     this.pickRadius = 1.0;
-    this.pos = new THREE.Vector3(nav.cushion.x + 0.8, nav.f, nav.cushion.z + 0.5);
+    this.pos = nav.cushionR ? new THREE.Vector3(nav.cushion.x + nav.cushionR * 0.85, nav.f, nav.cushion.z + nav.cushionR * 0.55) : new THREE.Vector3(nav.cushion.x + 0.8, nav.f, nav.cushion.z + 0.5);
     this.yaw = 0.4; this.alt = 0; // height above the floor (perched / flying)
     this.surface = 'floor';
     this.plan = [{ type: 'pose', pose: 'sit', dur: 2.5, look: 'eye' }];
