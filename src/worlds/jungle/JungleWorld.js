@@ -189,6 +189,29 @@ export class JungleWorld extends RoomWorld {
     const skyM = new THREE.Mesh(new THREE.PlaneGeometry(sw, shh), sky);
     skyM.position.set(0, shh * 0.12, skyZ); skyM.userData.noShadow = true; skyM.renderOrder = -10;
     group.add(skyM);
+    // after a daytime shower a faint rainbow arcs over the far canopy (behind the tree layers)
+    {
+      const bz = -D - 32, bw = W * (eye - bz) / eye * 1.4, bh = bw * 0.6;
+      this.bowU = { uI: { value: 0 } };
+      const bm = new THREE.ShaderMaterial({
+        uniforms: this.bowU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uI; varying vec2 vUv;
+          void main(){
+            if (uI < 0.005) discard;
+            vec2 p = (vUv - vec2(0.42, -0.05)) * vec2(1.0, 0.6);
+            float r = length(p) / 0.62, b = (r - 0.82) / 0.12;
+            if (b < 0.0 || b > 1.0) discard;
+            vec3 c = clamp(vec3(abs(b * 6.0 - 3.0) - 1.0, 2.0 - abs(b * 6.0 - 2.0), 2.0 - abs(b * 6.0 - 4.0)), 0.0, 1.0);
+            float edge = smoothstep(0.0, 0.25, b) * smoothstep(1.0, 0.75, b);
+            float fade = smoothstep(0.05, 0.4, vUv.y) * smoothstep(0.98, 0.6, vUv.x);
+            gl_FragColor = vec4(c * edge * fade * uI * 0.5, 1.0);
+          }`,
+      });
+      const bow = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bm);
+      bow.position.set(bw * 0.05, f * (eye - bz) / eye + bh * 1.25, bz); bow.userData.noShadow = true; bow.renderOrder = -9.5;
+      group.add(bow);
+    }
     layerDefs.forEach(([z, li, haze], k) => {
       const fw = W * (eye - z) / eye * 1.5, fh = H * (eye - z) / eye * 1.25;
       const mat = new THREE.MeshBasicMaterial({ map: forestLayerTexture(li, haze), transparent: true, alphaTest: 0.02, depthWrite: false, fog: false });
@@ -887,6 +910,12 @@ export class JungleWorld extends RoomWorld {
       const R = this.rain; this.rainU.uTime.value = t;
       if (t > R.next && t > R.until) { R.until = t + 35 + Math.random() * 20; R.next = R.until + 150 + Math.random() * 200; }
       const want = t < R.until ? 1 : 0; R.k += (want - R.k) * Math.min(1, dt * 0.4);
+      // the rainbow: once a daytime shower thins out, glow for ~40 s then fade
+      if (R.k > 0.5) R.bowArm = true;
+      if (R.bowArm && R.k < 0.35) { R.bowArm = false; R.bowUntil = t + 40; }
+      const bowWant = t < (R.bowUntil || 0) ? Math.max(0, 1 - (this.lighting?.night || 0) * 2) : 0;
+      R.bow = (R.bow || 0) + (bowWant - (R.bow || 0)) * Math.min(1, dt * 0.25);
+      if (this.bowU) this.bowU.uI.value = R.bow;
       this.rainU.uI.value = R.k;
       this.audio?.setRain(R.k);
       // things stay wet for a while after the shower: glossier and a touch darker, then slowly dry
