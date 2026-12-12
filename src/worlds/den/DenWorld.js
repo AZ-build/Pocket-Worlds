@@ -174,7 +174,10 @@ export class DenWorld extends RoomWorld {
           return smoothstep(sz, sz * 0.2, length(f - o)); }
         void main(){
           float a = layer(vUv, 9.0, 0.25, 0.09) * 0.55 + layer(vUv + 0.37, 6.0, 0.42, 0.11) * 0.8 + layer(vUv + 0.71, 3.5, 0.7, 0.12);
-          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * a * 0.7 * uI, 1.0);
+          // snow banked against the bottom of each pane, drifting up into the corners
+          float bank = 0.06 + 0.025 * sin(vUv.x * 23.0) + 0.02 * sin(vUv.x * 61.0 + 1.3) + 0.1 * pow(abs(vUv.x - 0.5) * 2.0, 4.0);
+          float s = smoothstep(bank + 0.01, bank - 0.01, vUv.y);
+          gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * (a * 0.7 + s * 0.55) * uI, 1.0);
         }`,
     }));
     snow.position.copy(P.window); snow.position.z += 0.04; snow.renderOrder = 1; group.add(snow);
