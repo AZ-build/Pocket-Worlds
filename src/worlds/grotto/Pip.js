@@ -157,7 +157,7 @@ function buildPip(rig) {
         update(spread, t) {
           const flap = rig.flap || 0;
           const f = Math.sin((rig.flapPhase || 0) * 1.4 + i * 0.6) * flap;
-          root.rotation.set(0, s * (back + (1 - spread) * 0.9), s * (0.5 + spread * 0.5 + f * 0.9 + Math.sin(t * 2 + i) * 0.05), 'YXZ');
+          root.rotation.set(0, s * (back + (1 - spread) * 1.25), s * (0.2 + spread * 0.8 + f * 0.9 + Math.sin(t * 2 + i) * 0.05), 'YXZ'); /* at rest the wings fold back like a moth's roof over the body */
           root.scale.setScalar(0.65 + 0.35 * Math.min(1, spread + flap));
           // the scales catch the light as the wings beat
           if (i === 0 && s > 0) wingMat.emissiveIntensity = 0.28 + 0.25 * Math.max(0, f) + 0.06 * Math.sin(t * 1.3);
