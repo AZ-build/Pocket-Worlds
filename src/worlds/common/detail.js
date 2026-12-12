@@ -30,7 +30,7 @@ export function detailTexture() {
 }
 
 /** Add grain to a material that has a colour map. scale = detail repeats per colour-map tile. */
-export function addDetail(mat, { scale = 8, strength = 0.6 } = {}) {
+export function addDetail(mat, { scale = 8, strength = 0.6, emissive = true } = {}) {
   if (!mat || !mat.map || mat.userData.detail) return mat;
   mat.userData.detail = true;
   const prev = mat.onBeforeCompile;
@@ -45,12 +45,12 @@ export function addDetail(mat, { scale = 8, strength = 0.6 } = {}) {
         float dtl = texture2D(uDetail, vMapUv * uDetailS).r * 0.65 + texture2D(uDetail, vMapUv * uDetailS * 0.31 + 0.37).g * 0.35;
         float dtlK = mix(1.0, 0.45 + dtl * 1.1, uDetailK);
         diffuseColor.rgb *= dtlK;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance *= dtlK;`)
+      .replace('#include <emissivemap_fragment>', emissive ? `#include <emissivemap_fragment>
+        totalEmissiveRadiance *= dtlK;` : '#include <emissivemap_fragment>')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (0.5 - dtl) * 0.25 * uDetailK, 0.04, 1.0);`);
   };
-  mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|detail';
+  mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|detail' + (emissive ? 'e' : '');
   mat.needsUpdate = true;
   return mat;
 }

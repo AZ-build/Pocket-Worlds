@@ -143,6 +143,7 @@ export class GlowmoonWorld extends RoomWorld {
     const rock = stoneTextures({ key: 'moonIsle', lo: '#3a3058', hi: '#9a8ac0', moss: '#3aa8a0' });
     // lit from below by the glowing garden: rock map doubles as a faint violet bounce, veins glow cyan
     const mat = new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normal, roughness: 0.8, color: '#d8d0f0', emissiveMap: this.veinMap, emissive: '#5ad8ff', emissiveIntensity: 0.9 });
+    mat.userData.detailOpts = { emissive: false, strength: 0.5 }; this.detailMats = [mat];
     // the hanging undersides: layered strata (bands of lighter and darker rock, a few glinting seams)
     const sc = canvas(256, 512), sg = sc.getContext('2d');
     { let y = 0; while (y < 512) { const h = 6 + rnd() * 34, l = 70 + rnd() * 90; sg.fillStyle = `rgb(${l * 0.62 | 0},${l * 0.55 | 0},${l | 0})`; sg.fillRect(0, y, 256, h); y += h; }
@@ -152,6 +153,7 @@ export class GlowmoonWorld extends RoomWorld {
       sg.strokeStyle = 'rgba(10,6,24,0.55)'; for (let i = 0; i < 14; i++) { let x = rnd() * 256, y = rnd() * 300; sg.lineWidth = 1 + rnd() * 1.5; sg.beginPath(); sg.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (rnd() - 0.5) * 14; y += 10 + rnd() * 18; sg.lineTo(x, y); } sg.stroke(); } }
     const strata = toTex(sc); strata.repeat.set(1, 1);
     const under = new THREE.MeshStandardMaterial({ map: strata, normalMap: rock.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.75, color: '#e0d8ff', emissiveMap: strata, emissive: '#8a6af0', emissiveIntensity: 1.5 });
+    this.detailMats.push(under);
     this.isleMats = [mat, under];
     const rootMat = new THREE.MeshStandardMaterial({ color: '#4a3a8a', emissive: '#7a5aff', emissiveIntensity: 0.6, roughness: 0.6 });
     const pearlMat = (this.pearlMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#9af0ff').multiplyScalar(2.2), toneMapped: false }));
