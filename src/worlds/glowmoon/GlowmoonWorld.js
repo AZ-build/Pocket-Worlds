@@ -718,6 +718,7 @@ export class GlowmoonWorld extends RoomWorld {
       const want = t < A.until ? 1 : 0, u = this.auroraU.uA;
       u.value += (want - u.value) * Math.min(1, dt * 0.25);
       if (!want && u.value < 0.01) { u.value = 0; this.aurora.visible = false; }
+      if (u.value > 0.5 && Math.random() < dt * 0.15) this.audio?.chime({ gain: 0.014, scale: [1047, 1175, 1319, 1568, 1760] }); // faint glassy shimmer
     }
     if (this.whale) {
       const S = this.whaleS; this.whaleU.uTime.value = t;
