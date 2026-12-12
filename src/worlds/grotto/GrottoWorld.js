@@ -215,6 +215,7 @@ export class GrottoWorld extends RoomWorld {
       events: [
         { kind: 'bird', every: [6, 14], pitch: 2900, gain: 0.018, when: () => this.night < 0.5 },
         { kind: 'chime', every: [5, 11], gain: 0.012, scale: [523, 659, 784, 988, 1175] },
+        { kind: 'cricket', every: [2.5, 6], pitch: 4800, gain: 0.006, when: () => this.night > 0.5 },
       ],
     });
     this.fire = 1;          // moon-lantern charge, slowly fades

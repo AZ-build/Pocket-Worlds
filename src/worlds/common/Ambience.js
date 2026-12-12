@@ -83,6 +83,19 @@ export class Ambience {
     }
   }
 
+  /** a cricket's chirp train: a few quick high pulses, panned somewhere off to the side */
+  cricket(ev = {}) {
+    if (!this.ctx || !this.enabled) return;
+    const f = (ev.pitch || 4300) * (0.92 + Math.random() * 0.16), reps = 2 + Math.floor(Math.random() * 3), pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    if (pan) { pan.pan.value = Math.random() * 1.8 - 0.9; pan.connect(this.master); }
+    for (let r = 0; r < reps; r++) for (let i = 0; i < 4; i++) {
+      const t0 = this.ctx.currentTime + r * 0.32 + i * 0.035;
+      const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(ev.gain || 0.01, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
+      o.connect(g); g.connect(pan || this.master); o.start(t0); o.stop(t0 + 0.035);
+    }
+  }
+
   /** wood fire crackle */
   crackle(ev = {}) {
     if (!this.ctx || !this.enabled) return;

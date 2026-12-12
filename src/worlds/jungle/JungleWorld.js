@@ -43,6 +43,8 @@ export class JungleWorld extends RoomWorld {
         { kind: 'bird', every: [3, 9], pitch: 2600, when: () => this.night < 0.5 },
         { kind: 'bird', every: [6, 14], pitch: 1500, gain: 0.025, when: () => this.night < 0.5 },
         { kind: 'chime', every: [5, 11], gain: 0.012, scale: [1760, 1980, 2349], when: () => this.night > 0.5 },
+        { kind: 'cricket', every: [1.5, 4], when: () => this.night > 0.5 },
+        { kind: 'cricket', every: [2.5, 6], pitch: 3600, gain: 0.007, when: () => this.night > 0.5 },
       ],
     });
     this.fruits = [];
