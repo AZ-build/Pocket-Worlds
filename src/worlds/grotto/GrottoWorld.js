@@ -10,6 +10,7 @@ import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { makePip } from './Pip.js';
 import { bakeGroup } from '../common/bake.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Flutterers } from '../common/Flutter.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 
@@ -437,23 +438,26 @@ export class GrottoWorld extends RoomWorld {
     // thin hanging roots from the ceiling, swaying, some strung with fairy lights
     const hangMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#9a7a5c', normalMap: barkTextures().normal, roughness: 0.85, emissive: '#4a3424', emissiveIntensity: 0.45 }), this.sway, { amount: 0.8, freq: 0.5, useAttr: true });
     const fo = new Foliage(this.sway, { seed: 23 });
-    const bulbs = [];
+    const bulbs = [], hangGeos = [], wireGeos = [];
     for (let i = 0; i < 9; i++) {
       const x = (rnd() - 0.5) * (W - 1), z = -2.5 - rnd() * (D - 4), len = 2 + rnd() * 3.5;
       const pts = [];
       for (let k = 0; k <= 6; k++) pts.push(new THREE.Vector3(x + Math.sin(k * 1.4 + i) * 0.15, H / 2 + 0.1 - (k / 6) * len, z + Math.cos(k + i) * 0.1));
       const r0 = 0.08 + rnd() * 0.05;
       const { geo, curve } = taperedRoot(pts, r0);
-      group.add(new THREE.Mesh(geo, hangMat));
+      hangGeos.push(geo);
       // a few fine rootlets splitting off
       for (let k = 0; k < 3; k++) {
         const u = 0.3 + k * 0.2 + rnd() * 0.1, p0 = curve.getPointAt(u), a = rnd() * 6.3, l = 0.4 + rnd() * 0.5;
         const rp = [p0, p0.clone().add(new THREE.Vector3(Math.cos(a) * l * 0.4, -l * 0.4, Math.sin(a) * l * 0.3)), p0.clone().add(new THREE.Vector3(Math.cos(a) * l * 0.6, -l, Math.sin(a) * l * 0.45))];
-        group.add(new THREE.Mesh(taperedRoot(rp, r0 * 0.35, 8).geo, hangMat));
+        hangGeos.push(taperedRoot(rp, r0 * 0.35, 8).geo);
       }
       for (let k = 2; k < 8; k += 2) fo.leaf('fern', curve.getPointAt(k / 8), rnd() * 6.3, Math.PI * 0.6, 0.3 + rnd() * 0.2, '#7a9a4a');
       if (i % 2 === 0) for (let k = 1; k <= 5; k++) bulbs.push(curve.getPointAt(k / 5.5).clone());
     }
+    // one draw call for all the hanging roots (they share a material and the sway attributes)
+    const hm = mergeGeometries(hangGeos.map((g) => (g.index ? g.toNonIndexed() : g)), false);
+    if (hm) group.add(new THREE.Mesh(hm, hangMat)); else hangGeos.forEach((g) => group.add(new THREE.Mesh(g, hangMat)));
     group.add(fo.build({ amount: 0.8 }));
     // fairy-light garlands draped across the ceiling
     for (const [z, sag] of [[-3.0, 2.6], [-6.2, 3.4], [-9.4, 2.2]]) {
@@ -463,8 +467,9 @@ export class GrottoWorld extends RoomWorld {
         bulbs.push(new THREE.Vector3(x, H / 2 - 0.4 - Math.sin(u * Math.PI) * sag, z + Math.sin(u * 7) * 0.2));
       }
       const wpts = []; for (let k = 0; k <= 30; k++) { const u = k / 30; wpts.push(new THREE.Vector3((u - 0.5) * (W - 0.6), H / 2 - 0.4 - Math.sin(u * Math.PI) * sag + 0.04, z + Math.sin(u * 7) * 0.2)); }
-      group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wpts), 40, 0.012, 4), new THREE.MeshBasicMaterial({ color: '#2a2a1a' })));
+      wireGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wpts), 40, 0.012, 4));
     }
+    group.add(new THREE.Mesh(mergeGeometries(wireGeos, false), new THREE.MeshBasicMaterial({ color: '#2a2a1a' })));
     const bulbCols = ['#ffd890', '#ffb8a0', '#c8e8ff', '#ffe8b0', '#d8c0ff'];
     this.fairyMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
     const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6), this.fairyMat, bulbs.length);
@@ -699,12 +704,13 @@ export class GrottoWorld extends RoomWorld {
     for (let i = 0; i < 6; i++) fo.clump('heart', new THREE.Vector3((rnd() - 0.5) * (W - 1.5), f, -1.6 - rnd() * 2.5), { count: 4, size: [0.2, 0.3], tilt: [0.9, 1.3], color: '#6aa84a' });
     group.add(fo.build({ amount: 0.5, freq: 0.6 }));
     // pebbles
-    const pebMat = new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.8 });
+    const pebMat = new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.8 }), pebG = new THREE.Group();
     for (let i = 0; i < 14; i++) {
       const r = new THREE.Mesh(rockGeometry(100 + i, { detail: 1, flat: 0.5 }), pebMat);
       r.scale.setScalar(0.1 + rnd() * 0.18); r.position.set((rnd() - 0.5) * (W - 1), f, -1.5 - rnd() * (D - 3)); r.castShadow = true;
-      group.add(r);
+      pebG.add(r);
     }
+    group.add(pebG); bakeGroup(pebG);
     // the teacup bed: painted porcelain with a gilt rim, and a knitted blanket
     const cupTex = (() => {
       const c = canvas(512, 256), g = c.getContext('2d'), r = mulberry32(919);
