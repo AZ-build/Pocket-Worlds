@@ -262,6 +262,7 @@ export class Dragon {
     if (cd('yarn')) opts.push(['yarn', 0.25 + T.playfulness * 0.5]);
     if (cd('warm')) opts.push(['warm', 0.45]);
     if (cd('hoard')) opts.push(['admire', 0.3 + T.greed * 0.3]);
+    if (w._rain?.k > 0.5 && w.places?.door && cd('rainwatch')) opts.push(['rainwatch', 3]); // Pip: watch a shower from the doorway
     opts.push(['explore', 0.55]);
     const scored = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]);
     this.start(scored[0][0]);
@@ -271,7 +272,11 @@ export class Dragon {
     const n = this.nav, t = this.t, w = this.world;
     this.activity = kind;
     const Pn = [];
-    if (kind === 'explore') {
+    if (kind === 'rainwatch') {
+      this.cool.rainwatch = t + 90;
+      const d = w.places.door, spot = new THREE.Vector3(d.x + (Math.random() - 0.5) * 0.6, n.f, d.z + 2.4);
+      Pn.push(...this._down(), { type: 'walk', to: spot }, { type: 'face', target: new THREE.Vector3(d.x, n.f + 1, d.z) }, { type: 'pose', pose: 'sit', dur: 18 + Math.random() * 12, look: 'none' });
+    } else if (kind === 'explore') {
       const to = this.randomPoint();
       const r = Math.random(), idle = [];
       if (r < 0.18 && this.poses.stretch) idle.push({ type: 'pose', pose: 'stretch', dur: 2.2, look: 'none' }, { type: 'pose', pose: 'stand', dur: 0.6 });
