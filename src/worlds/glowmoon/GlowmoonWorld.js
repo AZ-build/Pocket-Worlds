@@ -206,6 +206,7 @@ export class GlowmoonWorld extends RoomWorld {
         count: 46, seed: seed + 60, size: [0.15, 0.32], root: '#0a0620', tip: seed % 2 ? '#7affd8' : '#c08aff', unlit: true,
         place: (r) => { const a = r() * 6.3, d = Math.sqrt(r()) * s * 0.72; const x = Math.cos(a) * d, zz = Math.sin(a) * d * 0.8; if (Math.hypot(x - 0.3, zz) < 0.45) return null; return { x, y: 0.12 * s, z: zz }; },
       });
+      bakeGroup(g); // roots and pearls: 14 draws down to 2 per island (the island moves as one piece)
       g.position.set(fx * W, y, z);
       group.add(g);
       const isl = { group: g, base: y, ph: rnd() * 6, top: 0.15 * s, r: s };
