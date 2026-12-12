@@ -67,7 +67,7 @@ function buildDragon(rig) {
   veinTex.repeat.set(1, 1 / 0.75); veinTex.offset.set(0, 0.55 / 0.75);
   const wingMat = new THREE.MeshPhysicalMaterial({ color: '#f26a3a', map: veinTex, roughness: 0.55, side: THREE.DoubleSide, sheen: 0.6, sheenColor: new THREE.Color('#ffd0b0'), emissive: '#a02a08', emissiveMap: veinTex, emissiveIntensity: 0.25 });
   rig.wingMat = wingMat;
-  const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffc838', roughness: 0.1, clearcoat: 1, emissive: '#ff9a00', emissiveIntensity: 0.35 });
+  const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffc838', roughness: 0.1, clearcoat: 1, emissive: '#ff9a00', emissiveIntensity: 0.35 }); rig.eyeMat = eyeMat;
   const pupilMat = new THREE.MeshBasicMaterial({ color: '#060403' });
   const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const dark = new THREE.MeshStandardMaterial({ color: '#10241f', roughness: 0.6 });

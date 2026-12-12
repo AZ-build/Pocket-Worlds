@@ -8,6 +8,7 @@ import { Ambience } from '../common/Ambience.js';
 import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Dragon } from './Dragon.js';
+import { eyeshine } from '../common/Rig.js';
 import { bakeGroup } from '../common/bake.js';
 import { Flutterers, headVisit, watchNearby } from '../common/Flutter.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -995,6 +996,7 @@ export class DenWorld extends RoomWorld {
   resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.dragon?.dispose(); }
 
   tick(dt, t) {
+    eyeshine(this.dragon?.rig, this.engine.view.camera.position, this.lighting?.night || 0, dt, { glow: '#ffb020', gain: 2 }); // golden dragon eyes glow in the dark
     this._updateRings(dt, t);
     this._candleGust ??= 0;
     if (this._candleGust > 0) { this._candleGust = Math.max(0, this._candleGust - dt * 0.9); this.candleU.uGust.value = this._candleGust * this._candleGust; }
