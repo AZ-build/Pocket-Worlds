@@ -178,6 +178,7 @@ export class JungleWorld extends RoomWorld {
     const stone = stoneTextures({ key: 'jungleRock2', lo: '#5a5a48', hi: '#a8a68c', moss: '#6a9a34' });
     const wallMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.95, color: '#d8d8c0', emissiveMap: stone.map, emissive: '#000000' });
     this.wallRockMat = wallMat;
+    this.detailMats = [wallMat];
     for (const s of [-1, 1]) {
       const g = new THREE.PlaneGeometry(D, H, 30, 40);
       const p = g.attributes.position;
@@ -201,6 +202,8 @@ export class JungleWorld extends RoomWorld {
     bark.map.repeat.set(2, 1); bark.normal.repeat.set(2, 1);
     const barkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92, color: '#d8ccb8' });
     this.barkMat = barkMat;
+    barkMat.userData.detailOpts = { scale: 6, strength: 0.5 };
+    (this.detailMats ||= []).push(barkMat);
     const trunk = new THREE.Mesh(trunkGeometry(P.trunkR, H + 1, { seed: 5, flare: 2.0, roots: 7 }), barkMat);
     trunk.position.set(P.trunk.x, P.trunk.y - 0.3, P.trunk.z);
     trunk.castShadow = true;
@@ -363,6 +366,7 @@ export class JungleWorld extends RoomWorld {
     const rockMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.9, color: '#d0d0c0', emissiveMap: stone.map, emissive: '#000000' });
     const wetMat = new THREE.MeshStandardMaterial({ map: stone.map, normalMap: stone.normal, roughness: 0.35, color: '#8a8a80', emissiveMap: stone.map, emissive: '#000000' });
     this.rockMats = [rockMat, wetMat];
+    this.detailMats?.push(rockMat, wetMat);
     const L = P.lip;
     // boulders behind and beside the fall (never in front of it)
     const rocks = [

@@ -6,6 +6,7 @@ import { Glass } from './Glass.js';
 import { makeSwayUniforms } from './sway.js';
 import { Puffs } from './Particles.js';
 import { fetchBody } from './SkinnedBody.js';
+import { addDetail } from './detail.js';
 
 const _v = new THREE.Vector3();
 
@@ -136,6 +137,8 @@ export class RoomWorld {
     this.glass.resize(W, H);
     this.bounds = { minX: -W / 2 + 0.6, maxX: W / 2 - 0.6, minZ: -this.D + 0.6, maxZ: -0.7, floor: -H / 2, ceil: H / 2 };
     this.build(W, H, this.layout);
+    // fine grain on the big surfaces so they stay crisp up close (see detail.js)
+    if (this.engine?.quality !== 'low') for (const m of [...(this.wallMats || []), ...(this.detailMats || [])]) addDetail(m, m.userData.detailOpts);
 
     const s = this.sun;
     const ext = Math.max(W, this.D, H) * 0.75 + 2;
