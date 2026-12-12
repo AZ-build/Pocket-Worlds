@@ -1093,6 +1093,11 @@ export class DenWorld extends RoomWorld {
     const ray = info.ray;
     const c = this.creatureAtRay(ray, 1.0);
     if (c) { c.onPoked(); haptic(10); return true; }
+    const mo = this.mouse;
+    if (mo && this.rayDist(ray, mo.state === 'in' ? mo.door : mo.M.position) < 0.5) { // knock at the mouse hole, or shoo it home
+      if (mo.state === 'in') mo.wait = Math.min(mo.wait, 0.5); else { mo.state = 'flee'; this.audio?.voice?.({ base: 2400, slide: 1.4, dur: 0.08, gain: 0.02, type: 'sine' }); }
+      haptic(5); return true;
+    }
     if (this.rayDist(ray, this.yarn.pos) < this.yarn.r + 0.35) { this.kickYarn(_v.copy(ray.dir).setY(0).normalize(), 3); this.dragon?.notice(this.yarn.pos, 'yarn'); return true; }
     // the fireplace: poke the fire
     if (this.rayDist(ray, this.firePos) < 1.2) {

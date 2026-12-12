@@ -739,6 +739,7 @@ export class GlowmoonWorld extends RoomWorld {
     const ray = info.ray;
     const c = this.creatureAtRay(ray, 1.0);
     if (c) { c.onPoked(); haptic(10); return true; }
+    if (this.crab && this.rayDist(ray, this.crab.C.position) < 0.55) { this.crab.hide = 1; this.crab.pause = 3; this.audio?.tap?.(900); haptic(5); return true; } // ducks into its crystal
     if (this.crystal && this.rayDist(ray, this.crystal.position) < 1.3) { this.zap(); return true; }
     if (info.ndc.y > 0.8) { const p = this.pointAtDepth(ray, -3 - Math.random() * 5); this.onFeed(THREE.MathUtils.clamp(p.x, -this.W / 2 + 1, this.W / 2 - 1), p.z); return true; }
     return false;

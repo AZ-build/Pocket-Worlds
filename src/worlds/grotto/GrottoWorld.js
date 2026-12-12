@@ -1063,6 +1063,8 @@ export class GrottoWorld extends RoomWorld {
     n.S.rotation.z = M.lean + n.ang + Math.sin(t * 0.3) * 0.08;
     const moving = n.pause > 0 ? 0 : 1;
     n.body.scale.y = 1 + Math.sin(t * 3.2) * 0.04 * moving; // ripples along the foot
+    n.tuck = Math.max(0, (n.tuck || 0) - dt * 0.25);
+    n.stalks.forEach((st) => st.scale.setScalar(1 - Math.min(1, n.tuck * 1.6) * 0.85));
     n.stalks.forEach((st, i) => { st.rotation.x = 0.5 + Math.sin(t * 1.3 + i * 1.7) * 0.18; st.rotation.z = (i ? -1 : 1) * (0.35 + Math.sin(t * 0.9 + i) * 0.12); });
   }
 
@@ -1251,6 +1253,8 @@ export class GrottoWorld extends RoomWorld {
     const ray = info.ray;
     const c = this.creatureAtRay(ray, 1.0);
     if (c) { c.onPoked(); haptic(10); return true; }
+    const sn = this.snail;
+    if (sn && this.rayDist(ray, sn.S.position) < 0.45) { sn.tuck = 1; sn.pause = Math.max(sn.pause, 5); haptic(5); this.pip?.notice?.(sn.S.position, 'snail'); return true; } // eyes pull in
     if (this.rayDist(ray, this.yarn.pos) < this.yarn.r + 0.35) { this.kickYarn(_v.copy(ray.dir).setY(0).normalize(), 3); this.pip?.notice(this.yarn.pos, 'yarn'); return true; }
     if (this.rayDist(ray, this.firePos) < 0.6) {
       this.fire = Math.min(1, this.fire + 0.1);

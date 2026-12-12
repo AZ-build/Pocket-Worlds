@@ -1148,6 +1148,11 @@ export class JungleWorld extends RoomWorld {
     // the lemur itself
     const c = this.creatureAtRay(ray, 1.0);
     if (c) { c.onPoked(); haptic(10); return true; }
+    const fr = this.frog;
+    if (fr?.F.visible && fr.state === 'sit' && this.rayDist(ray, fr.F.position) < 0.5) { // poke the frog: a croak, and sometimes a plop
+      fr.croak = 1.2; this.audio?.voice?.({ base: 200, slide: 0.7, dur: 0.12, gain: 0.04, type: 'square', count: 2 });
+      if (Math.random() < 0.4) fr.wait = -999; this.lemur?._glance?.(fr.F.position, 2); haptic(6); return true;
+    }
     // the ball
     if (this.rayDist(ray, this.ball.pos) < this.ball.r + 0.35) {
       const d = _v.copy(ray.dir).setY(0).normalize();
