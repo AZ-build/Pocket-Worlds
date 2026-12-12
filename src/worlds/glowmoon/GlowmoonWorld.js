@@ -392,9 +392,18 @@ export class GlowmoonWorld extends RoomWorld {
     this.crystalTop = new THREE.Vector3(x, f + 3.4, z);
     // orbiting rings
     this.rings = [];
-    const ringMat = new THREE.MeshBasicMaterial({ color: '#c8b8ff', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+    // rings of drifting light: bright motes trailing fading tails, like dust caught in orbit
+    const dc = canvas(256, 4), dg = dc.getContext('2d');
+    for (let k = 0; k < 7; k++) {
+      const x0 = k / 7 * 256 + Math.random() * 12, len = 18 + Math.random() * 30;
+      const gr = dg.createLinearGradient(x0, 0, x0 + len, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.9, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+      dg.fillStyle = gr; dg.fillRect(x0, 0, len, 4);
+    }
+    dg.fillStyle = 'rgba(255,255,255,0.12)'; dg.fillRect(0, 0, 256, 4);
+    const dashTex = toTex(dc, { srgb: false }); dashTex.repeat.set(2, 1);
+    const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#d8c8ff').multiplyScalar(1.6), alphaMap: dashTex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     for (let i = 0; i < 2; i++) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.9 + i * 0.35, 0.02, 6, 48), ringMat);
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.9 + i * 0.35, 0.025, 5, 64), ringMat);
       r.position.set(x, f + 2.2 + i * 0.4, z);
       group.add(r); this.rings.push(r);
     }
