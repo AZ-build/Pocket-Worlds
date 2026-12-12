@@ -591,19 +591,36 @@ export class GrottoWorld extends RoomWorld {
   _buildStump(group, P, f, rnd) {
     // an old stump inside the hollow: Pip's treasure nook sits on top
     const bark = barkTextures();
-    const mat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: '#e0c8a8', roughness: 0.95 });
+    const mat = addMossTop(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: new THREE.Color('#e0c8a8').multiplyScalar(2.2), roughness: 0.95, emissiveMap: bark.map, emissive: '#c0a080' }), { color: '#5e8a30', amount: 0.7, lo: 0.4, hi: 0.8 });
     const st = new THREE.Mesh(trunkGeometry(P.stumpR, P.stumpH, { seed: 9, flare: 1.5, roots: 5 }), mat);
     st.position.copy(P.stump); st.castShadow = true; group.add(st);
     // rings on top
     const rc = canvas(256, 256), g = rc.getContext('2d');
-    g.fillStyle = '#c8a878'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 18; i++) { g.strokeStyle = `rgba(110,70,40,${0.25 + Math.random() * 0.3})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.ellipse(128 + Math.random() * 4, 128, i * 7 + 4, i * 7 + 2, 0, 0, 7); g.stroke(); }
-    const top = new THREE.Mesh(new THREE.CircleGeometry(P.stumpR * 1.08, 32), new THREE.MeshStandardMaterial({ map: toTex(rc, { repeat: false }), roughness: 0.85 }));
+    // weathered end grain: wobbly growth rings, radial checks (cracks), grey sapwood, dark bark edge
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, '#b8946a'); gr.addColorStop(0.8, '#a8865c'); gr.addColorStop(0.92, '#8a7a68'); gr.addColorStop(1, '#3a2a1c');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    for (let i = 1; i < 30; i++) {
+      g.strokeStyle = `rgba(90,58,32,${0.18 + Math.random() * 0.3})`; g.lineWidth = 0.8 + Math.random() * 1.8; g.beginPath();
+      for (let a = 0; a <= 6.3; a += 0.12) { const rr = i * 4 + Math.sin(a * 3 + i) * 1.6 + Math.sin(a * 7) * 0.8; const x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr; a ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.closePath(); g.stroke();
+    }
+    g.strokeStyle = 'rgba(40,24,12,0.7)';
+    for (let k = 0; k < 7; k++) { const a = Math.random() * 6.3, r0 = 10 + Math.random() * 40, r1 = r0 + 30 + Math.random() * 60; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0); g.lineTo(128 + Math.cos(a + 0.05) * r1, 128 + Math.sin(a + 0.05) * r1); g.stroke(); }
+    const rtex = toTex(rc, { repeat: false });
+    const top = new THREE.Mesh(new THREE.CircleGeometry(P.stumpR * 1.08, 40), new THREE.MeshStandardMaterial({ map: rtex, bumpMap: rtex, bumpScale: 2, roughness: 0.85, emissiveMap: rtex, emissive: '#2a1c10' }));
     top.rotation.x = -Math.PI / 2; top.position.set(P.stump.x, f + P.stumpH + 0.01, P.stump.z);
     group.add(top);
     // moss lip and a little ladder of shelf fungus up the side
-    const moss = new THREE.Mesh(new THREE.TorusGeometry(P.stumpR * 1.02, 0.12, 8, 32), new THREE.MeshStandardMaterial({ color: '#5a7a2a', roughness: 1 }));
-    moss.rotation.x = Math.PI / 2; moss.position.set(P.stump.x, f + P.stumpH, P.stump.z); group.add(moss);
+    const mossG = new THREE.Group(), mossM = new THREE.MeshStandardMaterial({ color: '#5a8a2a', roughness: 1, bumpMap: rtex, bumpScale: 3 });
+    for (let k = 0; k < 16; k++) {
+      if (k % 5 === 2) continue; // gaps where the bare wood shows
+      const a = k / 16 * Math.PI * 2 + Math.random() * 0.2, sz = 0.13 + Math.random() * 0.1;
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), mossM);
+      blob.scale.set(sz * 1.8, sz * 0.7, sz * 1.2); blob.rotation.y = -a;
+      blob.position.set(P.stump.x + Math.cos(a) * P.stumpR * 1.02, f + P.stumpH - 0.02, P.stump.z + Math.sin(a) * P.stumpR * 1.02);
+      mossG.add(blob);
+    }
+    group.add(mossG); bakeGroup(mossG);
     const shelf = new THREE.MeshStandardMaterial({ color: '#d8b080', roughness: 0.8 });
     for (let i = 0; i < 3; i++) {
       const a = 2.2 + i * 0.35, y = f + 0.7 + i * 0.6;
