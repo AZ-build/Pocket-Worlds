@@ -656,7 +656,18 @@ export class Lemur {
           step.stir -= dt;
           this.rig.target = { ...LEMUR_POSES.sleep, headPitch: -0.1, headYaw: 0.4, eyesOpen: 0.4, ears: 0.15 };
           this._glanceSoft(this.eye);
-        } else this.lookAt = null;
+        } else {
+          this.lookAt = null;
+          /* dreaming: an ear flicks, the head nuzzles deeper, or the tail tip curls and twitches */
+          if (!step.dream && Math.random() < dt * 0.06) step.dream = { el: 0, kind: Math.floor(Math.random() * 3) };
+          if (step.dream) {
+            const D = step.dream, P = LEMUR_POSES.sleep; D.el += dt; const k = Math.sin(Math.min(1, D.el / 1.4) * Math.PI);
+            if (D.kind === 0) this.rig.target = { ...P, ears: 0.35 * k * (0.5 + 0.5 * Math.sin(D.el * 18)) };
+            else if (D.kind === 1) this.rig.target = { ...P, headYaw: P.headYaw + 0.15 * k, headPitch: P.headPitch - 0.1 * k, headRoll: Math.sin(D.el * 7) * 0.08 * k };
+            else this.rig.target = { ...P, tailCurl: P.tailCurl + (0.5 + Math.sin(D.el * 12) * 0.2) * k };
+            if (D.el > 1.4) step.dream = null;
+          }
+        }
         if (Math.random() < dt * 0.25) {
           const m = this.rig.head.localToWorld(_v.set(0, 0.3, 0.1));
           this.world.sparks.spawn(m, _v2.set(0.1, 0.25, 0), { life: 2.5, size: 0.08, color: '#9fc8ff', alpha: 0.35, drag: 0.1 });
