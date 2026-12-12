@@ -379,11 +379,13 @@ export class DenWorld extends RoomWorld {
     coals.position.set(x, f + 0.08, z + 0.6); g.add(coals);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = o !== breast; o.receiveShadow = true; } });
     const fmat = flameMaterial(this.flameU, { boost: 1.5 });
+    const flames = new THREE.Group();
     for (const [dx, s] of [[-0.45, 0.7], [0.1, 0.95], [0.5, 0.65], [-0.1, 0.6]]) {
       const fl = flameMesh(fmat, 0.8 * s, 1.6 * s, 3, dx * 7 + 3);
       fl.position.set(x + dx, f + 0.3, z + 0.6);
-      g.add(fl);
+      flames.add(fl);
     }
+    g.add(flames); bakeGroup(flames); /* twelve flame cards, one draw (the shader animates them by uv and seed) */
     group.add(g);
     // warm pool of firelight spilling across the floor in front of the hearth (flickers with the fire)
     const gc = canvas(128, 128), gx = gc.getContext('2d'), rg = gx.createRadialGradient(64, 40, 0, 64, 64, 64);
