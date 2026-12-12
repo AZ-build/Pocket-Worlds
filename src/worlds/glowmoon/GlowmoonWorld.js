@@ -234,15 +234,18 @@ export class GlowmoonWorld extends RoomWorld {
           // the underside hangs like an uprooted cone of rock, narrowing to a craggy point
           const d = Math.max(0, 0.15 - yy);
           yy = 0.15 - d * 2.3 - d * d * 0.8;
-          k = Math.max(0.12, 1 - d * 0.75);
+          k = Math.max(0.08, 1 - d * 1.05 - d * d * 0.35);
           yy += Math.sin(p.getX(i) * 9 + p.getZ(i) * 7) * 0.06 * d;
+          // craggy, uneven sides: the radius wobbles around the island and juts out in a few buttresses
+          const ang = Math.atan2(p.getZ(i), p.getX(i));
+          k *= 1 + (0.13 * Math.sin(ang * 5 + seed * 1.7) + 0.07 * Math.sin(ang * 11 + seed) + 0.05 * Math.sin(ang * 23 + d * 6)) * Math.min(1, d * 3);
         }
         p.setXYZ(i, p.getX(i) * k, yy, p.getZ(i) * k);
       }
       geo.computeVertexNormals();
       // wrap the underside's texture around it (strata run horizontally), keep the top's own uvs
       { const uv = geo.attributes.uv, pp = geo.attributes.position;
-        for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); uv.setXY(i, (Math.atan2(pp.getZ(i), pp.getX(i)) / (Math.PI * 2) + 0.5) * 3, Math.min(y, 0.16) * 1.4 + seed * 0.37 + Math.max(0, y - 0.16) * 3); } uv.needsUpdate = true; }
+        for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); const an = Math.atan2(pp.getZ(i), pp.getX(i)); uv.setXY(i, (an / (Math.PI * 2) + 0.5) * 3, Math.min(y, 0.16) * 1.4 + Math.sin(an * 7 + y * 4) * 0.07 + Math.sin(an * 17) * 0.025 + seed * 0.37 + Math.max(0, y - 0.16) * 3); } uv.needsUpdate = true; }
       const m = new THREE.Mesh(geo, [mat, under]); m.scale.set(s, s * 0.8, s * 0.85); m.castShadow = true; m.receiveShadow = true;
       // two material groups: the top half gets veins, the underside gets the soft violet bounce
       { const idx = geo.index, pp = geo.attributes.position; geo.clearGroups();
