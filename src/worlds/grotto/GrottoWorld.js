@@ -758,6 +758,7 @@ export class GrottoWorld extends RoomWorld {
   }
 
   applyLighting(L) {
+    if (this.sway?.uTrans) this.sway.uTrans.value = 0.3 * (1 - (L.night ?? 0));
     if (this.doorMat) this.doorMat.color.copy(L.door);
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.holeShafts) this.holeShafts.userData.uniforms.uI.value = L.shafts * 0.2;
