@@ -396,12 +396,13 @@ export class DenWorld extends RoomWorld {
     // gems, a goblet and a little crown
     const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
     this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.06, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.28, clearcoat: 0.3, flatShading: true, ior: 2.4, specularIntensity: 0.7, sheen: 0.4, sheenColor: new THREE.Color(c) }));
+    const hoardG = new THREE.Group(); group.add(hoardG); // static treasure, merged per material below
     for (let i = 0; i < 12; i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * P.hoardR * 0.9;
       const hy = Math.sqrt(Math.max(0, 1 - (r / P.hoardR) ** 2)) * P.hoardR * 0.45;
       const gem = new THREE.Mesh(gemGeometry(0.11 + rnd() * 0.06), this.gemMats[i % gemCols.length]);
       gem.position.set(P.hoard.x + Math.cos(a) * r, f + hy + 0.06, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
-      group.add(gem);
+      hoardG.add(gem);
     }
     // a turned goblet: knopped stem, flared foot, rolled rim, a gem set in the bowl
     const gobPts = [[0, 0], [0.12, 0], [0.13, 0.015], [0.1, 0.03], [0.035, 0.06], [0.028, 0.14], [0.05, 0.17], [0.028, 0.2], [0.03, 0.24], [0.1, 0.28], [0.15, 0.36], [0.165, 0.5], [0.175, 0.51], [0.168, 0.52], [0.155, 0.5], [0.14, 0.37], [0.0, 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -409,7 +410,7 @@ export class DenWorld extends RoomWorld {
     const gob = new THREE.Mesh(new THREE.LatheGeometry(gobPts, 28), goldMat); gob.castShadow = true;
     const set = new THREE.Mesh(gemGeometry(0.05), this.gemMats[0]); set.position.set(0, 0.4, 0.15); set.rotation.x = Math.PI / 2;
     goblet.add(gob, set); goblet.position.set(P.hoard.x + 0.7, f + 0.42, P.hoard.z + 0.4); goblet.rotation.z = 0.3;
-    group.add(goblet);
+    hoardG.add(goblet);
     // crown: a band with a beaded edge and eight points, each tipped with a pearl, gems round the band
     const crownGeos = [];
     { const band = new THREE.CylinderGeometry(0.2, 0.19, 0.1, 24, 1, true); crownGeos.push(band);
@@ -424,7 +425,8 @@ export class DenWorld extends RoomWorld {
     crown.add(pearls);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; const g = new THREE.Mesh(gemGeometry(0.035), this.gemMats[(i + 1) % this.gemMats.length]); g.position.set(Math.cos(a) * 0.205, 0, Math.sin(a) * 0.205); g.lookAt(Math.cos(a) * 2, 0, Math.sin(a) * 2); g.rotateX(Math.PI / 2); crown.add(g); }
     crown.position.set(P.hoard.x - 0.5, f + 0.62, P.hoard.z - 0.2); crown.rotation.set(0.4, 0, 0.2);
-    group.add(crown);
+    hoardG.add(crown);
+    bakeGroup(hoardG);
     // collected treasure gets piled on top
     this.pileGroup = new THREE.Group(); group.add(this.pileGroup);
     this._rebuildPile();
@@ -441,6 +443,7 @@ export class DenWorld extends RoomWorld {
       gem.position.set(P.hoard.x + Math.cos(a) * r, f + 0.6 + rnd() * 0.1 + i * 0.002, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
       this.pileGroup.add(gem);
     }
+    bakeGroup(this.pileGroup); // up to 40 gems in five colours: five draws
   }
 
   _buildFurniture(group, P, W, H, D, f, rnd) {
