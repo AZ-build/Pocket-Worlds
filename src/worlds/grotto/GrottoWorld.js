@@ -307,6 +307,7 @@ export class GrottoWorld extends RoomWorld {
     const mossMat = new THREE.MeshStandardMaterial({ color: '#4a6a24', roughness: 1, normalMap: soil.normal }), mossG = new THREE.Group();
     for (let i = 0; i < 16; i++) {
       const x = (rnd() - 0.5) * (W - 0.8), z = -1.5 - rnd() * (D - 2.5);
+      const PL = this.places; if (PL && (Math.hypot(x - PL.pond.x, (z - PL.pond.z) / 0.75) < PL.pondR + 0.9 || Math.hypot(x - PL.cup.x, z - PL.cup.z) < 1.6)) continue; // keep the pond and teacup clear
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.5 + rnd() * 0.7, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mossMat);
       m.scale.y = 0.12 + rnd() * 0.08; m.position.set(x, f - 0.02, z); m.userData.noShadow = false;
       mossG.add(m);
@@ -777,22 +778,50 @@ export class GrottoWorld extends RoomWorld {
     group.add(sRim);
     group.add(cup, band, handle, saucer, blanket);
     // the pond: a dark mirror with lily pads
-    const pondMat = new THREE.MeshPhysicalMaterial({ color: '#1a3a3a', roughness: 0.05, metalness: 0.2, clearcoat: 1, envMapIntensity: 1.2 });
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(P.pondR, 40), pondMat);
+    // dark water: deep in the middle, shallow and silty toward the edge, with a glassy clearcoat
+    const pc = canvas(256, 256), pg = pc.getContext('2d');
+    const prg = pg.createRadialGradient(128, 128, 10, 128, 128, 128);
+    prg.addColorStop(0, '#081a1c'); prg.addColorStop(0.65, '#12302c'); prg.addColorStop(0.9, '#3a4a30'); prg.addColorStop(1, '#4a4a34');
+    pg.fillStyle = prg; pg.fillRect(0, 0, 256, 256);
+    const pondMat = new THREE.MeshPhysicalMaterial({ map: toTex(pc, { repeat: false }), roughness: 0.04, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 });
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(P.pondR, 48), pondMat);
     pond.rotation.x = -Math.PI / 2; pond.scale.y = 0.75; pond.position.set(P.pond.x, f + 0.02, P.pond.z);
     group.add(pond);
     this.pond = pond;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(P.pondR, 0.12, 8, 40), new THREE.MeshStandardMaterial({ color: '#6a6a5a', roughness: 0.9 }));
-    rim.rotation.x = Math.PI / 2; rim.scale.y = 0.75; rim.position.set(P.pond.x, f + 0.02, P.pond.z);
-    group.add(rim);
-    const padMat = new THREE.MeshStandardMaterial({ color: '#4a8a3a', roughness: 0.6, side: THREE.DoubleSide });
-    for (let i = 0; i < 3; i++) {
-      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.2 + rnd() * 0.1, 20, 0.3, Math.PI * 2 - 0.4), padMat);
-      pad.rotation.x = -Math.PI / 2; pad.rotation.z = rnd() * 6; pad.position.set(P.pond.x + (rnd() - 0.5) * 1.0, f + 0.04, P.pond.z + (rnd() - 0.5) * 0.6);
-      group.add(pad);
+    // a ring of mossy stones instead of a smooth torus
+    const pondG = new THREE.Group();
+    const stoneMat = addMossTop(new THREE.MeshStandardMaterial({ color: '#7a7868', roughness: 0.85 }), { color: '#5a8a34', amount: 0.8 });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + rnd() * 0.15, rr = P.pondR + 0.02 + rnd() * 0.06, sz = 0.11 + rnd() * 0.08;
+      const st = new THREE.Mesh(rockGeometry(300 + i, { detail: 1, flat: 0.6 }), stoneMat);
+      st.scale.set(sz * 1.4, sz * 0.8, sz); st.rotation.y = a + rnd();
+      st.position.set(P.pond.x + Math.cos(a) * rr, f + sz * 0.25, P.pond.z + Math.sin(a) * rr * 0.75); st.castShadow = true; pondG.add(st);
     }
-    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffc8e0', emissive: '#ff8ac8', emissiveIntensity: 0.4 }));
-    flower.position.set(P.pond.x + 0.3, f + 0.1, P.pond.z - 0.1); group.add(flower);
+    // lily pads: veined, notched, with a lighter rim; a pink water lily with layered petals
+    const lc = canvas(128, 128), lg = lc.getContext('2d');
+    const lrg = lg.createRadialGradient(64, 64, 4, 64, 64, 64); lrg.addColorStop(0, '#5a9a40'); lrg.addColorStop(0.85, '#3e7a30'); lrg.addColorStop(1, '#8aba5a');
+    lg.fillStyle = lrg; lg.fillRect(0, 0, 128, 128);
+    lg.strokeStyle = 'rgba(160,210,110,0.45)'; lg.lineWidth = 1;
+    for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2; lg.beginPath(); lg.moveTo(64, 64); lg.lineTo(64 + Math.cos(a) * 62, 64 + Math.sin(a) * 62); lg.stroke(); }
+    const padMat = new THREE.MeshPhysicalMaterial({ map: toTex(lc, { repeat: false }), roughness: 0.35, clearcoat: 0.6, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) {
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.18 + rnd() * 0.12, 24, 0.25, Math.PI * 2 - 0.35), padMat);
+      pad.rotation.x = -Math.PI / 2; pad.rotation.z = rnd() * 6; pad.position.set(P.pond.x + (rnd() - 0.5) * 1.1, f + 0.035 + i * 0.002, P.pond.z + (rnd() - 0.5) * 0.6);
+      pondG.add(pad);
+    }
+    const petalMat = new THREE.MeshStandardMaterial({ color: '#ffd8e8', emissive: '#ff8ac8', emissiveIntensity: 0.35, roughness: 0.5, side: THREE.DoubleSide });
+    const fl = new THREE.Group();
+    for (const [n, len, tilt, rot] of [[8, 0.09, 0.5, 0], [6, 0.075, 0.9, 0.3]]) {
+      for (let k = 0; k < n; k++) {
+        const pet = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), petalMat);
+        pet.scale.set(len * 0.4, len * 0.12, len); pet.position.set(0, 0, len * 0.8); 
+        const piv = new THREE.Group(); piv.rotation.set(0, k / n * Math.PI * 2 + rot, 0); const tl = new THREE.Group(); tl.rotation.x = -tilt; tl.add(pet); piv.add(tl); fl.add(piv);
+      }
+    }
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: '#ffd84a', emissive: '#ffb020', emissiveIntensity: 0.5 }));
+    heart.position.y = 0.02; fl.add(heart);
+    fl.position.set(P.pond.x + 0.3, f + 0.05, P.pond.z - 0.1); pondG.add(fl);
+    group.add(pondG); bakeGroup(pondG);
     this.ripples = [];
     // bubble toy: a soap-film orb
     const Y = this.yarn;
