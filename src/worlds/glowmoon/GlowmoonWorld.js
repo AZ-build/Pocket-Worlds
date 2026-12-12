@@ -71,6 +71,7 @@ export class GlowmoonWorld extends RoomWorld {
     this._buildShell(W, H, D, group, f);
     this._buildPool(group, f, rnd);
     this._buildCrab(group, f);
+    this._buildLeaper(group, f);
     this._buildIslands(group, W, H, D, f, rnd);
     this._buildPlants(group, W, H, D, f, rnd);
     this._buildCrystal(group, W, D, f);
@@ -576,6 +577,50 @@ export class GlowmoonWorld extends RoomWorld {
   }
   resetExtra() { for (const c of this.creatures) c.dispose(); for (const s of this.spores) this.root.remove(s.mesh); this.spores = []; }
 
+  _buildLeaper(group, f) {
+    // a little glowing pool fish that now and then leaps out of the moon-pool in an arc and plops back in
+    const g = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color: '#8affe8', emissive: '#4affd8', emissiveIntensity: 2.2, roughness: 0.25 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), m); body.scale.set(0.55, 0.8, 1.9); g.add(body);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 4), m); tail.rotation.x = Math.PI / 2; tail.scale.set(0.25, 1, 1); tail.position.z = -0.24; g.add(tail);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 3), m); fin.position.set(0, 0.08, -0.02); fin.rotation.x = -0.6; fin.scale.z = 0.3; g.add(fin);
+    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), new THREE.MeshBasicMaterial({ color: '#0a0a18' })); e.position.set(sx * 0.045, 0.02, 0.12); g.add(e); }
+    g.scale.setScalar(1.5); g.visible = false; group.add(g);
+    this.leaper = { g, tail, m, f, next: 20 + Math.random() * 20, t: -1, a: new THREE.Vector3(), b: new THREE.Vector3(), dur: 0.9, hgt: 1 };
+  }
+
+  _poolUV(x, z) { const P = this.pool; return [(x - P.x) / P.r, -(z - P.z) / (P.r / 1.15)]; }
+
+  _updateLeaper(dt, t) {
+    const L = this.leaper; if (!L) return; const P = this.pool;
+    if (L.t < 0) {
+      if (t < L.next) return;
+      // pick a takeoff and landing inside the pool, roughly across it
+      const a0 = Math.random() * Math.PI * 2, r0 = 0.25 + Math.random() * 0.35, a1 = a0 + Math.PI + (Math.random() - 0.5) * 1.2, r1 = 0.25 + Math.random() * 0.35;
+      L.a.set(P.x + Math.cos(a0) * r0 * P.r, L.f + 0.03, P.z + Math.sin(a0) * r0 * P.r / 1.15);
+      L.b.set(P.x + Math.cos(a1) * r1 * P.r, L.f + 0.03, P.z + Math.sin(a1) * r1 * P.r / 1.15);
+      L.dur = 0.8 + Math.random() * 0.3; L.hgt = 0.7 + Math.random() * 0.5; L.t = 0; L.g.visible = true;
+      this._splash(L.a, 0.6);
+    }
+    L.t += dt / L.dur;
+    if (L.t >= 1) { L.g.visible = false; L.t = -1; L.next = t + 30 + Math.random() * 40; this._splash(L.b, 1); return; }
+    const u = L.t;
+    L.g.position.lerpVectors(L.a, L.b, u); L.g.position.y += 4 * u * (1 - u) * L.hgt;
+    // face along the arc: yaw toward the landing, pitch from the slope of the parabola
+    const dx = L.b.x - L.a.x, dz = L.b.z - L.a.z, run = Math.hypot(dx, dz);
+    const slope = 4 * (1 - 2 * u) * L.hgt / Math.max(run, 0.01);
+    L.g.rotation.set(0, 0, 0); L.g.rotation.order = 'YXZ'; L.g.rotation.y = Math.atan2(dx, dz); L.g.rotation.x = -Math.atan(slope);
+    L.tail.rotation.y = Math.sin(t * 30) * 0.5;
+    L.m.emissiveIntensity = 1.6 + (this.lighting.glow ?? 1) * 1.2;
+    if (Math.random() < dt * 25) this.sparks.spawn(L.g.position, _v.set((Math.random() - 0.5) * 0.2, -0.1, (Math.random() - 0.5) * 0.2), { life: 0.5, size: 0.05, color: '#8affe8', alpha: 0.8, drag: 1, gravity: 1 });
+  }
+
+  _splash(p, k) {
+    const [u, v] = this._poolUV(p.x, p.z); this.poolU.uDrip.value.set(u, v, this.poolU.uTime.value);
+    this._nextDrip = Math.max(this._nextDrip || 0, this.poolU.uTime.value + 3);
+    for (let i = 0; i < 10 * k; i++) { const a = Math.random() * Math.PI * 2, s = 0.4 + Math.random() * 0.5; this.sparks.spawn(p, _v.set(Math.cos(a) * s * 0.5, 1 + Math.random() * 0.8, Math.sin(a) * s * 0.5), { life: 0.7, size: 0.06, color: '#aaf6ff', alpha: 0.9, drag: 0.5, gravity: 4 }); }
+  }
+
   _buildCrab(group, f) {
     // a little hermit crab wearing a glowing crystal for a shell: sidles about beside the pool, ducks in when a drifter comes low
     const C = new THREE.Group(), body = new THREE.Group(); C.add(body);
@@ -640,6 +685,7 @@ export class GlowmoonWorld extends RoomWorld {
 
   tick(dt, t) {
     this._updateCrab(dt, t);
+    this._updateLeaper(dt, t);
     if (this.whale) {
       const S = this.whaleS; this.whaleU.uTime.value = t;
       if (!this.whale.visible && t > S.next) { S.dir = Math.random() < 0.5 ? 1 : -1; S.x = -S.dir * (S.W / 2 + 2.4); S.y = S.H * (0.29 + Math.random() * 0.07); this.whale.visible = true; this.whale.scale.x = S.dir; }
