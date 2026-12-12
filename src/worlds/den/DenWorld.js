@@ -555,6 +555,17 @@ export class DenWorld extends RoomWorld {
       const len = z0 - z1;
       const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, len), wood);
       shelf.position.set(-W / 2 + 0.38, y, (z0 + z1) / 2); shelf.castShadow = true; group.add(shelf);
+      // wrought-iron brackets: wall strap, arm under the board, a curled brace between them
+      this._bracketMat = this._bracketMat || new THREE.MeshStandardMaterial({ color: '#5a4a3c', metalness: 0.5, roughness: 0.5, emissive: '#1a120c' });
+      const nb = len > 3 ? 3 : 2;
+      for (let b = 0; b < nb; b++) {
+        const bz = z0 - 0.3 - (b / (nb - 1)) * (len - 0.6), wx = -W / 2 + 0.02;
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.05), this._bracketMat); strap.position.set(wx, y - 0.3, bz);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.05), this._bracketMat); arm.position.set(wx + 0.31, y - 0.065, bz);
+        const curl = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.014, 4, 16, Math.PI / 2), this._bracketMat); curl.position.set(wx + 0.24, y - 0.29, bz); curl.rotation.z = Math.PI / 2;
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), this._bracketMat); knob.position.set(wx + 0.62, y - 0.065, bz);
+        group.add(strap, arm, curl, knob);
+      }
       let z = z0 - 0.15;
       while (z > z1 + 0.2) {
         if (rnd() < 0.3) {
