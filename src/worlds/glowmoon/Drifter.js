@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TubeChain } from '../common/Chain.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * A drifter: an original, jelly-like moon creature. A glowing bell with two
@@ -112,13 +113,16 @@ export class Drifter {
     // four glowing horseshoe organs seen through the bell
     const organMat = new THREE.MeshBasicMaterial({ color: this.accent.clone().multiplyScalar(1.3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
     this.organMat = organMat;
-    for (let i = 0; i < 4; i++) {
-      const o = new THREE.Mesh(new THREE.TorusGeometry(r * 0.16, r * 0.035, 6, 20, Math.PI * 1.4), organMat);
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      o.position.set(Math.cos(a) * r * 0.24, r * 0.44, Math.sin(a) * r * 0.24);
-      o.rotation.set(-Math.PI / 2, 0, a + Math.PI * 0.8);
-      o.renderOrder = 7;
-      bell.add(o);
+    { /* all four baked into one geometry: one draw call instead of four */
+      const parts = [];
+      for (let i = 0; i < 4; i++) {
+        const o = new THREE.Object3D(), a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        o.position.set(Math.cos(a) * r * 0.24, r * 0.44, Math.sin(a) * r * 0.24);
+        o.rotation.set(-Math.PI / 2, 0, a + Math.PI * 0.8); o.updateMatrix();
+        parts.push(new THREE.TorusGeometry(r * 0.16, r * 0.035, 6, 20, Math.PI * 1.4).applyMatrix4(o.matrix));
+      }
+      const organs = new THREE.Mesh(mergeGeometries(parts), organMat); organs.renderOrder = 7;
+      bell.add(organs);
     }
     const coreMat = new THREE.MeshBasicMaterial({ color: this.accent.clone().multiplyScalar(2.2) });
     this.core = new THREE.Mesh(new THREE.SphereGeometry(r * 0.15, 16, 12), coreMat);

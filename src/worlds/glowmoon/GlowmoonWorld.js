@@ -435,12 +435,13 @@ export class GlowmoonWorld extends RoomWorld {
     const stemMat = swayMaterial(new THREE.MeshStandardMaterial({ color: '#3a2a6a', roughness: 0.6, emissive: '#2a1a6a', emissiveIntensity: 0.5 }), this.sway, { amount: 0.8, freq: 0.6, useAttr: true });
     const bulbCols = ['#4af0ff', '#ff6ad8', '#a8ff5a', '#ffd84a'];
     this.bulbs = [];
+    const stems = new THREE.Group(); /* the nine stems never move as objects (the sway is in the shader): one draw for all */
     const spots = [[-0.4, -12], [-0.33, -11], [0.38, -12.5], [0.42, -9], [-0.42, -5], [0.12, -12.8], [-0.1, -11.8], [0.3, -3.2], [-0.25, -2.6]];
     spots.forEach(([fx, z], i) => {
       const x = fx * W, h = 2 + rnd() * 4.5 + (z < -9 ? 2 : 0);
       const pts = [new THREE.Vector3(x, f, z), new THREE.Vector3(x + (rnd() - 0.5) * 0.6, f + h * 0.5, z + (rnd() - 0.5) * 0.4), new THREE.Vector3(x + (rnd() - 0.5) * 1.0, f + h, z + (rnd() - 0.5) * 0.5)];
       const { geo, curve } = vineGeometry(pts, 0.05 + rnd() * 0.03, { segments: 16 });
-      group.add(new THREE.Mesh(geo, stemMat));
+      stems.add(new THREE.Mesh(geo, stemMat));
       const col = new THREE.Color(bulbCols[i % bulbCols.length]);
       const bm = new THREE.MeshPhysicalMaterial({ color: col.clone().multiplyScalar(0.4), emissive: col, emissiveIntensity: 0.6, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.55, depthWrite: false });
       const br = 0.22 + rnd() * 0.12;
@@ -463,6 +464,7 @@ export class GlowmoonWorld extends RoomWorld {
       this.bulbs.push({ mat: bm, halo: halo.material, core: core.material, col, ph: rnd() * 6, base: 1.6 + rnd(), head, top: top0 });
       if (h > 4.5) this.restSpots.push({ pos: top.clone().add(new THREE.Vector3(0, 0.25, 0)) });
     });
+    group.add(bakeGroup(stems));
     // glowing fiddleheads: tapered stems that rise and curl into a tight spiral, in little clumps
     const coilMat = new THREE.MeshStandardMaterial({ color: '#1a6a5a', emissive: '#2affc8', emissiveIntensity: 0.55, roughness: 0.5 });
     this.pulseMats.push(coilMat);
