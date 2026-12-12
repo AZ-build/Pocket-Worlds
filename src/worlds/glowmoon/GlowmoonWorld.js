@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { rockGeometry, vineGeometry, Foliage } from '../common/plants.js';
-import { stoneTextures, canvas, toTex } from '../common/tex.js';
+import { stoneTextures, canvas, toTex, soilSectionCanvas } from '../common/tex.js';
 import { swayMaterial } from '../common/sway.js';
 import { Motes } from '../common/Particles.js';
 import { Ambience } from '../common/Ambience.js';
@@ -114,7 +114,23 @@ export class GlowmoonWorld extends RoomWorld {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), this.veinMat);
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, f, -D / 2);
     group.add(floor);
-    const slab = new THREE.Mesh(new THREE.PlaneGeometry(W, f + H / 2), new THREE.MeshStandardMaterial({ map: soilMap, emissiveMap: veinMap, emissive: '#ffffff', emissiveIntensity: 0.5, roughness: 1 }));
+    // the cut edge at the glass: violet strata threaded with glowing root-threads and little crystal geodes
+    const sec = soilSectionCanvas({
+      pal: [[0, '#140e2a'], [0.3, '#22183e'], [0.6, '#2a1e4a'], [0.85, '#1e1638'], [1, '#100a20']], worm: false,
+      rootCol: '110,230,255', lipCol: ['#1a4a5a', 40, 170, 200],
+      extra: (g, EW, EH) => {
+        for (let i = 0; i < 9; i++) {
+          const cx = 60 + Math.random() * (EW - 120), cy = 110 + Math.random() * 120, r = 10 + Math.random() * 14;
+          const hue = ['#b08aff', '#7ae0ff', '#ff8ad8'][i % 3];
+          g.fillStyle = '#0a0614'; g.beginPath(); g.ellipse(cx, cy, r * 1.2, r, 0, 0, 7); g.fill();
+          for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28 + Math.random() * 0.4, l = r * (0.6 + Math.random() * 0.5);
+            g.fillStyle = hue; g.globalAlpha = 0.6 + Math.random() * 0.4; g.beginPath(); g.moveTo(cx + Math.cos(a + 0.25) * r * 1.05, cy + Math.sin(a + 0.25) * r * 0.9); g.lineTo(cx + Math.cos(a) * (r - l), cy + Math.sin(a) * (r - l) * 0.85); g.lineTo(cx + Math.cos(a - 0.25) * r * 1.05, cy + Math.sin(a - 0.25) * r * 0.9); g.fill(); }
+          g.globalAlpha = 1;
+        }
+      },
+    });
+    const secMap = toTex(sec, { repeat: false });
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(W, f + H / 2), new THREE.MeshStandardMaterial({ map: secMap, emissiveMap: secMap, emissive: '#c8b8ff', emissiveIntensity: 0.55, roughness: 1 }));
     slab.position.set(0, (f - H / 2) / 2, -0.15);
     group.add(slab);
     // painted alien sky with two moons on the back and sides

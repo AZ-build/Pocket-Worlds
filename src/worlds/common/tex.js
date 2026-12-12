@@ -373,7 +373,7 @@ export { canvas, toTex };
  * A terrarium-style soil cross-section (1024x256 canvas): strata, shaded pebbles, roots with
  * rootlets, a grassy lip. Options add a worm tunnel, buried treasures or custom drawing.
  */
-export function soilSectionCanvas({ pal = [[0, '#2c2014'], [0.3, '#3a2a1a'], [0.55, '#4a3a26'], [0.8, '#3e2e20'], [1, '#2a1c12']], worm = true, treasure = false, extra = null } = {}) {
+export function soilSectionCanvas({ pal = [[0, '#2c2014'], [0.3, '#3a2a1a'], [0.55, '#4a3a26'], [0.8, '#3e2e20'], [1, '#2a1c12']], worm = true, treasure = false, extra = null, rootCol = '190,150,100', lipCol = ['#3a5a1c', 70, 110, 30], pebbles = true } = {}) {
     // drawn like a terrarium side view: grassy lip, dark topsoil full of fine rootlets, sandy middle with
     // shaded pebbles, clay at the bottom, a worm tunnel and a few things Pip would love to dig up
   const EW = 1024, EH = 256, ec = canvas(EW, EH), g = ec.getContext('2d');
@@ -396,8 +396,8 @@ export function soilSectionCanvas({ pal = [[0, '#2c2014'], [0.3, '#3a2a1a'], [0.
       let x = Math.random() * EW, y = 0, w = 2 + Math.random() * 4;
       for (let k = 0; k < 14 && w > 0.4; k++) {
         const nx = x + (Math.random() - 0.5) * 30, ny = y + 10 + Math.random() * 14;
-        g.strokeStyle = 'rgba(190,150,100,0.75)'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
-        if (Math.random() < 0.5) { g.strokeStyle = 'rgba(200,170,120,0.35)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + (Math.random() - 0.5) * 24, ny + 6 + Math.random() * 10); g.stroke(); }
+        g.strokeStyle = `rgba(${rootCol},0.75)`; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+        if (Math.random() < 0.5) { g.strokeStyle = `rgba(${rootCol},0.35)`; g.lineWidth = 0.7; g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + (Math.random() - 0.5) * 24, ny + 6 + Math.random() * 10); g.stroke(); }
         x = nx; y = ny; w *= 0.86;
       }
     }
@@ -412,7 +412,7 @@ export function soilSectionCanvas({ pal = [[0, '#2c2014'], [0.3, '#3a2a1a'], [0.
       const mb = g.createRadialGradient(948, 128, 1, 950, 131, 7); mb.addColorStop(0, '#d8f0ff'); mb.addColorStop(1, '#2a5aa8'); g.fillStyle = mb; g.beginPath(); g.arc(950, 131, 7, 0, 7); g.fill(); }
     if (extra) extra(g, EW, EH);
     // grass and moss lip hanging over the top edge
-    g.fillStyle = '#3a5a1c'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= EW; x += 8) g.lineTo(x, 5 + Math.sin(x * 0.05) * 2 + Math.random() * 4); g.lineTo(EW, 0); g.fill();
-    for (let i = 0; i < 600; i++) { const x = Math.random() * EW; g.strokeStyle = `rgba(${70 + Math.random() * 40 | 0},${110 + Math.random() * 50 | 0},${30},0.8)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 3); g.lineTo(x + (Math.random() - 0.5) * 4, 6 + Math.random() * 10); g.stroke(); }
+    g.fillStyle = lipCol[0]; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= EW; x += 8) g.lineTo(x, 5 + Math.sin(x * 0.05) * 2 + Math.random() * 4); g.lineTo(EW, 0); g.fill();
+    for (let i = 0; i < 600; i++) { const x = Math.random() * EW; g.strokeStyle = `rgba(${lipCol[1] + Math.random() * 40 | 0},${lipCol[2] + Math.random() * 50 | 0},${lipCol[3]},0.8)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 3); g.lineTo(x + (Math.random() - 0.5) * 4, 6 + Math.random() * 10); g.stroke(); }
   return ec;
 }
