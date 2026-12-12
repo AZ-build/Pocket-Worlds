@@ -198,7 +198,7 @@ export function makePip(world, nav, saved) {
     voices: { chirp: { base: 1300, slide: 1.5, dur: 0.1, count: 2, gain: 0.035, type: 'sine' }, rumble: { base: 520, slide: 1.3, dur: 0.4, gain: 0.035, type: 'sine' }, hic: { base: 1800, slide: 1.8, dur: 0.06, gain: 0.03, type: 'sine' } },
     moods: {
       sleep: 'Curled up in the teacup, tail-light glowing softly.', nap: 'Napping in the teacup.', collect: 'Carrying a treasure to the nook.', eat: 'Nibbling a moonberry. Sparkly sneezes incoming.',
-      glass: 'Nose to the glass. It left a little smudge.', perch: 'Sitting on top of a mushroom.', yarn: 'Bopping the bubble.', warm: 'Sitting by the moon lantern.',
+      glass: 'Nose to the glass. It left a little smudge.', perch: 'Sitting on top of a mushroom.', yarn: 'Bopping the bubble.', warm: 'Sitting by the moon lantern.', drink: 'Lapping water from the pond.',
       rainwatch: 'Watching the rain from the doorway.', deerwatch: 'Watching the fawn outside. Very still.', fireflies: 'Leaping after fireflies.',
       relight: 'Filling the moon lantern with sparkles.', admire: 'Admiring its treasure nook.', follow: 'Following your finger.', default: 'Exploring the hollow.', hungry: 'Hungry. The treat button drops a moonberry.',
     },

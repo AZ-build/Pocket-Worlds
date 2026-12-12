@@ -1144,7 +1144,32 @@ export class GrottoWorld extends RoomWorld {
     this._tailGlow.material.opacity = Math.min(1, 1.1 * k);
   }
 
+  /** a ring spreading on the pond where something touched it (Pip lapping) */
+  lapRipple(x, z) {
+    const P = this.places;
+    if (Math.hypot(x - P.pond.x, (z - P.pond.z) / 0.75) > P.pondR) { x = P.pond.x + (x - P.pond.x) * 0.8; z = P.pond.z + (z - P.pond.z) * 0.8; }
+    if (!this._laps) {
+      this._laps = [];
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#dff4ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+        m.visible = false; m.renderOrder = 3; m.userData.noShadow = true; this.root.add(m); this._laps.push({ m, age: 9 });
+      }
+    }
+    const L = this._laps.reduce((a, b) => (a.age > b.age ? a : b));
+    L.age = 0; L.m.position.set(x, this.floorY + 0.05, z); L.m.visible = true;
+  }
+
+  _updateLaps(dt) {
+    for (const L of this._laps || []) {
+      if (!L.m.visible) continue;
+      L.age += dt; const r = 0.05 + L.age * 0.35;
+      L.m.scale.set(r, 1, r * 0.75); L.m.material.opacity = Math.max(0, 0.5 * (1 - L.age / 1.6));
+      if (L.age > 1.6) L.m.visible = false;
+    }
+  }
+
   tick(dt, t) {
+    this._updateLaps(dt);
     if (this._bubbleT) this._bubbleT.value = t;
     if (this.rimMat) this.rimMat.emissiveIntensity = 0.3 + 1.7 * (1 - (this.lighting?.night || 0)); /* daylight from the doorway catches the bark rim */
     this._updateSnail(dt, t);

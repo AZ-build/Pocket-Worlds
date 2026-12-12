@@ -279,6 +279,7 @@ export class Dragon {
     if (w.mouse && cd('mousehole') && this.night < 0.8 && (w.mouse.state !== 'in' || Math.random() < 0.3)) opts.push(['mousehole', 0.25 + T.curiosity * 0.4]); // Cinder: stake out the mouse hole (it never works)
     if (w._rain?.k > 0.5 && w.places?.door && cd('rainwatch')) opts.push(['rainwatch', 3]);
     if (w._deer?.on && w.places?.door && cd('deerwatch')) opts.push(['deerwatch', 4]); // Pip: a fawn is passing outside, go and look // Pip: watch a shower from the doorway
+    if (w.places?.pond && w.lapRipple && cd('drink')) opts.push(['drink', 0.3 + this.hunger * 0.4]); /* Pip: a drink from the pond */
     opts.push(['explore', 0.55]);
     const scored = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]);
     this.start(scored[0][0]);
@@ -307,6 +308,12 @@ export class Dragon {
       this.cool[kind] = t + 90;
       const d = w.places.door, spot = new THREE.Vector3(d.x + (Math.random() - 0.5) * 0.6, n.f, d.z + 2.4);
       Pn.push(...this._down(), { type: 'walk', to: spot }, { type: 'face', target: new THREE.Vector3(d.x, n.f + 1, d.z) }, { type: 'pose', pose: 'sit', dur: 18 + Math.random() * 12, look: 'none' });
+    } else if (kind === 'drink') {
+      this.cool.drink = t + 120 + Math.random() * 80;
+      const P = w.places, a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; /* on the near side of the pond, facing in */
+      const spot = new THREE.Vector3(P.pond.x + Math.cos(a) * (P.pondR + 0.5), n.f, P.pond.z - Math.sin(a) * (P.pondR + 0.5) * 0.75);
+      Pn.push(...this._down(), { type: 'walk', to: spot }, { type: 'face', target: new THREE.Vector3(P.pond.x, n.f, P.pond.z) },
+        { type: 'pose', pose: 'crouch', dur: 4 + Math.random() * 3, look: 'none', drink: true }, { type: 'pose', pose: 'sit', dur: 2, look: 'eye' });
     } else if (kind === 'explore') {
       const to = this.randomPoint();
       const r = Math.random(), idle = [];
@@ -480,6 +487,11 @@ export class Dragon {
         else if (s.look === 'fire') this._glanceSoft(w.firePos);
         else if (s.look === 'around') { if (!s.lt || s.lt < s.el) { s.lt = s.el + 1.5 + Math.random() * 2; s.lp = this.pos.clone().add(_v.set((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6)); } this._glanceSoft(s.lp); }
         else this._lookIdle();
+        if (s.drink) { /* head down to the water, lapping: each lap sends a ring out */
+          this.rig.target = { ...this.poses.crouch, pitch: -0.3, headPitch: -0.6 + Math.sin(s.el * 11) * 0.08, neckPitch: -0.35, jaw: Math.max(0, Math.sin(s.el * 11)) * 0.3 }; this.lookAt = null;
+          s.lap = (s.lap || 0) + dt;
+          if (s.el > 0.6 && s.lap > 0.6) { s.lap = 0; const m = this._mouth(); w.lapRipple?.(m.x, m.z); }
+        }
         if (s.glass) {
           this.rig.target = { ...this.poses.glass, headRoll: Math.sin(s.el * 0.6) * 0.2, jaw: s.fogT > s.el - 0.6 ? 0.5 : 0 };
           // breathe on the glass: a fog patch you can wipe away
