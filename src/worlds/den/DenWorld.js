@@ -996,6 +996,7 @@ export class DenWorld extends RoomWorld {
 
   tick(dt, t) {
     this._updateRings(dt, t);
+    if (this._candleGust > 0) { this._candleGust = Math.max(0, this._candleGust - dt * 0.9); this.candleU.uGust.value = this._candleGust * this._candleGust; }
     { // now and then, while settled, Cinder blows a smoke ring just for fun
       const d = this.dragon;
       if (d && (d.speed || 0) < 0.05 && d.alt < 0.05 && d.plan[0]?.type !== 'sleep' && d._interruptible() && Math.random() < dt * 0.008) d.plan.unshift({ type: 'puff' });
@@ -1124,6 +1125,7 @@ export class DenWorld extends RoomWorld {
       }
     }
     const R = this.rings.find((x) => x.age > 3) || this.rings[0];
+    this._candleGust = 1; // the puff of air makes the candles gutter
     R.age = 0; R.r.visible = true; R.r.position.copy(from).addScaledVector(dir, 0.3);
     R.v.copy(dir).setY(Math.max(dir.y, 0) * 0.5).normalize().multiplyScalar(0.8); R.v.y += 0.12;
     R.r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), _v.copy(R.v).normalize()); R.q.copy(R.r.quaternion);

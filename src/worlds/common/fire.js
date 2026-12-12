@@ -7,17 +7,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * to embers and be relit). Additive, so they glow through bloom.
  */
 export function flameUniforms() {
-  return { uTime: { value: 0 }, uI: { value: 1 } };
+  return { uTime: { value: 0 }, uI: { value: 1 }, uGust: { value: 0 } };
 }
 
 export function flameMaterial(uniforms, { hot = '#fff1b0', mid = '#ff9a2a', cool = '#c4300a', boost = 2.2 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uHot: { value: new THREE.Color(hot) }, uMid: { value: new THREE.Color(mid) }, uCool: { value: new THREE.Color(cool) }, uBoost: { value: boost } },
+    uniforms: { uGust: { value: 0 }, ...uniforms, uHot: { value: new THREE.Color(hot) }, uMid: { value: new THREE.Color(mid) }, uCool: { value: new THREE.Color(cool) }, uBoost: { value: boost } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     vertexShader: 'attribute float aSeed; varying vec2 vUv; varying float vSeed; void main(){ vUv = uv; vSeed = aSeed; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: /* glsl */ `
-      uniform float uTime, uI, uBoost; uniform vec3 uHot, uMid, uCool; varying vec2 vUv; varying float vSeed;
+      uniform float uTime, uI, uBoost, uGust; uniform vec3 uHot, uMid, uCool; varying vec2 vUv; varying float vSeed;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -25,8 +25,8 @@ export function flameMaterial(uniforms, { hot = '#fff1b0', mid = '#ff9a2a', cool
         vec2 p = vUv; float s = vSeed * 13.0;
         float t = uTime * 1.6;
         float q = n(vec2(p.x * 4.0 + s, p.y * 3.0 - t * 1.4)) * 0.6 + n(vec2(p.x * 9.0 - s, p.y * 6.0 - t * 2.3)) * 0.4;
-        float w = 0.5 - abs(p.x - 0.5 + (q - 0.5) * 0.25 * p.y);
-        float height = mix(0.35, 1.0, uI) * (0.75 + q * 0.35);
+        float w = 0.5 - abs(p.x - 0.5 + (q - 0.5) * 0.25 * p.y + uGust * sin(uTime * 23.0 + s) * 0.3 * p.y);
+        float height = mix(0.35, 1.0, uI) * (0.75 + q * 0.35) * (1.0 - uGust * 0.35);
         float body = smoothstep(0.0, 0.32 * (1.0 - p.y * 0.75), w) * smoothstep(height, height * 0.35, p.y);
         body *= smoothstep(0.0, 0.06, p.y);
         float core = smoothstep(0.18, 0.42, w) * smoothstep(height * 0.6, 0.0, p.y);
