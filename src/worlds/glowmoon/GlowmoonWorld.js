@@ -290,7 +290,7 @@ export class GlowmoonWorld extends RoomWorld {
         }
         const a = rnd() * 6.3, rr = (0.3 + rnd() * 0.45) * P.r;
         lg.position.set(P.x + Math.cos(a) * rr, f + 0.045, P.z + Math.sin(a) * rr / 1.15);
-        group.add(lg);
+        group.add(lg); bakeGroup(lg); // petals merge into one draw per lily
         this.lilies.push({ g: lg, a, rr, ph: rnd() * 6, base: lg.position.clone() });
       }
     }
@@ -378,6 +378,13 @@ export class GlowmoonWorld extends RoomWorld {
         }
         g.computeVertexNormals();
         statics.add(new THREE.Mesh(g, coilMat));
+        // tightly furled leaflets: little glowing beads in pairs up the stem, smaller toward the curl
+        this._beadMat = this._beadMat || new THREE.MeshBasicMaterial({ color: new THREE.Color('#9affe0').multiplyScalar(1.3), toneMapped: false });
+        for (let q = 0; q < 9; q++) {
+          const u = 0.3 + q * 0.07, c = curve.getPointAt(u), tng = curve.getTangentAt(u), side = new THREE.Vector3().crossVectors(tng, new THREE.Vector3(0, 1, 0)).normalize();
+          if (side.lengthSq() < 0.1) side.set(1, 0, 0);
+          for (const sd of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.022 * (1 - u * 0.6), 5, 4), this._beadMat); b.position.copy(c).addScaledVector(side, sd * 0.045 * (1 - u * 0.5)); statics.add(b); }
+        }
       }
     }
     // bioluminescent grass: dark roots, glowing tips, in drifts of cyan and violet
