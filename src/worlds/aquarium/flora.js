@@ -152,7 +152,7 @@ export function buildSwordPlant(o) {
     });
   }
   const geo = finishGeo(buf.verts, buf.uvs, buf.cols, buf.aT, buf.aP, buf.idx);
-  const mat = swayMaterial({ vertexColors: true, map: getLeafTexture(), roughness: 0.48, metalness: 0, side: THREE.DoubleSide }, 'sword', 0.35, 0.9);
+  const mat = swayMaterial({ vertexColors: true, map: getLeafTexture(), bumpMap: getLeafTexture(), bumpScale: 1.5, roughness: 0.48, metalness: 0, side: THREE.DoubleSide }, 'sword', 0.35, 0.9);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.scale.setScalar(o.scale || 1);
@@ -218,7 +218,7 @@ export function buildStemPlant(o) {
     }
   }
   const geo = finishGeo(buf.verts, buf.uvs, buf.cols, buf.aT, buf.aP, buf.idx);
-  const mat = swayMaterial({ vertexColors: true, map: getLeafTexture(), roughness: 0.5, metalness: 0, side: THREE.DoubleSide }, 'stem', 0.55, 0.8);
+  const mat = swayMaterial({ vertexColors: true, map: getLeafTexture(), bumpMap: getLeafTexture(), bumpScale: 1.5, roughness: 0.5, metalness: 0, side: THREE.DoubleSide }, 'stem', 0.55, 0.8);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   const sp = o.spread || 1;
@@ -396,7 +396,7 @@ export function buildSeaGrass(o) {
     });
   }
   const geo = finishGeo(buf.verts, buf.uvs, buf.cols, buf.aT, buf.aP, buf.idx);
-  const mat = swayMaterial({ vertexColors: true, map: getLeafTexture(), roughness: 0.45, metalness: 0, side: THREE.DoubleSide }, 'grass', 1.0, 0.9);
+  const mat = swayMaterial({ vertexColors: true, map: getLeafTexture(), bumpMap: getLeafTexture(), bumpScale: 1.5, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }, 'grass', 1.0, 0.9);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   const sp = o.spread || 1;

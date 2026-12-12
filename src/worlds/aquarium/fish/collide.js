@@ -123,7 +123,9 @@ export class SurfaceField {
         const q = `${Math.round(v.x / spacing)},${Math.round(v.y / spacing)},${Math.round(v.z / spacing)}`;
         if (seen.has(q)) continue;
         seen.add(q);
-        nv.fromBufferAttribute(nrm, i).applyMatrix3(nm).normalize();
+        nv.fromBufferAttribute(nrm, i).applyMatrix3(nm);
+        if (!(nv.lengthSq() > 1e-8) || !Number.isFinite(v.x + v.y + v.z)) continue;   // degenerate samples
+        nv.normalize();
         const k = this.key(v.x, v.y, v.z);
         let list = this.map.get(k);
         if (!list) this.map.set(k, (list = []));
@@ -163,7 +165,7 @@ export function resolveSurfaces(movers, field) {
     const r = radius(m) * 1.1;
     for (let k = 0; k < 3; k++) {
       point(m, k, _p);
-      if (field.push(_p, r, _fix)) {
+      if (field.push(_p, r, _fix) && Number.isFinite(_fix.x + _fix.y + _fix.z)) {
         m.pos.add(_fix);
         _fix.normalize();
         const v = m.vel.dot(_fix);
