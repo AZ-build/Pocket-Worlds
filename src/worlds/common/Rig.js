@@ -34,7 +34,7 @@ export function pose(o) {
   return p;
 }
 
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const _dir = new THREE.Vector3(), _axis = new THREE.Vector3();
 
 export class Rig {
@@ -187,7 +187,25 @@ export class Rig {
     this._earT -= dt;
     if (this._earT < 0) { this._earT = 1.5 + Math.random() * 5; this._earFlick = { i: Math.floor(Math.random() * 2), t: 0.25 }; }
     if (this._earFlick) this._earFlick.t -= dt;
-    this.ears.forEach((e, i) => { const f = this._earFlick && this._earFlick.i === i && this._earFlick.t > 0 ? Math.sin(this._earFlick.t / 0.25 * Math.PI) * 0.35 : 0; e.group.rotation.z = e.base + e.side * (c.ears + f); });
+    // ears jiggle: a little spring driven by how the head accelerates (bounces when trotting,
+    // swings when turning, then settles)
+    if (this.ears.length && dt > 0) {
+      this.head.getWorldPosition(_v);
+      if (!this._hp) { this._hp = _v.clone(); this._hv = new THREE.Vector3(); this._ha = new THREE.Vector3(); }
+      const hv = _v2.subVectors(_v, this._hp).divideScalar(Math.max(dt, 1 / 120));
+      this._ha.lerp(_v3.subVectors(hv, this._hv).divideScalar(Math.max(dt, 1 / 120)), 0.35);
+      this._hv.copy(hv); this._hp.copy(_v);
+      _q.setFromRotationMatrix(this.head.matrixWorld).invert();
+      const la = _v3.copy(this._ha).clampLength(0, 40).applyQuaternion(_q);
+      const h = Math.min(dt, 1 / 30);
+      for (const e of this.ears) {
+        e.th = e.th || 0; e.w = e.w || 0;
+        const drive = la.y * 0.012 + la.x * e.side * 0.008;
+        e.w += (-140 * e.th - 9 * e.w + drive * 140) * h; e.th += e.w * h;
+        e.th = THREE.MathUtils.clamp(e.th, -0.5, 0.5);
+      }
+    }
+    this.ears.forEach((e, i) => { const f = this._earFlick && this._earFlick.i === i && this._earFlick.t > 0 ? Math.sin(this._earFlick.t / 0.25 * Math.PI) * 0.35 : 0; e.group.rotation.z = e.base + e.side * (c.ears + f + (e.th || 0)); });
     for (const w of this.wings) w.update(c.wing, t);
     if (this.jaw) this.jaw.rotation.x = c.jaw * 0.6;
 

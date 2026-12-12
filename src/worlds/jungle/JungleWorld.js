@@ -236,33 +236,40 @@ export class JungleWorld extends RoomWorld {
     const map = planks.map.clone(); map.needsUpdate = true; map.repeat.set(1.2, 1.2);
     const wood = new THREE.MeshStandardMaterial({ map, normalMap: planks.normal, roughness: 0.8, color: '#e0c8a8' });
     const darkWood = new THREE.MeshStandardMaterial({ color: '#5a3d26', roughness: 0.85, map: planks.map });
+    // round poles and the rim log are lashed timber, so they get bark rather than planks
+    const bk = barkTextures();
+    const poleMap = bk.map.clone(); poleMap.needsUpdate = true; poleMap.repeat.set(1, 3);
+    const poleNrm = bk.normal.clone(); poleNrm.needsUpdate = true; poleNrm.repeat.set(1, 3);
+    const pole = new THREE.MeshStandardMaterial({ map: poleMap, normalMap: poleNrm, color: '#b08a68', roughness: 0.9, emissiveMap: poleMap, emissive: '#1a2410' });
     const d = new THREE.Mesh(new THREE.CylinderGeometry(P.deckR, P.deckR * 0.97, 0.22, 40), wood);
     d.position.set(P.deck.x, P.deck.y - 0.11, P.deck.z);
     d.castShadow = true;
     group.add(d);
     // rim log
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(P.deckR, 0.09, 8, 48), darkWood);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(P.deckR, 0.1, 10, 64), pole);
     rim.rotation.x = Math.PI / 2; rim.position.set(P.deck.x, P.deck.y - 0.1, P.deck.z);
     group.add(rim);
     // supports
     for (const [dx, dz] of [[-1.25, 0.65], [1.0, -0.2]]) {
       const len = P.deck.y - this.floorY;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, len, 10), darkWood);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, len, 12), pole);
       post.position.set(P.deck.x + dx, this.floorY + len / 2 - 0.1, P.deck.z + dz);
       post.castShadow = true;
       group.add(post);
+      // rope lashing where the post meets the deck
+      for (let k = 0; k < 3; k++) { const lash = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.022, 5, 16), this.ropeMat || (this.ropeMat = new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 }))); lash.rotation.x = Math.PI / 2 + (k - 1) * 0.12; lash.position.set(P.deck.x + dx, P.deck.y - 0.3 - k * 0.06, P.deck.z + dz); group.add(lash); }
     }
     // railing at the back half, rope rail
     const railPts = [];
     for (let i = 0; i <= 7; i++) {
       const a = Math.PI * (0.62 + (i / 7) * 0.95);
       const x = P.deck.x + Math.cos(a) * (P.deckR - 0.08), z = P.deck.z - Math.sin(a) * (P.deckR - 0.08) * -1;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.75, 6), darkWood);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.75, 8), pole);
       post.position.set(x, P.deck.y + 0.37, z);
       group.add(post);
       railPts.push(new THREE.Vector3(x, P.deck.y + 0.72 - (i % 2 ? 0.05 : 0), z));
     }
-    const ropeMat = new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 });
+    const ropeMat = this.ropeMat || new THREE.MeshStandardMaterial({ color: '#b89a6a', roughness: 0.9 });
     this.ropeMat = ropeMat;
     group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 40, 0.03, 5), ropeMat));
 
