@@ -19,6 +19,8 @@ export const swayUniforms = {
   uPushStrength: { value: 0 },
   uFlow: { value: new THREE.Vector2(0.15, 0.05) },
   uGlow: { value: 0 },
+  // the bigger fish (xyz) and how hard they're swimming (w): their wake nudges plants
+  uFish: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -999, 0, 0)) },
 };
 
 export function fbm3(x, y, z, oct = 4) {
@@ -417,6 +419,7 @@ export function swayMaterial(params, variant, amp = 1, trans = 0) {
       .replace('#include <common>', `#include <common>
         attribute float aT; attribute float aPhase;
         uniform float uTime, uAmp, uPushStrength, uGlow; uniform vec3 uPushPos; uniform vec2 uFlow;
+        uniform vec4 uFish[6];
         varying float vT;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vT = aT;
@@ -424,10 +427,24 @@ export function swayMaterial(params, variant, amp = 1, trans = 0) {
           vec4 wp0 = modelMatrix * vec4(transformed, 1.0);
           float bend = pow(aT, 1.7) * uAmp;
           float t = uTime;
+          // the current: a slow surge that travels across the tank, so plants
+          // lean in sequence like a wave passing, plus their own lazy sway
+          float surge = sin(wp0.x * 0.35 - t * 0.55 + sin(wp0.z * 0.3 + t * 0.2)) * 0.5 + 0.5;
+          surge = surge * surge;
           vec3 off = vec3(
-            sin(t * 0.9 + aPhase + wp0.y * 0.35) * 0.5 + sin(t * 2.1 + aPhase * 1.7) * 0.12 + uFlow.x * 2.0,
+            sin(t * 0.9 + aPhase + wp0.y * 0.35) * 0.42 + sin(t * 2.1 + aPhase * 1.7) * 0.1 + (uFlow.x * 2.0) * (0.6 + 0.9 * surge),
             0.0,
-            sin(t * 0.7 + aPhase * 1.3 + wp0.x * 0.2) * 0.35 + uFlow.y * 2.0);
+            sin(t * 0.7 + aPhase * 1.3 + wp0.x * 0.2) * 0.3 + uFlow.y * 2.0 * (0.6 + 0.9 * surge));
+          // tips flutter quickly and a little out of step
+          float tip = pow(aT, 3.0);
+          off.x += sin(t * 5.3 + aPhase * 9.0 + wp0.y * 2.0) * 0.06 * tip;
+          off.z += cos(t * 4.7 + aPhase * 7.0 + wp0.x * 2.0) * 0.06 * tip;
+          // swimming fish push the leaves aside as they pass
+          for (int k = 0; k < 6; k++) {
+            vec3 fd = wp0.xyz - uFish[k].xyz;
+            float ff = exp(-dot(fd, fd) * 0.9) * uFish[k].w;
+            off.xz += normalize(fd.xz + 1e-4) * ff * 1.2;
+          }
           vec3 d = wp0.xyz - uPushPos; d.y *= 0.5;
           float fall = exp(-dot(d, d) * 0.18) * uPushStrength;
           off.xz += normalize(d.xz + 1e-4) * fall * 2.4;
