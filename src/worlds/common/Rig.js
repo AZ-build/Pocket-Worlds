@@ -385,3 +385,17 @@ export function limbMesh(len, r0, r1, mat) {
   const geo = new THREE.LatheGeometry(pts, 14);
   return new THREE.Mesh(geo, mat);
 }
+
+/**
+ * Night eyeshine: a creature's eyes (rig.eyeMat) catch the light and glow when it looks toward the viewer in the dark.
+ * Call every frame with the world's night factor.
+ */
+export function eyeshine(rig, cam, night, dt, { glow = '#ff8a20', base = null, baseI = null, gain = 6 } = {}) {
+  const m = rig?.eyeMat; if (!m) return;
+  if (!m.userData.base) m.userData.base = { c: base ? new THREE.Color(base) : m.emissive.clone(), i: baseI ?? m.emissiveIntensity, g: new THREE.Color(glow) };
+  const B = m.userData.base; let k = 0;
+  if (night > 0.3) { rig.head.getWorldQuaternion(_q); _v.set(0, 0, 1).applyQuaternion(_q); rig.head.getWorldPosition(_v2); _v2.subVectors(cam, _v2).normalize(); k = Math.max(0, _v.dot(_v2) - 0.6) / 0.4; }
+  const shine = k * k * (night - 0.3) * gain;
+  m.emissiveIntensity += (B.i + shine - m.emissiveIntensity) * Math.min(1, dt * 4);
+  m.emissive.copy(B.c).lerp(B.g, Math.min(1, shine * 2));
+}

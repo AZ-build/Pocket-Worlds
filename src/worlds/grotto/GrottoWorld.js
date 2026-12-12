@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { eyeshine } from '../common/Rig.js';
 import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { barkTextures, heartwoodTextures, soilTextures, stoneTextures, canvas, toTex, soilSectionCanvas } from '../common/tex.js';
@@ -1112,6 +1113,7 @@ export class GrottoWorld extends RoomWorld {
   tick(dt, t) {
     this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
+    eyeshine(this.pip?.rig, this.engine.view.camera.position, this.lighting?.night || 0, dt, { glow: '#b8ff70', gain: 1.6 }); // foxes' eyes glow green-gold in the dark
     if (this.pondU) { // a bead of water falls from the roots just before each of the shader's drip rings (same timing and centres)
       const P = this.places, R = P.pondR, f = this.floorY, h = 4.5, fall = Math.sqrt(2 * h / 9);
       this._dripPh = this._dripPh || [0, 0];

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { eyeshine } from '../common/Rig.js';
 import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
@@ -1197,15 +1198,7 @@ export class JungleWorld extends RoomWorld {
       S.k += ((t < S.until ? 1 : 0) - S.k) * Math.min(1, dt * 0.5);
       this.flies.uniforms.uSync.value = S.k;
     }
-    { // night eyeshine: lemurs' eyes catch the light and glow amber when he looks toward you in the dark
-      const l = this.lemur, m = l?.rig?.eyeMat;
-      if (m) { const night = this.lighting?.night || 0;
-        let k = 0;
-        if (night > 0.3) { l.rig.head.getWorldQuaternion(_q0); _v.set(0, 0, 1).applyQuaternion(_q0); l.rig.head.getWorldPosition(_v2); _v2.subVectors(this.engine.view.camera.position, _v2).normalize(); k = Math.max(0, _v.dot(_v2) - 0.6) / 0.4; }
-        const want = 0.25 + k * k * (night - 0.3) * 6;
-        m.emissiveIntensity += (want - m.emissiveIntensity) * Math.min(1, dt * 4);
-        m.emissive.set(want > 0.5 ? '#ff8a20' : '#5a2a00'); }
-    }
+    eyeshine(this.lemur?.rig, this.engine.view.camera.position, this.lighting?.night || 0, dt); // amber eyeshine at night when he looks your way
     headVisit(this.butterflies, this.lemur, this._bfVisit || (this._bfVisit = {}), dt);
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
     if (this.butterflies) this.butterflies.group.visible = L.night < 0.6;

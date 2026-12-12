@@ -61,7 +61,8 @@ function buildPip(rig) {
   rig.mouth = new THREE.Group(); rig.mouth.position.set(0, 0.0, 0.2); rig.jaw.add(rig.mouth);
   for (const s of [-1, 1]) {
     const eye = new THREE.Group(); eye.position.set(s * 0.1, 0.04, 0.155); H.add(eye);
-    const ball = ellipsoid(0.07, 0.078, 0.045, dark, 20); eye.add(ball);
+    rig.eyeMat ||= Object.assign(dark.clone(), { emissive: new THREE.Color('#000000') });
+    const ball = ellipsoid(0.07, 0.078, 0.045, rig.eyeMat, 20); eye.add(ball);
     const g1 = ellipsoid(0.022, 0.022, 0.006, glint, 8); g1.position.set(-0.022, 0.03, 0.042); eye.add(g1);
     const g2 = ellipsoid(0.01, 0.01, 0.005, glint, 6); g2.position.set(0.02, -0.022, 0.04); eye.add(g2);
     eye.rotation.y = s * 0.3;
