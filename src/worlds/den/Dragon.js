@@ -4,6 +4,13 @@ import { Rig, pose, ellipsoid, limbMesh } from '../common/Rig.js';
 import { scaleNormal, gradientTex } from '../common/tex.js';
 import { haptic } from '../../core/haptics.js';
 import { skinCreature, addScales } from '../common/SkinnedBody.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/** three claws as one mesh (one draw instead of three) */
+function clawSet(r, h, dx, z, mat) {
+  const geos = [-1, 0, 1].map((c) => new THREE.ConeGeometry(r, h, 5).rotateX(Math.PI / 2).translate(c * dx, -0.01, z));
+  return new THREE.Mesh(mergeGeometries(geos), mat);
+}
 
 export const DRAGON_BODY = './assets/creatures/dragon.bin';
 
@@ -67,10 +74,7 @@ function buildDragon(rig) {
   const rump = ellipsoid(0.3, 0.29, 0.3, body, 24); rump.position.set(0, 0.0, 0.02); rig.body.add(rump);
   const plate = ellipsoid(0.24, 0.2, 0.42, belly, 20); plate.position.set(0, -0.12, 0.3); rig.body.add(plate);
   // spine spikes
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.Mesh(new THREE.ConeGeometry(0.045 - i * 0.004, 0.13, 6), horn);
-    s.position.set(0, 0.3 - Math.abs(i - 2) * 0.02, 0.5 - i * 0.14); s.rotation.x = -0.4; rig.body.add(s);
-  }
+  rig.body.add(new THREE.Mesh(mergeGeometries(Array.from({ length: 5 }, (_, i) => new THREE.ConeGeometry(0.045 - i * 0.004, 0.13, 6).rotateX(-0.4).translate(0, 0.3 - Math.abs(i - 2) * 0.02, 0.5 - i * 0.14))), horn));
   // neck
   const neck = ellipsoid(0.17, 0.2, 0.22, body, 18); neck.position.set(0, 0.08, 0.02); neck.rotation.x = -0.5; rig.chest.add(neck);
   const neckSpike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 6), horn); neckSpike.position.set(0, 0.27, -0.02); neckSpike.rotation.x = -0.5; rig.chest.add(neckSpike);
@@ -109,13 +113,13 @@ function buildDragon(rig) {
     const l = L[k];
     l.root.add(limbMesh(l.l1 + 0.05, 0.1, 0.075, body)); l.joint.add(limbMesh(l.l2 + 0.03, 0.075, 0.06, teal));
     const paw = ellipsoid(0.07, 0.04, 0.08, teal, 10); paw.position.set(0, 0, 0.03); l.end.add(paw);
-    for (const c of [-1, 0, 1]) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 5), horn); cl.position.set(c * 0.035, -0.01, 0.1); cl.rotation.x = P / 2; l.end.add(cl); }
+    l.end.add(clawSet(0.014, 0.05, 0.035, 0.1, horn));
   }
   for (const k of ['bl', 'br']) {
     const l = L[k];
     l.root.add(limbMesh(l.l1 + 0.08, 0.16, 0.09, body)); l.joint.add(limbMesh(l.l2 + 0.03, 0.085, 0.065, teal));
     const foot = ellipsoid(0.075, 0.045, 0.12, teal, 10); foot.position.set(0, 0, 0.05); l.end.add(foot);
-    for (const c of [-1, 0, 1]) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.06, 5), horn); cl.position.set(c * 0.04, -0.01, 0.16); cl.rotation.x = P / 2; l.end.add(cl); }
+    l.end.add(clawSet(0.016, 0.06, 0.04, 0.16, horn));
   }
   // wings: three finger bones with a scalloped membrane between
   for (const s of [-1, 1]) {
