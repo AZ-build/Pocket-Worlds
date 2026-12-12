@@ -244,21 +244,22 @@ export function addFur(body, { layers = 8, length = 0.035, density = 140, droop 
   const fl = new Float32Array(si.count);
   for (let i = 0; i < si.count; i++) { let a = 0; for (let j = 0; j < 4; j++) a += fac[si.getComponent(i, j)] * sw.getComponent(i, j); fl[i] = a; }
   g.setAttribute('furLen', new THREE.BufferAttribute(fl, 1));
+  const wet = { value: 0 }; /* shared: 0 dry .. 1 soaked (darker, clumped, glossy) */
   for (let i = 1; i <= layers; i++) {
     const h = i / layers;
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uH = { value: h }; sh.uniforms.uLen = { value: length }; sh.uniforms.uDensity = { value: density }; sh.uniforms.uDroop = { value: droop };
-      sh.uniforms.uTip = { value: tipLight }; sh.uniforms.uRoot = { value: rootDark }; sh.uniforms.uSheen = { value: sheen };
+      sh.uniforms.uTip = { value: tipLight }; sh.uniforms.uRoot = { value: rootDark }; sh.uniforms.uSheen = { value: sheen }; sh.uniforms.uWet = wet;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uH, uLen, uDroop; attribute float furLen; varying vec3 vRest; varying vec3 vRestN; varying float vFur;')
+        .replace('#include <common>', '#include <common>\nuniform float uH, uLen, uDroop, uWet; attribute float furLen; varying vec3 vRest; varying vec3 vRestN; varying float vFur;')
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
           vRest = position; vRestN = normal; vFur = furLen;
           transformed += normalize(objectNormal) * uLen * furLen * uH;
-          transformed.y -= uDroop * uLen * furLen * uH * uH;`);
+          transformed.y -= (uDroop + uWet * 0.8) * uLen * furLen * uH * uH; transformed -= normalize(objectNormal) * uLen * furLen * uH * uWet * 0.35;`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform float uH, uDensity, uTip, uRoot, uSheen; varying vec3 vRest; varying vec3 vRestN; varying float vFur;
+          uniform float uH, uDensity, uTip, uRoot, uSheen, uWet; varying vec3 vRest; varying vec3 vRestN; varying float vFur;
           float h31(vec3 p){ p = fract(p * vec3(.1031,.1030,.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }`)
         .replace('#include <alphatest_fragment>', `
           {
@@ -267,11 +268,13 @@ export function addFur(body, { layers = 8, length = 0.035, density = 140, droop 
             vec3 c = floor(q); vec3 f = fract(q) - 0.5;
             float hgt = (0.35 + 0.65 * h31(c)) * min(1.0, vFur * 1.5);
             vec3 t = f - n * dot(f, n);
-            float r = 0.48 * (1.0 - uH * 0.85);
+            float r = 0.48 * (1.0 - uH * (0.85 + uWet * 0.1));
             if (uH > hgt || length(t) > r) discard;
           }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          diffuseColor.rgb *= mix(1.0 - uRoot, 1.0 + uTip, uH);`)
+          diffuseColor.rgb *= mix(1.0 - uRoot, 1.0 + uTip, uH) * (1.0 - uWet * 0.42);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.35, uWet);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           totalEmissiveRadiance += diffuseColor.rgb * uSheen * uH * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);`);
     };
@@ -281,6 +284,7 @@ export function addFur(body, { layers = 8, length = 0.035, density = 140, droop 
     m.renderOrder = i;
     out.push(m);
   }
+  out.wet = wet; body.furWet = wet;
   // the base skin reads as the dense undercoat
   body.mesh.material.color?.setScalar(1 - rootDark * 0.6);
   return out;

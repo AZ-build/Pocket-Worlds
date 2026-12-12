@@ -136,7 +136,7 @@ export class Lemur {
     this.hunger = s.hunger ?? 0.4; this.energy = s.energy ?? 0.8; this.trust = s.trust ?? 0.15;
     this.rig = new Rig(LEMUR_SPEC); this.rig.tailObstacles = nav.obstacles;
     const detail = world.engine?.quality?.detail ?? 1;
-    skinCreature(this.rig, LEMUR_BODY).then((b) => addFur(b, { layers: [0, 7, 11][detail], length: 0.032, density: 165, lengths: { '^(head|jaw)$': 0.45, '2$': 0.4, '^tail': 1.5, '^(neck|chest)$': 1.2 } }));
+    skinCreature(this.rig, LEMUR_BODY).then((b) => { this._fur = addFur(b, { layers: [0, 7, 11][detail], length: 0.032, density: 165, lengths: { '^(head|jaw)$': 0.45, '2$': 0.4, '^tail': 1.5, '^(neck|chest)$': 1.2 } }); });
     this.size = 1.4;
     this.pickRadius = 1.2;
     this.pos = new THREE.Vector3(nav.sun.x - 0.8, nav.floorAt(nav.sun.x - 0.8, nav.sun.z - 1), nav.sun.z - 1);
@@ -363,6 +363,16 @@ export class Lemur {
     if (this.activity !== 'sleep') this.energy = Math.max(0, this.energy - dt / (this.activity === 'swing' || this.activity === 'ball' ? 300 : 1400));
 
     const w = this.world;
+    // fur soaks in the rain (darker, clumped, glossy) unless huddled under the eaves; a shake throws most of it off
+    if (this._fur?.wet) {
+      const rk = w.rain?.k || 0, s0 = this.plan[0];
+      const dry = this.activity === 'shelter' && s0?.type === 'pose' && s0.pose === 'sit';
+      const W = this._fur.wet;
+      if (rk > 0.25 && !dry) W.value = Math.min(1, W.value + dt * rk / 22);
+      else W.value = Math.max(0, W.value - dt / 110);
+      if (s0?.shake) W.value *= Math.exp(-dt * 0.9);
+      if (W.value > 0.35 && Math.random() < dt * 3 * W.value) w.sparks?.spawn(_v.copy(this.pos).add(_v2.set((Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.35, (Math.random() - 0.5) * 0.2)), _v2.set(0, -0.2, 0), { life: 0.45, size: 0.05, color: '#d8ecff', alpha: 0.7, gravity: 6, drag: 0.2 });
+    }
     // a finger held on the glass is the most interesting thing in the world
     if (w.finger.active && w.finger.since > 0.3 && this.activity !== 'follow') {
       if (this.activity === 'sleep') { if (this.plan[0]?.type === 'sleep') this.plan[0].stir = 1; }
