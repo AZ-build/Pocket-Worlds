@@ -1123,6 +1123,10 @@ export class GrottoWorld extends RoomWorld {
       R.k += ((t < R.until ? 1 : 0) - R.k) * Math.min(1, dt * 0.35);
       this.doorMat.uniforms.uRain.value = R.k;
       this.audio?.setRain(R.k * 0.6); // muffled: it's outside
+      if (R.k > 0.3 && Math.random() < dt * 5 * R.k) { // water gathers on the arch and drips just inside the doorway
+        const P = this.places, r = P.doorR, x = (Math.random() * 2 - 1) * r * 0.85, f = this.floorY;
+        this.sparks.spawn(_v.set(P.door.x + x, f + r * 0.6 + Math.sqrt(Math.max(0, r * r - x * x)) - 0.05, -this.D + 1.15), _v2.set(0, -0.2, 0.05), { life: 1.2, size: 0.04, color: '#d8ecff', alpha: 0.8, gravity: 9, drag: 0.1, floor: f + 0.03 });
+      }
     }
     this.fire = Math.max(0.12, this.fire - dt / 300);
     const L = this.lighting;
