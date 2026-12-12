@@ -398,7 +398,25 @@ export class DenWorld extends RoomWorld {
     // shelves on the left wall: books and glowing potions
     const wood = new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 });
     const bookCols = ['#7a2a2a', '#2a4a7a', '#3a6a3a', '#8a6a2a', '#5a2a5a', '#2a2a2a', '#9a4a2a'];
-    const bookMats = bookCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 }));
+    // spine atlas: four designs (raised bands, title label, gilt lines) and a plain cover column, tinted per book
+    const spC = canvas(320, 256), sp = spC.getContext('2d');
+    sp.fillStyle = '#d8d8d8'; sp.fillRect(0, 0, 320, 256);
+    for (let i = 0; i < 6000; i++) { sp.fillStyle = `rgba(0,0,0,${rnd() * 0.08})`; sp.fillRect(rnd() * 320, rnd() * 256, 2, 1); }
+    for (let d = 0; d < 4; d++) {
+      const x0 = d * 64;
+      sp.fillStyle = 'rgba(0,0,0,0.12)'; sp.fillRect(x0, 0, 4, 256); sp.fillRect(x0 + 60, 0, 4, 256);
+      const bands = d === 0 ? [30, 70, 186, 226] : d === 1 ? [20, 236] : d === 2 ? [50, 60, 196, 206] : [40, 120, 200];
+      for (const y of bands) { sp.fillStyle = 'rgba(255,236,170,0.9)'; sp.fillRect(x0 + 6, y, 52, 4); sp.fillStyle = 'rgba(0,0,0,0.3)'; sp.fillRect(x0 + 6, y + 4, 52, 2); }
+      if (d !== 3) { sp.fillStyle = d === 1 ? 'rgba(20,14,10,0.75)' : 'rgba(255,240,200,0.85)'; sp.fillRect(x0 + 14, 96, 36, 60); sp.fillStyle = d === 1 ? 'rgba(240,220,160,0.8)' : 'rgba(40,24,14,0.7)'; for (let k = 0; k < 4; k++) sp.fillRect(x0 + 19, 104 + k * 12, 26 - (k % 2) * 8, 3); }
+    }
+    const spineTex = toTex(spC, { repeat: false });
+    const bookMats = bookCols.map((c) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(1.25), map: spineTex, roughness: 0.7 }));
+    const bookGeo = (w, h, t, design) => {
+      const g = new THREE.BoxGeometry(w, h, t), uv = g.attributes.uv;
+      // only the +x face (the spine, facing into the room) shows a design; the rest use the plain column
+      for (let i = 0; i < uv.count; i++) { if (i < 4) uv.setX(i, design * 0.2 + uv.getX(i) * 0.2); else uv.setXY(i, 0.9, 0.5); }
+      return g;
+    };
     const shelfGroup = new THREE.Group(); const outer = group; group = shelfGroup;
     this.potionMats = [];
     for (const [y, z0, z1] of [[f + 4.2, -2.8, -6.2], [f + 5.9, -3.2, -6.8], [f + 2.4, -8.2, -10.8]]) {
@@ -418,9 +436,10 @@ export class DenWorld extends RoomWorld {
           group.add(b, neck, cork);
           z -= 0.36;
         } else {
-          const th = 0.08 + rnd() * 0.08, bh = 0.4 + rnd() * 0.25;
-          const bk = new THREE.Mesh(new THREE.BoxGeometry(0.42 + rnd() * 0.1, bh, th), bookMats[Math.floor(rnd() * bookCols.length)]);
-          bk.position.set(-W / 2 + 0.36, y + 0.05 + bh / 2, z); bk.rotation.x = rnd() < 0.15 ? 0.25 : 0; bk.castShadow = true;
+          const th = 0.07 + rnd() * 0.1, bh = 0.34 + rnd() * 0.32;
+          const bk = new THREE.Mesh(bookGeo(0.4 + rnd() * 0.12, bh, th, Math.floor(rnd() * 4)), bookMats[Math.floor(rnd() * bookCols.length)]);
+          const lean = rnd() < 0.18 ? 0.18 + rnd() * 0.12 : 0;
+          bk.position.set(-W / 2 + 0.36, y + 0.05 + bh / 2 * Math.cos(lean), z - Math.sin(lean) * bh * 0.5); bk.rotation.x = lean; bk.castShadow = true;
           group.add(bk);
           z -= th + 0.015;
         }
