@@ -461,15 +461,27 @@ export class Dragon {
           s.yawTo = d > 0.3 ? Math.atan2(s.to.x - s.from.x, s.to.z - s.from.z) : this.yaw;
           this.surface = 'air'; this._voice('chirp');
         }
+        // a quick crouch before springing up (anticipation), only when taking off from a surface
+        if (s.from.y < 0.05 && (s.crouch ?? 0) < 0.16) {
+          s.crouch = (s.crouch || 0) + dt;
+          this.rig.setPose(this.poses.crouch || this.poses.pounce); this.rig.flap = 0.3; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 8;
+          break;
+        }
         s.el += dt;
         const k = Math.min(1, s.el / s.dur), e = k * k * (3 - 2 * k);
         this.pos.x = s.from.x + (s.to.x - s.from.x) * e; this.pos.z = s.from.z + (s.to.z - s.from.z) * e;
         const arc = Math.sin(k * P) * (s.short ? 0.7 : 1.2);
-        this.alt = s.from.y + (s.alt - s.from.y) * e + arc;
+        const prevAlt = this.alt;
+        // each downstroke lifts the body a little; strong beats to climb, a glide at the top, a flare to land
+        const beat = (1.3 - 0.6 * Math.sin(k * P)) * (k > 0.8 ? 1.35 : 1);
+        this.alt = s.from.y + (s.alt - s.from.y) * e + arc + Math.sin(this.rig.flapPhase || 0) * 0.03 * (1 - k * k);
+        const climb = THREE.MathUtils.clamp((this.alt - prevAlt) / Math.max(dt, 1e-3) * 0.12, -0.3, 0.35);
+        const flare = k > 0.78 ? (k - 0.78) * 1.6 : 0;
+        const base = k > 0.85 ? this.poses.land : this.poses.fly;
+        this.rig.setPose({ ...base, pitch: (base.pitch || 0) + climb + flare });
         let dy = s.yawTo - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         this.yaw += THREE.MathUtils.clamp(dy, -dt * 5, dt * 5);
-        this.rig.setPose(k > 0.85 ? this.poses.land : this.poses.fly);
-        this.rig.flap = 1; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 15;
+        this.rig.flap = 1; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 15 * beat;
         if (Math.random() < dt * 4) w.audio?.whoosh({ freq: 300, dur: 0.25, gain: 0.04 });
         this._lookIdle();
         if (k >= 1) { done = true; this.alt = s.alt; this.surface = this.alt > 0.05 ? 'perch' : 'floor'; if (this.alt < 0.05) haptic(5); }
