@@ -268,6 +268,18 @@ export class JungleWorld extends RoomWorld {
     d.position.set(P.deck.x, P.deck.y - 0.11, P.deck.z);
     d.castShadow = true;
     group.add(d);
+    // the walking surface: separate boards laid across the round frame, cut to its curve, with small gaps and uneven ends
+    { const boards = [], R = P.deckR - 0.02, bw = 0.2, rr = mulberry32(31);
+      for (let x = -R + bw / 2; x < R; x += bw + 0.018) {
+        const half = Math.sqrt(Math.max(0, R * R - x * x)) - 0.02 + rr() * 0.05;
+        if (half < 0.15) continue;
+        const g = new THREE.BoxGeometry(bw, 0.045, half * 2, 1, 1, 1);
+        const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.18 + rr() * 0 + (x + R) * 0.37 % 1, uv.getY(k) * half * 0.5);
+        g.rotateY((rr() - 0.5) * 0.02); g.translate(x, 0.0225 + (rr() - 0.5) * 0.012, (rr() - 0.5) * 0.04);
+        boards.push(g);
+      }
+      const bm = new THREE.Mesh(mergeGeometries(boards), wood); bm.position.set(P.deck.x, P.deck.y - 0.02, P.deck.z); bm.receiveShadow = true; bm.castShadow = true;
+      group.add(bm); }
     // rim log
     const rim = new THREE.Mesh(new THREE.TorusGeometry(P.deckR, 0.1, 10, 64), pole);
     rim.rotation.x = Math.PI / 2; rim.position.set(P.deck.x, P.deck.y - 0.1, P.deck.z);
