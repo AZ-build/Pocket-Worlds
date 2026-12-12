@@ -86,18 +86,18 @@ export function getRockMaterial() {
         {
           vec3 wn = normalize(vWNormal);
           vec3 bw = pow(abs(wn), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
-          float sc = 0.55;
+          float sc = 0.8;
           vec3 tx = texture2D(uDetail, vWPos.zy * sc).xyz * 2.0 - 1.0;
           vec3 ty = texture2D(uDetail, vWPos.xz * sc).xyz * 2.0 - 1.0;
           vec3 tz = texture2D(uDetail, vWPos.xy * sc).xyz * 2.0 - 1.0;
           vec3 pert = vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z;
           // a second, finer octave: grit and pores up close
-          float sc2 = 2.3;
+          float sc2 = 3.1;
           vec3 fx = texture2D(uDetail, vWPos.zy * sc2 + 0.37).xyz * 2.0 - 1.0;
           vec3 fy = texture2D(uDetail, vWPos.xz * sc2 + 0.71).xyz * 2.0 - 1.0;
           vec3 fz = texture2D(uDetail, vWPos.xy * sc2 + 0.13).xyz * 2.0 - 1.0;
           pert += (vec3(0.0, fx.y, fx.x) * bw.x + vec3(fy.x, 0.0, fy.y) * bw.y + vec3(fz.x, fz.y, 0.0) * bw.z) * 0.55;
-          vec3 nw = normalize(wn + pert * 1.05);
+          vec3 nw = normalize(wn + pert * 1.3);
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
           // cavities: darker where the detail dips; ridges catch a little sheen
           float cav = (tz.z * bw.z + ty.z * bw.y + tx.z * bw.x);
@@ -294,14 +294,18 @@ function branchCoral({ seed, scale, color, depth = 4, spread = 0.55, branches = 
       const r0 = r * (1 - (s / segs) * 0.35), r1 = r * (1 - ((s + 1) / segs) * 0.35);
       const g = new THREE.CylinderGeometry(r1, r0, segL, 9, 2, true);
       g.translate(0, segL / 2, 0);
+      // colour ramps smoothly along each segment (a constant per segment made bamboo-like bands)
+      const tip0 = (depth - lvl + s / segs) / (depth + 1);
+      const tip = (depth - lvl + (s + 1) / segs) / (depth + 1);
+      const gp = g.attributes.position;
+      const tipAttr = new Float32Array(gp.count);
+      for (let k = 0; k < gp.count; k++) tipAttr[k] = THREE.MathUtils.clamp(THREE.MathUtils.lerp(tip0, tip, gp.getY(k) / segL), 0, 1);
       const qq = new THREE.Quaternion().setFromUnitVectors(up, d);
       g.applyQuaternion(qq); g.translate(p.x, p.y, p.z);
-      const tip = (depth - lvl + (s + 1) / segs) / (depth + 1);
-      const tipAttr = new Float32Array(g.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1));
       g.setAttribute('aTip', new THREE.BufferAttribute(tipAttr, 1));
       parts.push(g);
       // joint ball
-      const j = new THREE.SphereGeometry(r1 * 1.02, 9, 6); j.translate(p.x + d.x * segL, p.y + d.y * segL, p.z + d.z * segL);
+      const j = new THREE.SphereGeometry(r1 * 0.995, 9, 6); j.translate(p.x + d.x * segL, p.y + d.y * segL, p.z + d.z * segL);
       j.setAttribute('aTip', new THREE.BufferAttribute(new Float32Array(j.attributes.position.count).fill(THREE.MathUtils.clamp(tip, 0, 1)), 1));
       parts.push(j);
       p.addScaledVector(d, segL);
