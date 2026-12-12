@@ -763,7 +763,7 @@ export class JungleWorld extends RoomWorld {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), fruitMat);
       m.scale.set(1, 1.25, 1); m.position.y = -len - 0.18; m.castShadow = true; piv.add(m);
       group.add(piv);
-      this.hangFruit.push({ piv, ph: rnd() * 6, f: 1.6 / Math.sqrt(len + 0.2) });
+      this.hangFruit.push({ piv, fruit: m, ph: rnd() * 6, f: 1.6 / Math.sqrt(len + 0.2), grow: 1 });
     }
     // a little troop of bonnet mushrooms at the roots: domed caps with a paler rim and gill fringe,
     // fibrous stems; merged into a few draws
@@ -1062,6 +1062,19 @@ export class JungleWorld extends RoomWorld {
       R.wet = Math.max(R.k, (R.wet || 0) - dt / 90);
       if (this.wetMats && Math.abs((R.wetShown ?? -1) - R.wet) > 0.01) { R.wetShown = R.wet; for (const [m, r0] of this.wetMats) { m.roughness = r0 - R.wet * 0.5; } }
       if (R.k > 0.3 && Math.random() < dt * 6 * R.k) { const P = this.places.pool, a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * this.places.poolR * 0.9; this.addRipple(P.x + Math.cos(a) * rr, P.z + Math.sin(a) * rr); }
+    }
+    if (this.hangFruit) { // now and then a ripe one lets go by itself (and slowly grows back)
+      this._ripeT = (this._ripeT ?? 200 + Math.random() * 200) - dt;
+      for (const h of this.hangFruit) if (h.grow < 1) { h.grow = Math.min(1, h.grow + dt / 150); h.fruit.scale.set(h.grow, h.grow * 1.25, h.grow); h.fruit.visible = h.grow > 0.05; }
+      if (this._ripeT < 0 && this.fruits.length < 2) {
+        this._ripeT = 240 + Math.random() * 240;
+        const ripe = this.hangFruit.filter((h) => h.grow >= 1); const h = ripe[Math.floor(Math.random() * ripe.length)];
+        if (h) {
+          h.fruit.getWorldPosition(_v); this.onFeed(_v.x, Math.max(_v.z, -this.D + 1.6));
+          const fr = this.fruits[this.fruits.length - 1]; if (fr) { fr.pos.y = _v.y; fr.mesh.position.copy(fr.pos); }
+          h.grow = 0; h.fruit.visible = false; this.audio?.tap?.(300);
+        }
+      }
     }
     if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
     const L = this.lighting;
