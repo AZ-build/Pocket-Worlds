@@ -201,6 +201,25 @@ export class GlowmoonWorld extends RoomWorld {
         const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.045 + rnd() * 0.03, 8, 6), pearlMat);
         pearl.position.copy(pts[6]); g.add(pearl);
       }
+      // moss fringe spilling over the rim, so the top reads as overgrown rather than a cut edge
+      if (!this._fringeMat) this._fringeMat = new THREE.MeshStandardMaterial({ color: '#1a4a4a', emissive: '#3affd0', emissiveIntensity: 0.22, roughness: 0.9 });
+      for (let k = 0; k < 44; k++) {
+        const a = (k / 44) * Math.PI * 2 + rnd() * 0.25, rx = Math.cos(a) * s * 0.9, rz = Math.sin(a) * s * 0.85 * 0.9;
+        const len = 0.06 + rnd() * rnd() * 0.75, out = 0.08 + rnd() * 0.06;
+        const pts = [new THREE.Vector3(rx * 0.92, 0.125 * s, rz * 0.92), new THREE.Vector3(rx * (1 + out * 0.6), 0.1 * s, rz * (1 + out * 0.6)), new THREE.Vector3(rx * (1 + out), 0.1 * s - len * 0.5, rz * (1 + out)), new THREE.Vector3(rx * (1 + out * 0.8), 0.1 * s - len, rz * (1 + out * 0.8))];
+        const { geo: fg } = vineGeometry(pts, 0.009 + rnd() * 0.012, { segments: 6 });
+        g.add(new THREE.Mesh(fg, this._fringeMat));
+      }
+      // a few glowing toadstools on the cap
+      if (!this._toadMats) this._toadMats = [new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff8ad8').multiplyScalar(1.6), toneMapped: false }), new THREE.MeshStandardMaterial({ color: '#d8d0f0', emissive: '#5a4a8a', roughness: 0.7 })];
+      for (let k = 0; k < 4; k++) {
+        const a = rnd() * 6.3, d = (0.35 + rnd() * 0.3) * s, x = Math.cos(a) * d, zz = Math.sin(a) * d * 0.8;
+        if (Math.hypot(x - 0.3, zz) < 0.5) continue;
+        const hgt = 0.08 + rnd() * 0.1;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, hgt, 5), this._toadMats[1]); stem.position.set(x, 0.12 * s + hgt / 2, zz); g.add(stem);
+        const capG = new THREE.SphereGeometry(0.045 + rnd() * 0.03, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); capG.scale(1, 0.6, 1);
+        const capM = new THREE.Mesh(capG, this._toadMats[0]); capM.position.set(x, 0.12 * s + hgt, zz); g.add(capM);
+      }
       // a tuft-garden of glowing grass on top, leaving the drifters' landing spot clear
       grassField(g, this.sway, {
         count: 46, seed: seed + 60, size: [0.15, 0.32], root: '#0a0620', tip: seed % 2 ? '#7affd8' : '#c08aff', unlit: true,
