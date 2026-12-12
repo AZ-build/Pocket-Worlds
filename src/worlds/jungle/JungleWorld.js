@@ -474,7 +474,9 @@ export class JungleWorld extends RoomWorld {
       const s = 0.22 + ((i * 37) % 10) / 30;
       const m = new THREE.Mesh(rockGeometry(20 + i, { detail: 2 }), i % 3 ? rockMat : wetMat);
       m.position.set(P.pool.x + Math.cos(a) * (pr + 0.1), this.floorAt(P.pool.x + Math.cos(a) * (pr + 0.1), P.pool.z + Math.sin(a) * (pr + 0.1)) + s * 0.3, P.pool.z + Math.sin(a) * (pr + 0.1));
-      m.scale.set(s * 1.4, s, s * 1.2);
+      // stones on the viewer's side are low flat pebbles so the water stays visible over them
+      const front = THREE.MathUtils.smoothstep(Math.sin(a), 0.0, 0.7);
+      m.scale.set(s * 1.4, s * (1 - front * 0.7), s * 1.2); m.position.y -= front * s * 0.22;
       m.castShadow = true; rockG.add(m);
     }
     bakeGroup(rockG);
@@ -484,7 +486,7 @@ export class JungleWorld extends RoomWorld {
     if (!this.waterNormal) { this.waterNormal = normalMapFromHeight(h, n, 2.5); this.waterNormal.repeat.set(2, 2); }
     this.poolMat = new THREE.MeshStandardMaterial({ color: '#5fb7b0', roughness: 0.06, metalness: 0.1, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.86, envMapIntensity: 1.4 });
     const pool = new THREE.Mesh(new THREE.CircleGeometry(pr + 0.05, 40), this.poolMat);
-    pool.rotation.x = -Math.PI / 2; pool.position.set(P.pool.x, f - 0.04, P.pool.z);
+    pool.rotation.x = -Math.PI / 2; pool.position.set(P.pool.x, f + 0.02, P.pool.z);
     pool.receiveShadow = true;
     group.add(pool);
     const bed = new THREE.Mesh(new THREE.CircleGeometry(pr, 30), new THREE.MeshStandardMaterial({ color: '#1f3b35', roughness: 1 }));
@@ -493,7 +495,7 @@ export class JungleWorld extends RoomWorld {
 
     // the falling water: a curved ribbon with streaming foam
     this.fallUniforms = { uTime: { value: 0 }, uLight: { value: 1 }, uTint: { value: new THREE.Color('#e8fbff') } };
-    const top = L.clone(), bottom = new THREE.Vector3(L.x - 0.2, f - 0.05, P.pool.z - 0.55);
+    const top = L.clone(), bottom = new THREE.Vector3(L.x - 0.2, f + 0.02, P.pool.z - 0.55);
     const fallH = top.y - bottom.y;
     const g = new THREE.PlaneGeometry(1, 1, 6, 40);
     const p = g.attributes.position;
@@ -580,7 +582,7 @@ export class JungleWorld extends RoomWorld {
         }`,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }));
-    rip.rotation.x = -Math.PI / 2; rip.position.set(P.pool.x, f - 0.03, P.pool.z); rip.renderOrder = 2;
+    rip.rotation.x = -Math.PI / 2; rip.position.set(P.pool.x, f + 0.03, P.pool.z); rip.renderOrder = 2;
     this._drops = rip.material.uniforms.uDrops.value; this._dropI = 0;
     group.add(rip);
     // soft standing mist at the base, two crossed billows that drift
