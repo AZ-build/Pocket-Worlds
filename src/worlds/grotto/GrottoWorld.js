@@ -1106,6 +1106,21 @@ export class GrottoWorld extends RoomWorld {
   tick(dt, t) {
     this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
+    if (this.pondU) { // a bead of water falls from the roots just before each of the shader's drip rings (same timing and centres)
+      const P = this.places, R = P.pondR, f = this.floorY, h = 4.5, fall = Math.sqrt(2 * h / 9);
+      this._dripPh = this._dripPh || [0, 0];
+      for (let i = 0; i < 2; i++) {
+        const ph = (t + fall) * 0.13 + i * 0.5, prev = this._dripPh[i]; this._dripPh[i] = ph;
+        if (Math.floor(ph) !== Math.floor(prev) && prev > 0) {
+          const cx = Math.sin(i * 2.1 + 0.6) * 0.4, cy = Math.cos(i * 1.7) * 0.3;
+          const x = P.pond.x + cx * R, z = P.pond.z - cy * R * 0.75;
+          this.sparks.spawn(_v.set(x, f + h, z), _v2.set(0, 0, 0), { life: fall + 0.05, size: 0.05, color: '#dff4ff', alpha: 0.9, gravity: 9, drag: 0, floor: f + 0.03 });
+          this._splashAt = this._splashAt || []; this._splashAt.push({ at: t + fall, x, z });
+        }
+      }
+      for (const sp of this._splashAt || []) if (t >= sp.at && !sp.done) { sp.done = true; for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28; this.sparks.spawn(_v.set(sp.x, f + 0.04, sp.z), _v2.set(Math.cos(a) * 0.35, 0.9 + Math.random() * 0.5, Math.sin(a) * 0.35), { life: 0.4, size: 0.03, color: '#dff4ff', alpha: 0.8, gravity: 7, drag: 0.2 }); } }
+      if (this._splashAt?.length > 4) this._splashAt = this._splashAt.filter((sp) => !sp.done);
+    }
     if (this.doorMat) this.doorMat.uniforms.uTime.value = t;
     if (this.doorMat) { // the deer: walk in, maybe stop to graze, walk on (w = 1|2 walking frames, 3 grazing)
       const D = this._deer ??= { next: 30 + Math.random() * 60, x: 0, dir: 1, on: false, graze: 0, grazed: false };
