@@ -193,7 +193,7 @@ export class Dragon {
     const bodyUrl = opts.body === undefined ? DRAGON_BODY : opts.body;
     if (bodyUrl) {
       const mat = opts.skinMaterial ? opts.skinMaterial() : new THREE.MeshPhysicalMaterial({ roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.6, sheen: 0.35, sheenColor: new THREE.Color('#9affe0'), sheenRoughness: 0.5 });
-      skinCreature(this.rig, bodyUrl, mat).then((b) => (opts.coat ? opts.coat(b, detail) : addScales(b, { density: 15, depth: 0.7, crevice: 0.35 })));
+      skinCreature(this.rig, bodyUrl, mat).then((b) => { if (opts.coat) opts.coat(b, detail); else { addScales(b, { density: 15, depth: 0.7, crevice: 0.35 }); this._heat = b?.scaleHeat; } });
     }
     this.pickRadius = 1.0;
     this.pos = nav.cushionR ? new THREE.Vector3(nav.cushion.x + nav.cushionR * 0.85, nav.f, nav.cushion.z + nav.cushionR * 0.55) : new THREE.Vector3(nav.cushion.x + 0.8, nav.f, nav.cushion.z + 0.5);
@@ -409,6 +409,12 @@ export class Dragon {
   update(dt, t) {
     this.t = t;
     const w = this.world, n = this.nav;
+    // inner fire: embers glow between the scales while breathing flame and when basking by the hearth, then cool slowly
+    if (this._heat) {
+      const s0 = this.plan[0];
+      const want = s0?.type === 'breathe' ? 1 : this.activity === 'warm' && s0?.type === 'pose' && s0.pose === 'sit' ? 0.35 * Math.min(1, (w.fire || 0) * 1.3) : 0;
+      const H = this._heat; H.value += (want - H.value) * Math.min(1, dt * (want > H.value ? 1.5 : 0.12));
+    }
     this.hunger = Math.min(1, this.hunger + dt / 900);
     if (this.activity !== 'sleep' && this.activity !== 'nap') this.energy = Math.max(0, this.energy - dt / 1300);
 

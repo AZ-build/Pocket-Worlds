@@ -297,14 +297,16 @@ export function addFur(body, { layers = 8, length = 0.035, density = 140, droop 
 export function addScales(body, { density = 38, depth = 0.9, crevice = 0.45, belly = null } = {}) {
   if (!body) return;
   const mat = body.mesh.material;
+  const heat = { value: 0 }; /* 0..1: embers glowing in the crevices between scales */
+  body.scaleHeat = heat;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uSD = { value: density }; sh.uniforms.uSDepth = { value: depth }; sh.uniforms.uCrev = { value: crevice };
+    sh.uniforms.uSD = { value: density }; sh.uniforms.uSDepth = { value: depth }; sh.uniforms.uCrev = { value: crevice }; sh.uniforms.uHeat = heat;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uSD, uSDepth, uCrev; varying vec3 vRest;
+        uniform float uSD, uSDepth, uCrev, uHeat; varying vec3 vRest;
         vec3 h33(vec3 p){ p = vec3(dot(p,vec3(127.1,311.7,74.7)), dot(p,vec3(269.5,183.3,246.1)), dot(p,vec3(113.5,271.9,124.6))); return fract(sin(p)*43758.5453123); }
         float scaleH(vec3 p){ vec3 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
           for (int z=-1; z<=1; z++) for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) { vec3 g = vec3(x,y,z); vec3 o = h33(i+g); vec3 r = g + o - f; float d = dot(r,r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
@@ -325,7 +327,9 @@ export function addScales(body, { density = 38, depth = 0.9, crevice = 0.45, bel
         roughnessFactor = mix(roughnessFactor + 0.25, roughnessFactor, smoothstep(0.0, 0.6, scaleH(vRest * uSD)));`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float sh_f2 = 1.0 - smoothstep(0.12, 0.45, length(fwidth(vRest * uSD)));
-        diffuseColor.rgb *= mix(1.0 - uCrev * sh_f2, 1.0, smoothstep(0.0, 0.5, scaleH(vRest * uSD)));`);
+        diffuseColor.rgb *= mix(1.0 - uCrev * sh_f2, 1.0, smoothstep(0.0, 0.5, scaleH(vRest * uSD)));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uHeat > 0.001) totalEmissiveRadiance += vec3(1.0, 0.3, 0.05) * uHeat * (0.09 * (0.75 + 0.25 * sin(vRest.y * 18.0 + vRest.x * 11.0)) + 2.0 * (1.0 - smoothstep(0.0, 0.3, sh_h)) * sh_fade);`);
   };
   mat.customProgramCacheKey = () => 'scales';
   mat.needsUpdate = true;
