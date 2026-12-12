@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
-import { plankTextures, stoneTextures, ashlarTextures, canvas, toTex } from '../common/tex.js';
+import { plankTextures, stoneTextures, ashlarTextures, barkTextures, canvas, toTex } from '../common/tex.js';
 import { Motes, buildShafts } from '../common/Particles.js';
 import { flameUniforms, flameMaterial, flameMesh, candle } from '../common/fire.js';
 import { Ambience } from '../common/Ambience.js';
@@ -625,14 +625,24 @@ export class DenWorld extends RoomWorld {
       this.hourglass = { inner, top, bot, stream, run: 0, flip: 0, dur: 75 };
     }
     // a stack of split logs by the wall, end grain showing
-    const endC = canvas(128, 128); {
-      const g = endC.getContext('2d');
-      g.fillStyle = '#b08a5a'; g.beginPath(); g.arc(64, 64, 64, 0, 7); g.fill();
-      for (let i = 1; i < 12; i++) { g.strokeStyle = `rgba(110,70,40,${0.25 + Math.random() * 0.25})`; g.lineWidth = 1.5; g.beginPath(); g.arc(64 + Math.random() * 2, 64, i * 5, 0, 7); g.stroke(); }
-      g.strokeStyle = '#4a2e1a'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke();
+    const endC = canvas(256, 256); {
+      const g = endC.getContext('2d'), er = mulberry32(61);
+      const base = g.createRadialGradient(128, 128, 4, 128, 128, 128); base.addColorStop(0, '#c89a62'); base.addColorStop(0.8, '#b8884e'); base.addColorStop(1, '#8a5e34');
+      g.fillStyle = base; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill();
+      // growth rings: uneven spacing, slightly off-round, darker latewood lines
+      let r = 4; while (r < 112) { r += 3 + er() * 6; g.strokeStyle = `rgba(110,64,30,${0.3 + er() * 0.35})`; g.lineWidth = 1 + er() * 1.6; g.beginPath(); g.ellipse(128 + (er() - 0.5) * 3, 128 + (er() - 0.5) * 3, r, r * (0.96 + er() * 0.06), er(), 0, 7); g.stroke(); }
+      g.fillStyle = '#5a3418'; g.beginPath(); g.arc(128, 128, 4, 0, 7); g.fill();
+      // radial drying checks from the pith
+      g.strokeStyle = 'rgba(40,22,10,0.8)'; for (let i = 0; i < 4; i++) { const a = er() * 7, l = 40 + er() * 60; g.lineWidth = 1.5 + er() * 2; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * l * 0.5 + (er() - 0.5) * 6, 128 + Math.sin(a) * l * 0.5); g.lineTo(128 + Math.cos(a) * l, 128 + Math.sin(a) * l); g.stroke(); }
+      // saw marks
+      g.strokeStyle = 'rgba(255,240,210,0.08)'; g.lineWidth = 1; for (let y = 0; y < 256; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y + 12); g.stroke(); }
+      // bark ring
+      g.strokeStyle = '#3a2414'; g.lineWidth = 16; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.stroke();
+      g.strokeStyle = '#6a4a2e'; g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 113, 0, 7); g.stroke();
     }
     const endMat = new THREE.MeshStandardMaterial({ map: toTex(endC, { repeat: false }), roughness: 0.9 });
-    const barkMat = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.95, map: plankTextures('#6a4a30').map });
+    const bkx = barkTextures(); const bmap = bkx.map.clone(); bmap.needsUpdate = true; bmap.repeat.set(1, 1.5);
+    const barkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#7a5a3e').multiplyScalar(1.5), roughness: 0.95, map: bmap, normalMap: bkx.normal, emissive: '#2a1a10' });
     const logGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.3, 12);
     const lx0 = -W / 2 + 0.55, lz0 = -D + 2.7;
     for (const [row, n] of [[0, 3], [1, 2], [2, 1]]) {
