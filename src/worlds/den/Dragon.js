@@ -311,7 +311,7 @@ export class Dragon {
     } else if (kind === 'drink') {
       this.cool.drink = t + 120 + Math.random() * 80;
       const P = w.places, a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; /* on the near side of the pond, facing in */
-      const spot = new THREE.Vector3(P.pond.x + Math.cos(a) * (P.pondR + 0.5), n.f, P.pond.z - Math.sin(a) * (P.pondR + 0.5) * 0.75);
+      const spot = new THREE.Vector3(P.pond.x + Math.cos(a) * (P.pondR + 0.5), n.f, P.pond.z - Math.sin(a) * (P.pondR + 0.5));
       Pn.push(...this._down(), { type: 'walk', to: spot }, { type: 'face', target: new THREE.Vector3(P.pond.x, n.f, P.pond.z) },
         { type: 'pose', pose: 'crouch', dur: 4 + Math.random() * 3, look: 'none', drink: true }, { type: 'pose', pose: 'sit', dur: 2, look: 'eye' });
     } else if (kind === 'explore') {

@@ -382,7 +382,7 @@ export class GrottoWorld extends RoomWorld {
     const mossMat = new THREE.MeshStandardMaterial({ color: '#4a6a24', roughness: 1, normalMap: soil.normal }), mossG = new THREE.Group();
     for (let i = 0; i < 16; i++) {
       const x = (rnd() - 0.5) * (W - 0.8), z = -1.5 - rnd() * (D - 2.5);
-      const PL = this.places; if (PL && (Math.hypot(x - PL.pond.x, (z - PL.pond.z) / 0.75) < PL.pondR + 0.9 || Math.hypot(x - PL.cup.x, z - PL.cup.z) < 1.6)) continue; // keep the pond and teacup clear
+      const PL = this.places; if (PL && (Math.hypot(x - PL.pond.x, (z - PL.pond.z) / 1.0) < PL.pondR + 0.9 || Math.hypot(x - PL.cup.x, z - PL.cup.z) < 1.6)) continue; // keep the pond and teacup clear
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.5 + rnd() * 0.7, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mossMat);
       m.scale.y = 0.12 + rnd() * 0.08; m.position.set(x, f - 0.02, z); m.userData.noShadow = false;
       mossG.add(m);
@@ -883,7 +883,7 @@ export class GrottoWorld extends RoomWorld {
     // ferns, grass and clover around the edges
     const fo = new Foliage(this.sway, { seed: 61 });
     const detail = this.engine?.quality?.detail ?? 1;
-    const busy = (x, z) => Math.hypot(x - P.pond.x, (z - P.pond.z) / 0.75) < P.pondR + 0.2 || Math.hypot(x - P.cup.x, z - P.cup.z) < 1.4
+    const busy = (x, z) => Math.hypot(x - P.pond.x, (z - P.pond.z) / 1.0) < P.pondR + 0.2 || Math.hypot(x - P.cup.x, z - P.cup.z) < 1.4
       || Math.hypot(x - P.stump.x, z - P.stump.z) < P.stumpR + 0.3 || Math.abs(x - P.door.x) < P.doorR && z < -D + 2.2;
     grassField(group, this.sway, {
       count: [300, 700, 1100][detail], seed: 31, size: [0.18, 0.42], root: '#1c2e12', tip: '#8cb850',
@@ -978,7 +978,7 @@ export class GrottoWorld extends RoomWorld {
     pg.fillStyle = prg; pg.fillRect(0, 0, 256, 256);
     const pondMat = new THREE.MeshPhysicalMaterial({ map: toTex(pc, { repeat: false }), roughness: 0.04, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 });
     const pond = new THREE.Mesh(new THREE.CircleGeometry(P.pondR, 48), pondMat);
-    pond.rotation.x = -Math.PI / 2; pond.scale.y = 0.75; pond.position.set(P.pond.x, f + 0.02, P.pond.z);
+    pond.rotation.x = -Math.PI / 2; pond.scale.y = 1.0; pond.position.set(P.pond.x, f + 0.02, P.pond.z);
     group.add(pond);
     this.pond = pond;
     // a glassy sheen on top: soft reflected light from the doorway, slow ripple rings and the odd water-strider dimple
@@ -1001,7 +1001,7 @@ export class GrottoWorld extends RoomWorld {
           gl_FragColor = vec4(col, 1.);
         }`,
     }));
-    sheen.rotation.x = -Math.PI / 2; sheen.scale.y = 0.75; sheen.position.set(P.pond.x, f + 0.025, P.pond.z); sheen.renderOrder = 2; sheen.userData.noShadow = true;
+    sheen.rotation.x = -Math.PI / 2; sheen.scale.y = 1.0; sheen.position.set(P.pond.x, f + 0.025, P.pond.z); sheen.renderOrder = 2; sheen.userData.noShadow = true;
     group.add(sheen);
     // a ring of mossy stones instead of a smooth torus
     const pondG = new THREE.Group();
@@ -1010,7 +1010,7 @@ export class GrottoWorld extends RoomWorld {
       const a = (i / 18) * Math.PI * 2 + rnd() * 0.15, rr = P.pondR + 0.02 + rnd() * 0.06, sz = 0.11 + rnd() * 0.08;
       const st = new THREE.Mesh(rockGeometry(300 + i, { detail: 1, flat: 0.6 }), stoneMat);
       st.scale.set(sz * 1.4, sz * 0.8, sz); st.rotation.y = a + rnd();
-      st.position.set(P.pond.x + Math.cos(a) * rr, f + sz * 0.25, P.pond.z + Math.sin(a) * rr * 0.75); st.castShadow = true; pondG.add(st);
+      st.position.set(P.pond.x + Math.cos(a) * rr, f + sz * 0.25, P.pond.z + Math.sin(a) * rr * 1.0); st.castShadow = true; pondG.add(st);
     }
     // lily pads: veined, notched, with a lighter rim; a pink water lily with layered petals
     const lc = canvas(128, 128), lg = lc.getContext('2d');
@@ -1147,7 +1147,7 @@ export class GrottoWorld extends RoomWorld {
   /** a ring spreading on the pond where something touched it (Pip lapping) */
   lapRipple(x, z) {
     const P = this.places;
-    if (Math.hypot(x - P.pond.x, (z - P.pond.z) / 0.75) > P.pondR) { x = P.pond.x + (x - P.pond.x) * 0.8; z = P.pond.z + (z - P.pond.z) * 0.8; }
+    if (Math.hypot(x - P.pond.x, (z - P.pond.z) / 1.0) > P.pondR) { x = P.pond.x + (x - P.pond.x) * 0.8; z = P.pond.z + (z - P.pond.z) * 0.8; }
     if (!this._laps) {
       this._laps = [];
       for (let i = 0; i < 4; i++) {
@@ -1163,7 +1163,7 @@ export class GrottoWorld extends RoomWorld {
     for (const L of this._laps || []) {
       if (!L.m.visible) continue;
       L.age += dt; const r = 0.05 + L.age * 0.35;
-      L.m.scale.set(r, 1, r * 0.75); L.m.material.opacity = Math.max(0, 0.5 * (1 - L.age / 1.6));
+      L.m.scale.set(r, 1, r); L.m.material.opacity = Math.max(0, 0.5 * (1 - L.age / 1.6));
       if (L.age > 1.6) L.m.visible = false;
     }
   }
@@ -1183,7 +1183,7 @@ export class GrottoWorld extends RoomWorld {
         const ph = (t + fall) * 0.13 + i * 0.5, prev = this._dripPh[i]; this._dripPh[i] = ph;
         if (Math.floor(ph) !== Math.floor(prev) && prev > 0) {
           const cx = Math.sin(i * 2.1 + 0.6) * 0.4, cy = Math.cos(i * 1.7) * 0.3;
-          const x = P.pond.x + cx * R, z = P.pond.z - cy * R * 0.75;
+          const x = P.pond.x + cx * R, z = P.pond.z - cy * R * 1.0;
           this.sparks.spawn(_v.set(x, f + h, z), _v2.set(0, 0, 0), { life: fall + 0.05, size: 0.05, color: '#dff4ff', alpha: 0.9, gravity: 9, drag: 0, floor: f + 0.03 });
           this._splashAt = this._splashAt || []; this._splashAt.push({ at: t + fall, x, z });
         }
