@@ -18,7 +18,7 @@ export const jungleConfig = {
   fogFar: 7,
   fingerDepth: 3.2,
   env: { top: '#e8ffd8', mid: '#5f8a4a', bottom: '#2b2416', sun: '#fff3d0', sunDir: [-0.4, 1, -0.3], sunPower: 4 },
-  glass: { vignette: 0.42 },
+  glass: { vignette: 0.42, fog: true },
   lighting: [
     { h: 0, ...night },
     { h: 5.3, ...night },

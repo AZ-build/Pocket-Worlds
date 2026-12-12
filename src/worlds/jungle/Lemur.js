@@ -450,6 +450,8 @@ export class Lemur {
           this.rig.target = { ...LEMUR_POSES.glass, headRoll: Math.sin(step.el * 0.7) * 0.25 };
           if (!step.pressed && step.el > 0.8) { step.pressed = true; this._handPrint(); }
           if (step.el > 2 && Math.random() < dt * 0.3) this._handPrint();
+          // breathing on the glass: a little fog patch at his nose with each breath (it's humid in here)
+          if (Math.random() < dt * 0.8) { this.rig.head.getWorldPosition(_v); this.world.glass.fogAt(_v.x, _v.y - 0.08, 0.42, 0.28); }
           this.trust = Math.min(1, this.trust + dt * 0.002);
         }
         if (step.drink && Math.random() < dt * 2.5) {
