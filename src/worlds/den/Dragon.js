@@ -29,8 +29,8 @@ export const DRAGON_POSES = {
   fly: pose({ hipH: 0.5, pitch: 0.18, fS: -0.6, fE: 1.2, bS: 0.7, bK: 0.6, neckPitch: 0.25, headPitch: -0.25, tailLift: 0.05, tailCurl: 0.1, tailDroop: 0.2, wing: 1 }),
   glass: pose({ hipH: 0.48, pitch: 1.3, fSL: -0.35, fSR: -0.5, fE: -0.2, fZ: 0.2, bS: -0.2, bK: 0.35, neckPitch: 0.0, headPitch: -1.1, tailLift: -0.7, tailDroop: 0.9, wing: 0.25 }),
   breathe: pose({ hipH: 0.4, pitch: -0.05, fS: -0.15, fE: 0.2, bS: -0.6, bK: 1.1, neckPitch: 0.15, headPitch: 0.05, jaw: 1, tailLift: 0.3, tailCurl: 0.6, wing: 0.55 }),
-  crouch: pose({ hipH: 0.32, pitch: -0.1, fS: -0.3, fE: 0.5, bS: -0.9, bK: 1.6, neckPitch: 0.1, headPitch: -0.1, tailLift: 0.3, tailCurl: 0.5, wing: 0.2 }),
-  pounce: pose({ hipH: 0.38, pitch: 0.3, fS: -1.1, fE: 0.2, bS: -0.5, bK: 1.0, neckPitch: 0.3, tailLift: 0.4, wing: 0.6 }),
+  crouch: pose({ hipH: 0.32, pitch: -0.1, fS: -0.3, fE: 0.5, bS: -0.9, bK: 1.6, neckPitch: 0.1, headPitch: -0.1, tailLift: 0.25, tailCurl: 0.5, tailDroop: 0.25, wing: 0.2 }),
+  pounce: pose({ hipH: 0.38, pitch: 0.3, fS: -1.1, fE: 0.2, bS: -0.5, bK: 1.0, neckPitch: 0.3, tailLift: 0.3, tailCurl: 0.4, tailDroop: 0.35, wing: 0.6 }),
   eat: pose({ hipH: 0.24, pitch: 0.8, fSL: 0.2, fSR: 0.25, fEL: -1.7, fER: -1.6, bS: -1.35, bK: 2.25, bZ: 0.2, neckPitch: 0.0, headPitch: -0.5, tailLift: -0.5, tailSide: 1.5, tailDroop: 0.7 }),
   land: pose({ hipH: 0.3, pitch: 0.05, fS: -0.2, fE: 0.5, bS: -1.0, bK: 1.8, wing: 0.7, squash: 0.9, tailLift: 0.2 }),
   // idle moments: a long front stretch with the rump in the air, and a big jaw-cracking yawn
