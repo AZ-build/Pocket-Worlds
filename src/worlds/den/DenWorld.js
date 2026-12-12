@@ -161,7 +161,19 @@ export class DenWorld extends RoomWorld {
     win.position.copy(P.window); win.position.z += 0.03;
     const frameMat = new THREE.MeshStandardMaterial({ color: '#3a2618', roughness: 0.8 });
     const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false, curveSegments: 16 }), new THREE.MeshStandardMaterial({ color: '#6a5a4a', roughness: 0.95 }));
-    edge.scale.set(1.18, 1.1, 1); edge.position.copy(P.window); edge.position.z -= 0.2;
+    edge.scale.set(1.18, 1.1, 1); edge.position.copy(P.window); edge.position.z -= 0.24; // front face just behind the glass, so it frames the sky instead of covering it
+    // a dressed-stone surround: voussoirs round the arch and a keystone
+    const vg = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI, r = ww / 2 + 0.12;
+      const b = new THREE.BoxGeometry(i === 4 ? 0.3 : 0.25, 0.28, 0.12);
+      b.rotateZ(a - Math.PI / 2); b.translate(Math.cos(a) * r, wh / 2 - ww / 2 + Math.sin(a) * r, 0.04); vg.push(b);
+    }
+    for (const sx of [-1, 1]) for (let j = 0; j < 3; j++) { const b = new THREE.BoxGeometry(j % 2 ? 0.2 : 0.28, 0.42, 0.11); b.translate(sx * (ww / 2 + 0.12 + (j % 2 ? 0 : 0.04)), -wh / 2 + 0.24 + j * 0.46, 0.035); vg.push(b); }
+    const surround = new THREE.Mesh(mergeGeometries(vg), new THREE.MeshStandardMaterial({ color: '#9a8a76', roughness: 0.92, emissive: '#2a2018' }));
+    surround.position.copy(P.window); surround.castShadow = true;
+    this.detailMats = this.detailMats || []; this.detailMats.push(surround.material);
+    group.add(surround);
     const bars = new THREE.Group();
     for (const x of [-0.25, 0.25]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, wh, 0.05), frameMat); b.position.set(x, 0, 0.06); bars.add(b); }
     for (const y of [-0.5, 0.3]) { const b = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.05, 0.05), frameMat); b.position.set(0, y, 0.06); bars.add(b); }
@@ -712,7 +724,7 @@ export class DenWorld extends RoomWorld {
 
   applyLighting(L) {
     if (this.winLight) this.winLight.intensity = L.winI;
-    if (this.windowMat) this.windowMat.color.copy(L.window).multiplyScalar(0.6 + (L.winI ?? 1) * 0.5); // HDR: a bright sky outside should bloom a little
+    if (this.windowMat) this.windowMat.color.copy(L.window).multiplyScalar(0.4 + (L.winI ?? 1) * 0.3); // HDR: a bright sky outside should bloom a little
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.dust) this.dust.uniforms.uLight.value = 0.4 + (1 - L.night) * 0.6;
     if (this.chandLight) this.chandLight.intensity = L.candles * 3;
