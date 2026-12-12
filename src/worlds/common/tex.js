@@ -80,7 +80,7 @@ export function heartwoodTextures() {
       const c = lo.clone().lerp(mid, THREE.MathUtils.clamp(v * 1.4, 0, 1)).lerp(hi, THREE.MathUtils.clamp((v - 0.55) * 2, 0, 1));
       c.multiplyScalar(0.95 + fib[i] * 0.07);
       const pocket = Math.max(0, g3[i] - 0.6) * 2.5;
-      if (pocket > 0) c.lerp(rot, Math.min(1, pocket * 1.2));
+      if (pocket > 0) c.lerp(rot, Math.min(0.55, pocket * 0.9));
       if (g2[i] > 0.66) c.lerp(moss, Math.min(0.8, (g2[i] - 0.66) * 3));
       return [c.r * 255, c.g * 255, c.b * 255];
     }, 3.5);
