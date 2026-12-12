@@ -687,6 +687,9 @@ export class Dragon {
 
   _lookIdle() {
     if (this.lookUntil > this.t) return;
+    // the den mouse is out: hard not to stare
+    const mo = this.world.mouse;
+    if (mo && (mo.state === 'peek' || mo.state === 'roam') && Math.random() < 0.04) { this.lookAt = mo.M.position; this.lookUntil = this.t + 1.5 + Math.random() * 2.5; return; } // live ref: eyes follow it
     if (Math.random() < 0.004 * (0.5 + this.traits.curiosity)) { this._glance(this.eye, 1.2 + Math.random() * 1.5); return; }
     this.lookAt = null;
   }
