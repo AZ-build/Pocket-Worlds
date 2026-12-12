@@ -268,14 +268,21 @@ export class DenWorld extends RoomWorld {
     const lip = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.15, 0.18, ld + 0.15), new THREE.MeshStandardMaterial({ color: '#6a5a4a', roughness: 0.9 }));
     lip.position.set(P.ledge.x0 + lw / 2, P.ledge.y + 0.02, -D + ld / 2); group.add(lip);
     f = P.ledge.y + 0.1;
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#d8a23a', metalness: 0.85, roughness: 0.38, envMapIntensity: 0.6 });
+    // struck coins: raised rim, a beaded ring and a stamped flame, worn shiny on the high points
+    const cc = canvas(128, 128), cg = cc.getContext('2d');
+    cg.fillStyle = '#9a9a9a'; cg.fillRect(0, 0, 128, 128);
+    cg.strokeStyle = '#ffffff'; cg.lineWidth = 9; cg.beginPath(); cg.arc(64, 64, 58, 0, 7); cg.stroke();
+    cg.fillStyle = '#e0e0e0'; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; cg.beginPath(); cg.arc(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46, 2.2, 0, 7); cg.fill(); }
+    cg.fillStyle = '#ffffff'; cg.beginPath(); cg.moveTo(64, 26); cg.bezierCurveTo(90, 52, 84, 92, 64, 98); cg.bezierCurveTo(44, 92, 40, 60, 58, 46); cg.bezierCurveTo(58, 62, 66, 66, 70, 58); cg.bezierCurveTo(72, 48, 66, 36, 64, 26); cg.fill();
+    const coinBump = toTex(cc, { srgb: false, repeat: false });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#d8a23a', metalness: 0.9, roughness: 0.34, envMapIntensity: 0.7, bumpMap: coinBump, bumpScale: 1.4, roughnessMap: coinBump });
     this.goldMat = goldMat;
     // the mound itself
     const mound = new THREE.Mesh(new THREE.SphereGeometry(P.hoardR, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#a8741a', metalness: 0.8, roughness: 0.5, envMapIntensity: 0.5 }));
     mound.scale.y = 0.45; mound.position.copy(P.hoard); mound.position.y = f;
     group.add(mound);
     // coins scattered over it (instanced)
-    const coinGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.022, 14);
+    const coinGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.022, 18);
     const n = 520;
     const coins = new THREE.InstancedMesh(coinGeo, goldMat, n);
     for (let i = 0; i < n; i++) {
