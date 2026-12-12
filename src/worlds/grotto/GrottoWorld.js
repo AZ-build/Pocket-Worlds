@@ -1046,6 +1046,8 @@ export class GrottoWorld extends RoomWorld {
       /* a soap film is nearly invisible face-on and bright at the rim (fresnel), with swirling colour bands */
       Y.mesh.material.onBeforeCompile = (sh) => {
         sh.uniforms.uBT = this._bubbleT = { value: 0 };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBT;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * (sin(position.y * 9.0 + uBT * 4.1) * sin(position.x * 7.0 - uBT * 3.3) * 0.012 + sin(position.z * 11.0 + uBT * 5.0) * 0.006); /* the film never quite holds still */');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBT;')
           .replace('#include <dithering_fragment>', `#include <dithering_fragment>
           { float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);
