@@ -349,6 +349,29 @@ export class Drifter {
     this.vel.multiplyScalar(Math.exp(-dt * 1.1));
     this.pos.addScaledVector(this.vel, dt);
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, b.minX, b.maxX); this.pos.y = THREE.MathUtils.clamp(this.pos.y, b.minY, b.maxY); this.pos.z = THREE.MathUtils.clamp(this.pos.z, b.minZ, b.maxZ);
+    // solid things: never overlap a friend, an island or the crystal; slide off them instead
+    for (const o of w.creatures) {
+      if (o === this) continue;
+      const d = _v.subVectors(this.pos, o.pos), l = d.length(), min = (this.size + o.size) * 0.85;
+      if (l < min && l > 1e-3) { const k = (min - l) * 0.5 / l; this.pos.addScaledVector(d, k); o.pos.addScaledVector(d, -k); const vn = this.vel.dot(d) / l; if (vn < 0) this.vel.addScaledVector(d, -vn / l); }
+    }
+    for (const isl of w.islands || []) {
+      if (this.activity === 'rest' && this.spot?.island === isl) continue;
+      const c = isl.group.position, R = isl.r * 0.9 + this.size * 0.55;
+      const dx = this.pos.x - c.x, dz = this.pos.z - c.z;
+      // squash vertically: islands are wide and shallow (underside cone ~0.75r deep)
+      const cy = c.y - isl.r * 0.25, dy = (this.pos.y - cy) * 1.7, l = Math.hypot(dx, dy, dz);
+      if (l < R && l > 1e-3) { const k = (R - l) / l; this.pos.x += dx * k; this.pos.y += dy * k / 1.7; this.pos.z += dz * k; const vn = (this.vel.x * dx + this.vel.y * dy + this.vel.z * dz) / l; if (vn < 0) { this.vel.x -= vn * dx / l; this.vel.y -= vn * dy / l; this.vel.z -= vn * dz / l; } }
+    }
+    if (this.activity !== 'rest') for (const bp of w.bulbPerchList || []) {
+      // lantern bulbs (the perch point sits just above each bulb)
+      const d = _v.set(this.pos.x - bp.x, this.pos.y - (bp.y - 0.3), this.pos.z - bp.z), min = 0.35 + this.size * 0.55, l = d.length();
+      if (l < min && l > 1e-3) this.pos.addScaledVector(d, (min - l) / l);
+    }
+    if (w.crystal) {
+      const d = _v.subVectors(this.pos, w.crystal.position), min = 1.0 + this.size * 0.5, l = d.length();
+      if (l < min && l > 1e-3) this.pos.addScaledVector(d, (min - l) / l);
+    }
 
     // pose: bell points along motion, but leans upright when slow; turns its face to what it looks at
     const sp = this.vel.length();

@@ -195,7 +195,7 @@ export class GlowmoonWorld extends RoomWorld {
       });
       g.position.set(fx * W, y, z);
       group.add(g);
-      const isl = { group: g, base: y, ph: rnd() * 6, top: 0.15 * s };
+      const isl = { group: g, base: y, ph: rnd() * 6, top: 0.15 * s, r: s };
       this.islands.push(isl);
       this.restSpots.push({ pos: new THREE.Vector3(fx * W + 0.3, y + isl.top, z), island: isl });
     }
