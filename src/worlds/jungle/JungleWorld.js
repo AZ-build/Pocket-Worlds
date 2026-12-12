@@ -377,6 +377,10 @@ export class JungleWorld extends RoomWorld {
     const capT = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.1, 8), darkWood); capT.position.y = 0.2;
     const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.05, 8), darkWood); capB.position.y = -0.17;
     lant.add(glassL, capT, capB);
+    // a paper lantern: split-bamboo ribs over the glowing shade and a little tassel under it
+    for (let k = 0; k < 6; k++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(0.133, 0.006, 3, 14, Math.PI), darkWood); rib.rotation.set(0, (k / 6) * Math.PI, Math.PI / 2); rib.scale.set(1.25, 1, 1); lant.add(rib); }
+    for (const y of [-0.1, 0.1]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.006, 3, 18), darkWood); band.rotation.x = Math.PI / 2; band.position.y = y; lant.add(band); }
+    const tas = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.12, 6), new THREE.MeshStandardMaterial({ color: '#c0402a', roughness: 0.8 })); tas.rotation.x = Math.PI; tas.position.y = -0.27; lant.add(tas);
     lant.position.copy(this.lanternPos);
     group.add(lant);
     group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(this.lanternPos.clone().add(new THREE.Vector3(0, 0.22, 0)), this.lanternPos.clone().add(new THREE.Vector3(0.25, 0.75, -0.2))), 2, 0.012, 4), ropeMat));
