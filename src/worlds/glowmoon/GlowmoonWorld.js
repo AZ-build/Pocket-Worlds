@@ -512,6 +512,18 @@ export class GlowmoonWorld extends RoomWorld {
         return { x, y: f, z };
       },
     }));
+    // a ring of brighter glow can roll out through the grass from the crystal (when it hums, and now and then on its own)
+    this.waveU = { uWave: { value: new THREE.Vector4(0, 0, 99, 0) } };
+    for (const g of this.glowGrass) {
+      const m = g.material, prev = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, r) => {
+        prev(sh, r); sh.uniforms.uWave = this.waveU.uWave;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <project_vertex>', 'vGW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; uniform vec4 uWave;')
+          .replace('#include <opaque_fragment>', 'float wr = uWave.z * 3.2; float wv = smoothstep(0.9, 0.0, abs(length(vGW.xz - uWave.xy) - wr)) * uWave.w;\noutgoingLight *= 1.0 + wv * 2.2;\n#include <opaque_fragment>');
+      };
+      m.customProgramCacheKey = () => 'swayAwave';
+    }
     const fo = new Foliage(this.sway, { seed: 51, emissive: '#7a6aff' });
     for (let i = 0; i < 80; i++) {
       const x = (rnd() - 0.5) * (W - 0.4), z = -0.6 - rnd() * (D - 1.2);
@@ -807,6 +819,9 @@ export class GlowmoonWorld extends RoomWorld {
     }
     // crystal hums; rings orbit
     this.crystalHum = Math.max(0, this.crystalHum - dt * 0.8);
+    if (this.waveU) { const W = this.waveU.uWave.value, age = t - (this._waveT0 ?? -99);
+      W.z = age; W.w = age < 4 ? (1 - age / 4) * (0.5 + (this.lighting?.glow ?? 1) * 0.5) : 0;
+      if (t > (this._waveNext ??= t + 40 + Math.random() * 40)) { this._waveNext = t + 50 + Math.random() * 60; this._wave(t); this.crystalHum = Math.max(this.crystalHum, 0.5); } }
     if (this.crystal) {
       this.crystal.rotation.y = t * 0.3;
       this.crystal.position.y = this.floorY + 2.2 + Math.sin(t * 0.8) * 0.08;
@@ -858,9 +873,12 @@ export class GlowmoonWorld extends RoomWorld {
     this.audio?.voice({ base: 1400, slide: 1.4, dur: 0.1, gain: 0.025, type: 'sine' });
   }
 
+  _wave(t) { const c = this.crystal.position; this.waveU?.uWave.value.set(c.x, c.z, 0, 1); this._waveT0 = t; }
+
   /* ------------------------------------------------------------ crystal arcs */
   zap() {
     this.crystalHum = 1;
+    this._wave(this.time);
     haptic(14);
     this.audio?.whoosh({ freq: 2400, dur: 0.4, gain: 0.08, type: 'highpass' });
     const from = this.crystal.position.clone().add(_v.set(0, 1.2, 0));
