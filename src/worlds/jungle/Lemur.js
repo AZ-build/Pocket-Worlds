@@ -220,7 +220,9 @@ export class Lemur {
     if (cd('glass')) opts.push(['glass', 0.25 + T.curiosity * 0.4 + this.trust * 0.5]);
     if (cd('swing') && this.energy > 0.35 && this.night < 0.5) opts.push(['swing', 0.25 + T.playfulness * 0.6]);
     if (cd('ball') && this.night < 0.6) opts.push(['ball', 0.2 + T.playfulness * 0.55]);
-    if (cd('sun') && this.night < 0.15) opts.push(['sunbathe', 0.35]);
+    const raining = (w.rainU?.uniforms ?? w.rainU)?.uI?.value > 0.4;
+    if (raining && cd('shelter')) opts.push(['shelter', 4]);
+    if (cd('sun') && this.night < 0.15 && !raining) opts.push(['sunbathe', 0.35]);
     if (cd('lookout')) opts.push(['lookout', 0.45]);
     if (cd('drink')) opts.push(['drink', 0.25]);
     opts.push(['explore', 0.6], ['groom', 0.3]);
@@ -261,6 +263,11 @@ export class Lemur {
     } else if (kind === 'ball') {
       this.cool.ball = t + 50;
       P.push(...this.route('floor', this._ballApproach()), { type: 'kick', n: 2 + Math.floor(Math.random() * 3) });
+    } else if (kind === 'shelter') {
+      // rain: dash up to the deck and huddle under the hut's thatch eaves until it passes
+      this.cool.shelter = t + 30;
+      const h = n.hut, spot = new THREE.Vector3(h.x + 0.15, n.deck.y, h.z + 1.05);
+      P.push(...this.route('deck', spot), { type: 'face', yaw: 0 }, { type: 'pose', pose: 'sit', dur: 25 + Math.random() * 15, look: 'around' });
     } else if (kind === 'sunbathe') {
       this.cool.sun = t + 90;
       const s = n.sun.clone(); s.y = n.floorAt(s.x, s.z);

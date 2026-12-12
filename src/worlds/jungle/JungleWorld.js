@@ -132,6 +132,7 @@ export class JungleWorld extends RoomWorld {
       rope: this.rope,
       pool: P.pool, poolR: P.poolR,
       sun: P.sun, nest: P.nest,
+      hut: P.hut,
       deckSpots: [
         new THREE.Vector3(P.deck.x - 0.6, P.deck.y, P.deck.z + 1.25),
         new THREE.Vector3(P.deck.x + 0.55, P.deck.y, P.deck.z + 1.25),
