@@ -451,10 +451,10 @@ export class GrottoWorld extends RoomWorld {
     // different depths behind the opening, so tilting the phone slides them past each other
     const L = forestLayers();
     this.doorMat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
+      uniforms: { uSky: { value: L[0] }, uFar: { value: L[1] }, uMid: { value: L[2] }, uNear: { value: L[3] }, uColor: { value: new THREE.Color('#ffffff') }, uTime: { value: 0 }, uRain: { value: 0 }, uSize: { value: new THREE.Vector2(2 * r, r * 1.6) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uSky, uFar, uMid, uNear; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime; varying vec2 vUv; varying vec3 vW;
+        uniform sampler2D uSky, uFar, uMid, uNear; uniform vec3 uColor; uniform vec2 uSize; uniform float uTime, uRain; varying vec2 vUv; varying vec3 vW;
         // canopies (upper part of a layer) sway in the breeze; amp scales with how near the layer is
         vec4 layer(sampler2D t, float d, vec3 dir, float amp){
           vec2 uv = (vUv - 0.5) * 0.78 + 0.5 + (dir.xy / max(0.05, -dir.z)) * d / uSize * 0.78;
@@ -480,6 +480,13 @@ export class GrottoWorld extends RoomWorld {
           vec4 m = layer(uMid, 4.0, dir, 0.0035); col = mix(col, m.rgb, m.a);
           col = mix(col, vec3(0.62, 0.56, 0.22), leaves(vUv) * 0.85);
           vec4 n = layer(uNear, 1.2, dir, 0.004); col = mix(col, n.rgb, n.a);
+          if (uRain > 0.01) { // a soft shower outside: greyer light and fine slanting streaks
+            col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.85, 0.9, 0.95), uRain * 0.45);
+            vec2 g = vec2((vUv.x + vUv.y * 0.12) * 70.0, vUv.y * 3.0 + uTime * 1.6); vec2 id = floor(g);
+            float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+            float st = r < 0.4 ? smoothstep(0.08, 0.0, abs(fract(g.x) - 0.5)) * smoothstep(0.0, 0.7, fract(g.y)) : 0.0;
+            col += vec3(0.8, 0.88, 0.95) * st * 0.35 * uRain;
+          }
           gl_FragColor = vec4(col * uColor, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1011,6 +1018,12 @@ export class GrottoWorld extends RoomWorld {
   tick(dt, t) {
     if (this.pondU) this.pondU.uTime.value = t;
     if (this.doorMat) this.doorMat.uniforms.uTime.value = t;
+    if (this.doorMat) { // now and then a shower passes outside the doorway
+      const R = (this._rain ||= { next: 120 + Math.random() * 120, until: 0, k: 0 });
+      if (t > R.next && t > R.until) { R.until = t + 40 + Math.random() * 20; R.next = R.until + 180 + Math.random() * 240; }
+      R.k += ((t < R.until ? 1 : 0) - R.k) * Math.min(1, dt * 0.35);
+      this.doorMat.uniforms.uRain.value = R.k;
+    }
     this.fire = Math.max(0.12, this.fire - dt / 300);
     const L = this.lighting;
     const shimmer = 0.92 + Math.sin(t * 2.3) * 0.05 + Math.sin(t * 5.7) * 0.03;
