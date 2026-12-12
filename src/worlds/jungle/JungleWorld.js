@@ -17,6 +17,7 @@ import { grassField, leafLitter } from '../common/groundcover.js';
 import { Flutterers, FallingLeaves } from '../common/Flutter.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _fq = new THREE.Quaternion(), _fm = new THREE.Matrix4(), _fs = new THREE.Vector3();
 
 const _moonTint = new THREE.Color('#7fa4e0');
 let _fruitTex = null;
@@ -92,6 +93,7 @@ export class JungleWorld extends RoomWorld {
     this._buildRain(group, W, H, D);
     this._buildGlowShrooms(group);
     this._buildFrog(group);
+    this._buildFlock(group);
 
     // light shafts slanting through the canopy toward the sun spot
     this.shafts = buildShafts(6, { from: new THREE.Vector3(-0.15 * W, H / 2, -7), spread: new THREE.Vector3(W * 0.6, 0, 6), length: H * 1.25, width: 1.5, color: '#fff3cf', seed: 4 });
@@ -880,6 +882,51 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _buildFlock(group) {
+    // now and then a small flock crosses the far canopy: parrots by day, bats by night (instanced, 2 draws)
+    const N = 7, eye = this.engine.view.eyeDistance, z = -this.D - 9;
+    const wing = new THREE.PlaneGeometry(0.62, 0.22); wing.translate(0.31, 0, 0); wing.rotateX(-Math.PI / 2);
+    const body = new THREE.SphereGeometry(0.1, 8, 6); body.scale(0.8, 0.7, 2.4);
+    this.flockMat = new THREE.MeshBasicMaterial({ color: '#2c3a2c', side: THREE.DoubleSide, fog: false });
+    const wings = new THREE.InstancedMesh(wing, this.flockMat, N * 2), bodies = new THREE.InstancedMesh(body, this.flockMat, N);
+    for (const m of [wings, bodies]) { m.frustumCulled = false; m.renderOrder = -8.5; m.userData.noShadow = true; m.count = 0; group.add(m); }
+    this.flock = { wings, bodies, N, z, halfW: this.W / 2 * (eye - z) / eye * 1.1, yAt: this.floorY * (eye - z) / eye, next: 20 + Math.random() * 30, run: null };
+  }
+
+  _updateFlock(dt, t) {
+    const F = this.flock; if (!F) return;
+    const night = this.lighting?.night || 0;
+    if (!F.run) {
+      F.next -= dt;
+      if (F.next < 0 && (this.rain?.k || 0) < 0.2) {
+        const n = 3 + Math.floor(Math.random() * (F.N - 2)), dir = Math.random() < 0.5 ? 1 : -1, bats = night > 0.5;
+        const H = this.H * (this.engine.view.eyeDistance - F.z) / this.engine.view.eyeDistance;
+        F.run = { n, dir, bats, x: -dir * F.halfW, y: F.yAt + H * (0.4 + Math.random() * 0.12), sp: bats ? 3.2 : 2.6, birds: Array.from({ length: n }, (_, i) => ({ dx: -Math.ceil(i / 2) * 0.9, dz: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, dy: (Math.random() - 0.5) * 0.4, ph: Math.random() * 6 })) };
+        this.flockMat.color.set(bats ? '#0c1014' : '#2c3a2c');
+      }
+      F.wings.count = F.bodies.count = 0;
+      return;
+    }
+    const R = F.run; R.x += R.dir * R.sp * dt;
+    if (Math.abs(R.x) > F.halfW + 4) { F.run = null; F.next = 35 + Math.random() * 50; return; }
+    const yaw = R.dir > 0 ? Math.PI / 2 - 0.75 : -Math.PI / 2 + 0.75; // a three-quarter view reads as wings, not edge-on strokes
+    R.birds.forEach((b, i) => {
+      const flapF = R.bats ? 13 : 9, glide = R.bats ? 1 : (Math.sin(t * 0.7 + b.ph) > 0.4 ? 0.25 : 1);
+      const flap = Math.sin(t * flapF + b.ph) * 0.7 * glide;
+      const wob = R.bats ? Math.sin(t * 3 + b.ph * 2) * 0.35 : Math.sin(t * 1.3 + b.ph) * 0.12;
+      _v.set(R.x + R.dir * b.dx, R.y + b.dy + wob + Math.sin(t * flapF + b.ph + 1.5) * 0.04, F.z + b.dz);
+      _fq.setFromEuler(new THREE.Euler(0, yaw, 0));
+      _fm.compose(_v, _fq, _fs.set(1.4, 1.4, 1.4)); F.bodies.setMatrixAt(i, _fm);
+      for (let k = 0; k < 2; k++) {
+        const sgn = k ? -1 : 1;
+        _fq.setFromEuler(new THREE.Euler(0, yaw, sgn * flap, 'YXZ'));
+        _fm.compose(_v, _fq, _fs.set(sgn * 1.4, 1.4, 1.4)); F.wings.setMatrixAt(i * 2 + k, _fm);
+      }
+    });
+    F.bodies.count = R.n; F.wings.count = R.n * 2;
+    F.bodies.instanceMatrix.needsUpdate = F.wings.instanceMatrix.needsUpdate = true;
+  }
+
   _buildFrog(group) {
     // a little tree frog on the pool's front stones: throat pumping, croaks at night and in the rain, plops into the water if Mango comes close
     const P = this.places, f = this.floorY;
@@ -998,6 +1045,7 @@ export class JungleWorld extends RoomWorld {
 
   tick(dt, t) {
     this._updateFrog(dt, t);
+    this._updateFlock(dt, t);
     if (this.rainU) { // passing showers: fade in, rain ~40 s, fade out; pool gets rain rings
       const R = this.rain; this.rainU.uTime.value = t;
       if (t > R.next && t > R.until) { R.until = t + 35 + Math.random() * 20; R.next = R.until + 150 + Math.random() * 200; }
