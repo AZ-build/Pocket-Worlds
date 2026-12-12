@@ -654,11 +654,15 @@ export class GrottoWorld extends RoomWorld {
     top.rotation.x = -Math.PI / 2; top.position.set(P.stump.x, f + P.stumpH + 0.01, P.stump.z);
     group.add(top);
     // moss lip and a little ladder of shelf fungus up the side
-    const mossG = new THREE.Group(), mossM = new THREE.MeshStandardMaterial({ color: '#5a8a2a', roughness: 1, bumpMap: rtex, bumpScale: 3 });
+    // cushion moss: speckled tones in the colour, a fine bump, and lumpy shapes rather than smooth domes
+    if (!this._cushionMoss) { const mc = canvas(128, 128), mx = mc.getContext('2d'); mx.fillStyle = '#4a7424'; mx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 2600; i++) { const v = Math.random(); mx.fillStyle = v < 0.4 ? '#6a9a30' : v < 0.7 ? '#38581a' : v < 0.95 ? '#82b040' : '#c8d880'; mx.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+      this._cushionMoss = toTex(mc); this._cushionMoss.repeat.set(2, 2); }
+    const mossG = new THREE.Group(), mossM = new THREE.MeshStandardMaterial({ color: '#c8d8b0', map: this._cushionMoss, roughness: 1, bumpMap: this._cushionMoss, bumpScale: 4 });
     for (let k = 0; k < 16; k++) {
       if (k % 5 === 2) continue; // gaps where the bare wood shows
       const a = k / 16 * Math.PI * 2 + Math.random() * 0.2, sz = 0.13 + Math.random() * 0.1;
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), mossM);
+      const blob = new THREE.Mesh(rockGeometry(70 + k, { lumpy: 0.3, detail: 2 }), mossM);
       blob.scale.set(sz * 1.8, sz * 0.7, sz * 1.2); blob.rotation.y = -a;
       blob.position.set(P.stump.x + Math.cos(a) * P.stumpR * 1.02, f + P.stumpH - 0.02, P.stump.z + Math.sin(a) * P.stumpR * 1.02);
       mossG.add(blob);
