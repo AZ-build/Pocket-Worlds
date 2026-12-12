@@ -694,11 +694,18 @@ export class JungleWorld extends RoomWorld {
 
     // fruit hanging in the canopy (decor) + mushrooms by the tree
     const fruitMat = new THREE.MeshPhysicalMaterial({ map: fruitTexture(), roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.35, sheen: 0.3 });
+    // each fruit hangs from the branch on a thin stalk and swings gently in the breeze
+    const stalkMat = new THREE.MeshStandardMaterial({ color: '#5a6a2a', roughness: 0.8 });
+    this.hangFruit = [];
     for (let i = 0; i < 5; i++) {
       const pt = this.branchCurve.getPointAt(0.2 + i * 0.15);
+      const piv = new THREE.Group(); piv.position.set(pt.x + (rnd() - 0.5) * 0.3, pt.y - 0.05, pt.z + (rnd() - 0.5) * 0.3);
+      const len = 0.25 + rnd() * 0.25;
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, len, 5), stalkMat); stalk.position.y = -len / 2; piv.add(stalk);
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), fruitMat);
-      m.scale.set(1, 1.25, 1); m.position.set(pt.x + (rnd() - 0.5) * 0.3, pt.y - 0.45, pt.z + (rnd() - 0.5) * 0.3);
-      m.castShadow = true; group.add(m);
+      m.scale.set(1, 1.25, 1); m.position.y = -len - 0.18; m.castShadow = true; piv.add(m);
+      group.add(piv);
+      this.hangFruit.push({ piv, ph: rnd() * 6, f: 1.6 / Math.sqrt(len + 0.2) });
     }
     // a little troop of bonnet mushrooms at the roots: domed caps with a paler rim and gill fringe,
     // fibrous stems; merged into a few draws
@@ -803,6 +810,7 @@ export class JungleWorld extends RoomWorld {
 
   /* ================================================================ frame */
   tick(dt, t) {
+    if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
     const L = this.lighting;
     if (this.motes) { this.motes.update(t); this.flies.update(t); }
     this.butterflies?.update(dt, t); this.leavesFalling?.update(dt, t, 0.15 + this.sway.uGust.value * 0.3);
