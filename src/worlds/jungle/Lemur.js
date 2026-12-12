@@ -35,6 +35,9 @@ export const LEMUR_POSES = {
   sleep: pose({ hipH: 0.22, pitch: -0.08, fS: -1.1, fE: 2.3, bS: -1.25, bK: 2.55, tailLift: -0.2, tailSide: 2.6, tailCurl: 0.2, tailDroop: 0.3, headPitch: -0.45, headYaw: 0.9, neckPitch: -0.35, eyesOpen: 0, squash: 0.92 }),
   // the pose the smooth body is modelled in: tail straight so its rings never touch
   bind: pose({ hipH: 0.6, pitch: -0.04, fS: 0.12, fE: -0.15, bS: -0.28, bK: 0.55, tailLift: 0.25, tailCurl: 0, tailDroop: 0, headPitch: 0.05 }),
+  // idle moments: a long front stretch with the rump up, and a big yawn sitting back on the haunches
+  stretch: pose({ hipH: 0.56, pitch: -0.38, fS: -1.1, fE: 0.1, bS: -0.12, bK: 0.32, tailLift: 1.45, tailCurl: 1.1, tailDroop: 0.05, neckPitch: -0.1, headPitch: 0.2, ears: -0.15 }),
+  yawn: pose({ hipH: 0.2, pitch: 1.1, fS: 0.9, fE: -0.2, bS: -1.45, bK: 2.25, bZ: 0.15, tailLift: -0.4, tailCurl: 0.2, tailSide: 1.2, tailDroop: 0.6, headPitch: -0.35, neckPitch: -0.2, jaw: 1.0, eyesOpen: 0.1, ears: -0.25, squash: 1.04 }),
   land: pose({ hipH: 0.32, pitch: 0.1, fS: -0.3, fE: 0.6, bS: -1.0, bK: 1.8, tailLift: 1.0, tailCurl: 1.0, squash: 0.9 }),
 };
 
@@ -235,7 +238,12 @@ export class Lemur {
     if (kind === 'explore') {
       const onDeck = Math.random() < 0.3;
       const to = onDeck ? n.deckSpots[Math.floor(Math.random() * n.deckSpots.length)].clone() : this.randomFloorPoint();
-      P.push(...this.route(onDeck ? 'deck' : 'floor', to), { type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.5 ? 'eye' : 'around' });
+      P.push(...this.route(onDeck ? 'deck' : 'floor', to));
+      // now and then a stretch on arrival or a yawn before settling, so idle time isn't just sitting
+      const r = Math.random();
+      if (r < 0.16) P.push({ type: 'pose', pose: 'stretch', dur: 2.2, look: 'none' }, { type: 'pose', pose: 'stand', dur: 0.5 });
+      P.push({ type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.5 ? 'eye' : 'around' });
+      if (r > 0.84 || (r > 0.7 && this.energy < 0.4)) P.push({ type: 'pose', pose: 'yawn', dur: 1.7, look: 'none' }, { type: 'pose', pose: 'sit', dur: 1.5 });
     } else if (kind === 'lookout') {
       this.cool.lookout = t + 40;
       const s = n.deckSpots[Math.floor(Math.random() * 2)].clone();
