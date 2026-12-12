@@ -262,6 +262,7 @@ export class Dragon {
     if (cd('yarn')) opts.push(['yarn', 0.25 + T.playfulness * 0.5]);
     if (cd('warm')) opts.push(['warm', 0.45]);
     if (cd('hoard')) opts.push(['admire', 0.3 + T.greed * 0.3]);
+    if (w.snowU && cd('snowwatch') && this.night < 0.8) opts.push(['snowwatch', 0.3 + T.curiosity * 0.3]); // Cinder: watch the snow from the beam under the window
     if (w._rain?.k > 0.5 && w.places?.door && cd('rainwatch')) opts.push(['rainwatch', 3]); // Pip: watch a shower from the doorway
     opts.push(['explore', 0.55]);
     const scored = opts.map(([k, s]) => [k, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]);
@@ -295,6 +296,10 @@ export class Dragon {
       this.cool.glass = t + 55 + Math.random() * 50;
       const x = THREE.MathUtils.clamp(this.eye.x * 0.3 + (Math.random() - 0.5) * 2, n.bounds.minX + 0.3, n.bounds.maxX - 0.3);
       Pn.push(...this._down(), { type: 'walk', to: new THREE.Vector3(x, n.f, -1.0) }, { type: 'face', yaw: 0 }, { type: 'pose', pose: 'glass', dur: 7 + Math.random() * 5 + this.trust * 5, look: 'eye', glass: true });
+    } else if (kind === 'snowwatch') {
+      this.cool.snowwatch = t + 120 + Math.random() * 60;
+      const b = n.beam[n.beam.length - 1], win = w.places.window;
+      Pn.push({ type: 'pose', pose: 'crouch', dur: 0.5 }, { type: 'fly', to: new THREE.Vector3(b.x, n.f, b.z), alt: b.y - n.f }, { type: 'face', target: new THREE.Vector3(win.x, n.f, win.z) }, { type: 'pose', pose: 'sit', dur: 12 + Math.random() * 10, look: 'none' }, { type: 'face', yaw: 0 }, { type: 'pose', pose: 'sit', dur: 3, look: 'eye' });
     } else if (kind === 'perch') {
       this.cool.perch = t + 70 + Math.random() * 60;
       const b = n.beam[Math.floor(Math.random() * n.beam.length)];
