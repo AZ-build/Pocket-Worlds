@@ -680,14 +680,39 @@ export class GrottoWorld extends RoomWorld {
     // a curled root post with a glass jar hanging from it, full of moonlight
     const bark = barkTextures();
     const post = [new THREE.Vector3(P.lantern.x - 0.35, f - 0.1, P.lantern.z), new THREE.Vector3(P.lantern.x - 0.4, f + 1.2, P.lantern.z), new THREE.Vector3(P.lantern.x - 0.3, f + 2.3, P.lantern.z), new THREE.Vector3(P.lantern.x + 0.05, f + 2.55, P.lantern.z), new THREE.Vector3(P.lantern.x + 0.15, f + 2.35, P.lantern.z)];
-    const pm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(post), 30, 0.08, 8), new THREE.MeshStandardMaterial({ map: bark.map, color: '#8a7460', roughness: 0.9 }));
+    const pm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(post), 30, 0.08, 8), new THREE.MeshStandardMaterial({ map: bark.map, color: new THREE.Color('#8a7460').multiplyScalar(2.2), roughness: 0.9, emissive: '#4a3a2c' }));
     pm.castShadow = true; group.add(pm);
+    this.detailMats?.push(pm.material);
+    // a few ivy leaves curling up the post
+    const ivyMat = new THREE.MeshStandardMaterial({ color: '#6a9a48', roughness: 0.6, side: THREE.DoubleSide, emissive: '#2a4a1c' });
+    const leafG = new THREE.CircleGeometry(0.1, 6); leafG.scale(0.8, 1, 1); leafG.translate(0, 0.06, 0);
+    const curve = new THREE.CatmullRomCurve3(post);
+    const ivy = new THREE.InstancedMesh(leafG, ivyMat, 14);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < 14; i++) {
+      const u = 0.05 + i * 0.045, pt = curve.getPointAt(u), a = i * 2.4;
+      pt.x += Math.cos(a) * 0.09; pt.z += Math.sin(a) * 0.09;
+      e.set(-0.4 + Math.random() * 0.5, -a + Math.PI / 2, (Math.random() - 0.5) * 0.8); q.setFromEuler(e);
+      m4.compose(pt, q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + Math.random() * 0.5));
+      ivy.setMatrixAt(i, m4);
+    }
+    group.add(ivy);
     const L = new THREE.Group();
     L.position.set(P.lantern.x, P.lantern.y, P.lantern.z);
     const string = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.55, 4), new THREE.MeshBasicMaterial({ color: '#3a3020' }));
     string.position.y = 0.65; L.add(string);
     const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.6, 20, 1, true), new THREE.MeshPhysicalMaterial({ color: '#d8f0ff', roughness: 0.05, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
     L.add(jar);
+    // soft inner glow on the glass and a little wire cage around it
+    this.jarGlowMat = new THREE.MeshBasicMaterial({ color: '#a8c8ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.BackSide });
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.205, 0.56, 20, 1, true), this.jarGlowMat);
+    L.add(glow);
+    const wireMat = new THREE.MeshStandardMaterial({ color: '#6a5030', metalness: 0.7, roughness: 0.45 });
+    const wires = [];
+    for (const y of [-0.15, 0.12]) { const r = new THREE.TorusGeometry(0.235, 0.008, 4, 28); r.rotateX(Math.PI / 2); r.translate(0, y, 0); wires.push(r); }
+    for (let i = 0; i < 4; i++) { const b = new THREE.CylinderGeometry(0.007, 0.007, 0.62, 4); const a = i * Math.PI / 2 + 0.4; b.translate(Math.cos(a) * 0.236, 0, Math.sin(a) * 0.236); wires.push(b); }
+    const bail = new THREE.TorusGeometry(0.17, 0.009, 4, 20, Math.PI); bail.translate(0, 0.37, 0); wires.push(bail);
+    L.add(new THREE.Mesh(mergeGeometries(wires), wireMat));
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.08, 20), new THREE.MeshStandardMaterial({ color: '#8a6a3a', metalness: 0.6, roughness: 0.4 }));
     lid.position.y = 0.33; L.add(lid);
     const bottom = lid.clone(); bottom.position.y = -0.31; L.add(bottom);
@@ -870,6 +895,7 @@ export class GrottoWorld extends RoomWorld {
     const charge = this.fire;
     this.moonMat.color.setRGB(0.85, 0.92, 1).multiplyScalar(0.6 + charge * 2.4 * shimmer);
     this.moonOrb.scale.setScalar(0.7 + charge * 0.4 + Math.sin(t * 3) * 0.03);
+    this.jarGlowMat.opacity = 0.12 + charge * 0.3 * shimmer;
     this.lanternLight.intensity = (1.2 + L.night * 3.5) * charge * shimmer;
     this.lanternGroup.rotation.z = Math.sin(t * 0.7) * 0.04;
     if (charge > 0.3 && Math.random() < dt * 3 * charge) this.sparks.spawn(_v.copy(this.firePos).add(_v2.set((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3)), _v2.set(0, 0.15, 0), { life: 1.2, size: 0.05, color: '#d8e8ff', alpha: 1, drag: 0.5 });
