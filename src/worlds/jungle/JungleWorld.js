@@ -533,7 +533,7 @@ export class JungleWorld extends RoomWorld {
     const n = 128;
     const h = fbmField(n, { octaves: 4, base: 4, seed: 7 });
     if (!this.waterNormal) { this.waterNormal = normalMapFromHeight(h, n, 2.5); this.waterNormal.repeat.set(2, 2); }
-    this.poolMat = new THREE.MeshStandardMaterial({ color: '#5fb7b0', roughness: 0.06, metalness: 0.1, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.86, envMapIntensity: 1.4 });
+    this.poolMat = new THREE.MeshStandardMaterial({ color: '#5fb7b0', roughness: 0.22, metalness: 0.05, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.86, envMapIntensity: 0.9 });
     { // depth: deep teal-dark in the middle, light shallow edge where the stones show through
       const c = new THREE.Vector3(P.pool.x, 0, P.pool.z);
       this.poolMat.onBeforeCompile = (sh) => {
