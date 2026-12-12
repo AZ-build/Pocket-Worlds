@@ -13,6 +13,7 @@ import { Flutterers, headVisit, watchNearby } from '../common/Flutter.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+const _c = new THREE.Color();
 
 /** a little round-brilliant cut: flat table, faceted crown and a pointed pavilion (flat-shaded so each facet glints) */
 const _gemGeos = new Map();
@@ -183,6 +184,25 @@ export class DenWorld extends RoomWorld {
       this.owlS = { y0: this.owl.position.y, next: 40 + Math.random() * 60, on: 0, stay: 0, blink: 0, look: 0 };
     }
     // soft snow drifting past outside: three layers of flakes at different sizes and speeds, a gentle sideways wander
+    // slow clouds drifting past the window (lit like the sky by day, dark shapes across the stars at night)
+    this.cloudU = { uTime: { value: 0 }, uCol: { value: new THREE.Color('#ffffff') }, uA: { value: 0.7 } };
+    const clouds = new THREE.Mesh(wg, new THREE.ShaderMaterial({
+      uniforms: this.cloudU, transparent: true, depthWrite: false, fog: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime, uA; uniform vec3 uCol; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+          return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float v = 0., a = 0.5; for (int i = 0; i < 4; i++) { v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
+        void main(){
+          vec2 p = vec2(vUv.x * 0.58, vUv.y) * 3.0 + vec2(uTime * 0.03, 0.);
+          float c = fbm(p + fbm(p * 0.7 + uTime * 0.01));
+          float a = smoothstep(0.5, 0.75, c) * smoothstep(0.1, 0.45, vUv.y);
+          float shade = 0.5 + 0.5 * smoothstep(0.5, 0.9, fbm(p * 1.3 + vec2(0.0, 0.2)));
+          gl_FragColor = vec4(uCol * shade, a * uA);
+        }`,
+    }));
+    clouds.position.copy(P.window); clouds.position.z += 0.035; clouds.renderOrder = 1; clouds.userData.noShadow = true; group.add(clouds);
     this.snowU = { uTime: { value: 0 }, uI: { value: 1 } };
     const snow = new THREE.Mesh(wg, new THREE.ShaderMaterial({
       uniforms: this.snowU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
@@ -987,6 +1007,7 @@ export class DenWorld extends RoomWorld {
       if (this.moths.group.visible) watchNearby(this.moths.list, this.dragon, dt);
     }
     if (this.snowU) this.snowU.uTime.value = t;
+    if (this.cloudU) this.cloudU.uTime.value = t;
     if (this.owl) {
       const O = this.owlS, night = this.lighting?.night ?? 0;
       if (O.stay <= 0 && t > O.next && night > 0.5) { O.stay = 25 + Math.random() * 35; this.owl.visible = true; O.hoot = 3; }
@@ -1057,6 +1078,7 @@ export class DenWorld extends RoomWorld {
   applyLighting(L) {
     if (this.winLight) this.winLight.intensity = L.winI;
     if (this.snowU) this.snowU.uI.value = 0.5 + (L.winI ?? 1) * 0.5;
+    if (this.cloudU) { const nt = L.night ?? 0; this.cloudU.uCol.value.copy(L.window).multiplyScalar(0.4 + (L.winI ?? 1) * 0.3).lerp(_c.set('#3a4766'), nt); this.cloudU.uA.value = 0.8; }
     if (this.windowMat) this.windowMat.color.copy(L.window).multiplyScalar(0.4 + (L.winI ?? 1) * 0.3); // HDR: a bright sky outside should bloom a little
     if (this.shafts) this.shafts.userData.uniforms.uI.value = L.shafts * 0.25;
     if (this.dust) this.dust.uniforms.uLight.value = 0.4 + (1 - L.night) * 0.6;
