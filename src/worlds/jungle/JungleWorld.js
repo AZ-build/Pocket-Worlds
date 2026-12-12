@@ -1092,7 +1092,14 @@ export class JungleWorld extends RoomWorld {
       }
     }
     this.shroomStemMat = new THREE.MeshStandardMaterial({ color: '#d8e0c8', roughness: 0.7, emissive: '#3affb0', emissiveIntensity: 0 });
-    this.shroomCapMat = new THREE.MeshStandardMaterial({ color: '#b8d8b0', roughness: 0.5, emissive: '#5affd0', emissiveIntensity: 0, side: THREE.DoubleSide });
+    const capTex = (() => { /* crown darker and greener, pale rim, a scatter of tiny freckles (sphere uv: canvas top half = upper hemisphere) */
+      const c = canvas(64, 128), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64), r = mulberry32(9);
+      gr.addColorStop(0, '#6f9a74'); gr.addColorStop(0.55, '#b9dcb4'); gr.addColorStop(0.9, '#eef6e4'); gr.addColorStop(1, '#f6fbef');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f6fbef'; g.fillRect(0, 64, 64, 64);
+      for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(250,255,240,${0.5 + r() * 0.4})`; const y = r() * 40; g.beginPath(); g.arc(r() * 64, y, 0.6 + r() * 1.3, 0, 7); g.fill(); }
+      return toTex(c, { repeat: false });
+    })();
+    this.shroomCapMat = new THREE.MeshStandardMaterial({ map: capTex, emissiveMap: capTex, color: '#d8f0d0', roughness: 0.45, emissive: '#5affd0', emissiveIntensity: 0, side: THREE.DoubleSide });
     const sm = new THREE.Mesh(mergeGeometries(stems), this.shroomStemMat), cm = new THREE.Mesh(mergeGeometries(caps), this.shroomCapMat);
     sm.castShadow = cm.castShadow = false; sm.receiveShadow = cm.receiveShadow = true;
     group.add(sm, cm);
