@@ -694,7 +694,9 @@ export class GrottoWorld extends RoomWorld {
       return new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.16, 14), this.thimbleMat);
     }
     // marble
-    return new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 10), new THREE.MeshPhysicalMaterial({ color: TREASURE_COLS[i % TREASURE_COLS.length], roughness: 0.05, transmission: 0, clearcoat: 1, emissive: TREASURE_COLS[i % TREASURE_COLS.length], emissiveIntensity: 0.15 }));
+    this._marbleMats = this._marbleMats || {};
+    const ci = i % TREASURE_COLS.length;
+    return new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 10), this._marbleMats[ci] || (this._marbleMats[ci] = new THREE.MeshPhysicalMaterial({ color: TREASURE_COLS[ci], roughness: 0.05, transmission: 0, clearcoat: 1, emissive: TREASURE_COLS[ci], emissiveIntensity: 0.15 })));
   }
 
   _rebuildPile() {
@@ -714,6 +716,7 @@ export class GrottoWorld extends RoomWorld {
       m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       this.pileGroup.add(m);
     }
+    bakeGroup(this.pileGroup); // ~70 little meshes down to one per material
   }
 
   _buildLantern(group, P, f) {
