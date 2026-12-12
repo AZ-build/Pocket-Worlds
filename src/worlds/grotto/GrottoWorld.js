@@ -704,20 +704,62 @@ export class GrottoWorld extends RoomWorld {
       r.scale.setScalar(0.1 + rnd() * 0.18); r.position.set((rnd() - 0.5) * (W - 1), f, -1.5 - rnd() * (D - 3)); r.castShadow = true;
       group.add(r);
     }
-    // the teacup bed
-    const china = new THREE.MeshPhysicalMaterial({ color: '#f4f0ea', roughness: 0.2, clearcoat: 1, side: THREE.DoubleSide });
+    // the teacup bed: painted porcelain with a gilt rim, and a knitted blanket
+    const cupTex = (() => {
+      const c = canvas(512, 256), g = c.getContext('2d'), r = mulberry32(919);
+      const m = canvas(512, 256), mg = m.getContext('2d');
+      g.fillStyle = '#fbf8f2'; g.fillRect(0, 0, 512, 256);
+      mg.fillStyle = 'rgb(0,60,0)'; mg.fillRect(0, 0, 512, 256); // G = roughness, B = metalness
+      // canvas y runs top-down, lathe v runs from the foot (bottom of texture) up to the rim (top)
+      g.fillStyle = '#d8b060'; g.fillRect(0, 0, 512, 9); mg.fillStyle = 'rgb(0,70,255)'; mg.fillRect(0, 0, 512, 9);
+      g.fillStyle = '#3a6ab8'; g.fillRect(0, 26, 512, 5);
+      // sprigs: a curling stem, little leaves, a five-petal flower
+      for (let i = 0; i < 14; i++) {
+        const x = (i / 14) * 512 + r() * 20, y = 70 + r() * 110, s = 0.8 + r() * 0.5;
+        g.strokeStyle = '#5a8a6a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 18 * s, y + 20 * s); g.quadraticCurveTo(x - 4 * s, y + 4 * s, x, y); g.stroke();
+        g.fillStyle = '#6a9a7a'; for (const [lx, ly, a] of [[-12, 14, -0.6], [-6, 8, 0.8]]) { g.save(); g.translate(x + lx * s, y + ly * s); g.rotate(a); g.beginPath(); g.ellipse(0, 0, 5 * s, 2.2 * s, 0, 0, 7); g.fill(); g.restore(); }
+        const col = ['#3a6ab8', '#c86a8a', '#3a6ab8'][i % 3];
+        g.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.beginPath(); g.ellipse(x + Math.cos(a) * 4.5 * s, y + Math.sin(a) * 4.5 * s, 3.6 * s, 2.4 * s, a, 0, 7); g.fill(); }
+        g.fillStyle = '#e8c060'; g.beginPath(); g.arc(x, y, 1.8 * s, 0, 7); g.fill();
+        for (let d = 0; d < 5; d++) { g.fillStyle = col; g.beginPath(); g.arc(x + (r() - 0.5) * 40, y + (r() - 0.5) * 34, 1 + r() * 1.2, 0, 7); g.fill(); }
+      }
+      g.fillStyle = '#d8b060'; g.fillRect(0, 246, 512, 10); mg.fillStyle = 'rgb(0,70,255)'; mg.fillRect(0, 246, 512, 10);
+      const map = toTex(c), rm = toTex(m, { srgb: false });
+      return { map, rm };
+    })();
+    const china = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: cupTex.map, roughnessMap: cupTex.rm, metalnessMap: cupTex.rm, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
+    const plain = new THREE.MeshPhysicalMaterial({ color: '#f8f4ee', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 });
     const cp = [];
     for (let i = 0; i <= 14; i++) { const u = i / 14; cp.push(new THREE.Vector2(0.45 + Math.pow(u, 0.7) * 0.5, u * 0.62)); }
-    const cup = new THREE.Mesh(new THREE.LatheGeometry(cp, 36), china);
+    const cup = new THREE.Mesh(new THREE.LatheGeometry(cp, 48), china);
     cup.position.copy(P.cup); cup.position.y = f + 0.06; cup.castShadow = true;
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.025, 6, 40), new THREE.MeshStandardMaterial({ color: '#4a7ac8', roughness: 0.3 }));
-    band.rotation.x = Math.PI / 2; band.position.set(P.cup.x, f + 0.58, P.cup.z);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20, Math.PI * 1.3), china);
+    // the rim rolls over slightly, catching a gilt highlight
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.018, 6, 48), new THREE.MeshStandardMaterial({ color: '#e0b860', metalness: 1, roughness: 0.3 }));
+    band.rotation.x = Math.PI / 2; band.position.set(P.cup.x, f + 0.68, P.cup.z);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20, Math.PI * 1.3), plain);
     handle.position.set(P.cup.x - 0.98, f + 0.38, P.cup.z); handle.rotation.z = Math.PI * 0.35;
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.1, 0.08, 40), china);
-    saucer.position.set(P.cup.x, f + 0.04, P.cup.z);
-    const blanket = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d8889a', roughness: 1 }));
-    blanket.scale.y = 0.25; blanket.position.set(P.cup.x, f + 0.18, P.cup.z);
+    // saucer: a foot ring, a shallow well and a raised rim
+    const sp = [[0, 0.02], [0.95, 0.0], [1.0, 0.0], [1.02, 0.03], [0.9, 0.05], [0.9, 0.06], [1.15, 0.085], [1.32, 0.13], [1.34, 0.15], [1.3, 0.15], [1.12, 0.1], [0.88, 0.075], [0, 0.07]].map(([x, y]) => new THREE.Vector2(x, y));
+    const saucer = new THREE.Mesh(new THREE.LatheGeometry(sp, 48), plain);
+    saucer.position.set(P.cup.x, f, P.cup.z); saucer.receiveShadow = true;
+    const sRim = new THREE.Mesh(new THREE.TorusGeometry(1.31, 0.012, 4, 56), band.material);
+    sRim.rotation.x = Math.PI / 2; sRim.position.set(P.cup.x, f + 0.152, P.cup.z);
+    const knit = (() => {
+      const c = canvas(128, 128), g = c.getContext('2d');
+      g.fillStyle = '#8a4a5a'; g.fillRect(0, 0, 128, 128);
+      // columns of V stitches
+      for (let y = -8; y < 136; y += 8) for (let x = 0; x < 128; x += 16) {
+        for (const sd of [-1, 1]) {
+          const gr = g.createLinearGradient(x + 8, y, x + 8 + sd * 7, y + 6);
+          gr.addColorStop(0, '#f0b8c4'); gr.addColorStop(1, '#c87888');
+          g.fillStyle = gr; g.beginPath(); g.ellipse(x + 8 + sd * 3.6, y + 5, 3.4, 5.6, -sd * 0.55, 0, 7); g.fill();
+        }
+      }
+      const t = toTex(c); t.repeat.set(10, 3); return t;
+    })();
+    const blanket = new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', map: knit, bumpMap: knit, bumpScale: 2, roughness: 1 }));
+    blanket.scale.y = 0.32; blanket.position.set(P.cup.x, f + 0.16, P.cup.z);
+    group.add(sRim);
     group.add(cup, band, handle, saucer, blanket);
     // the pond: a dark mirror with lily pads
     const pondMat = new THREE.MeshPhysicalMaterial({ color: '#1a3a3a', roughness: 0.05, metalness: 0.2, clearcoat: 1, envMapIntensity: 1.2 });
