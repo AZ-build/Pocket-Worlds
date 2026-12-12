@@ -9,6 +9,7 @@ import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Dragon } from './Dragon.js';
 import { bakeGroup } from '../common/bake.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 
@@ -17,8 +18,9 @@ const _gemGeos = new Map();
 function gemGeometry(r) {
   const key = Math.round(r * 100);
   if (_gemGeos.has(key)) return _gemGeos.get(key);
-  const pts = [new THREE.Vector2(0, -r * 0.95), new THREE.Vector2(r, 0), new THREE.Vector2(r * 0.98, r * 0.08), new THREE.Vector2(r * 0.62, r * 0.42), new THREE.Vector2(0, r * 0.42)];
-  const g = new THREE.LatheGeometry(pts, 8).toNonIndexed();
+  // culet, two pavilion steps, girdle band, bezel, star facets, table: reads as a real cut up close
+  const pts = [new THREE.Vector2(0, -r * 0.95), new THREE.Vector2(r * 0.55, -r * 0.5), new THREE.Vector2(r, -r * 0.02), new THREE.Vector2(r, r * 0.06), new THREE.Vector2(r * 0.82, r * 0.24), new THREE.Vector2(r * 0.58, r * 0.4), new THREE.Vector2(r * 0.3, r * 0.44), new THREE.Vector2(0, r * 0.44)];
+  const g = new THREE.LatheGeometry(pts, 10).toNonIndexed();
   g.computeVertexNormals();
   _gemGeos.set(key, g);
   return g;
@@ -345,7 +347,7 @@ export class DenWorld extends RoomWorld {
     }
     // gems, a goblet and a little crown
     const gemCols = ['#ff3a6a', '#3ad0ff', '#6aff8a', '#c46aff', '#ffe04a'];
-    this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.28, clearcoat: 1, flatShading: true, ior: 2.4, specularIntensity: 1, sheen: 0.4, sheenColor: new THREE.Color(c) }));
+    this.gemMats = gemCols.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.06, metalness: 0, transmission: 0, emissive: c, emissiveIntensity: 0.28, clearcoat: 0.3, flatShading: true, ior: 2.4, specularIntensity: 0.7, sheen: 0.4, sheenColor: new THREE.Color(c) }));
     for (let i = 0; i < 12; i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * P.hoardR * 0.9;
       const hy = Math.sqrt(Math.max(0, 1 - (r / P.hoardR) ** 2)) * P.hoardR * 0.45;
@@ -353,13 +355,26 @@ export class DenWorld extends RoomWorld {
       gem.position.set(P.hoard.x + Math.cos(a) * r, f + hy + 0.06, P.hoard.z + Math.sin(a) * r); gem.rotation.set(rnd(), rnd(), rnd());
       group.add(gem);
     }
+    // a turned goblet: knopped stem, flared foot, rolled rim, a gem set in the bowl
+    const gobPts = [[0, 0], [0.12, 0], [0.13, 0.015], [0.1, 0.03], [0.035, 0.06], [0.028, 0.14], [0.05, 0.17], [0.028, 0.2], [0.03, 0.24], [0.1, 0.28], [0.15, 0.36], [0.165, 0.5], [0.175, 0.51], [0.168, 0.52], [0.155, 0.5], [0.14, 0.37], [0.0, 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
     const goblet = new THREE.Group();
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.25, 16, 1, true), goldMat); cup.position.y = 0.38;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8), goldMat); stem.position.y = 0.15;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.04, 16), goldMat); base.position.y = 0.02;
-    goblet.add(cup, stem, base); goblet.position.set(P.hoard.x + 0.7, f + 0.45, P.hoard.z + 0.4); goblet.rotation.z = 0.3;
+    const gob = new THREE.Mesh(new THREE.LatheGeometry(gobPts, 28), goldMat); gob.castShadow = true;
+    const set = new THREE.Mesh(gemGeometry(0.05), this.gemMats[0]); set.position.set(0, 0.4, 0.15); set.rotation.x = Math.PI / 2;
+    goblet.add(gob, set); goblet.position.set(P.hoard.x + 0.7, f + 0.42, P.hoard.z + 0.4); goblet.rotation.z = 0.3;
     group.add(goblet);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 10, 1, true), goldMat);
+    // crown: a band with a beaded edge and eight points, each tipped with a pearl, gems round the band
+    const crownGeos = [];
+    { const band = new THREE.CylinderGeometry(0.2, 0.19, 0.1, 24, 1, true); crownGeos.push(band);
+      for (const y of [-0.05, 0.05]) { const t = new THREE.TorusGeometry(0.2 - (y < 0 ? 0.01 : 0), 0.012, 5, 32); t.rotateX(Math.PI / 2); t.translate(0, y, 0); crownGeos.push(t); }
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const c = new THREE.ConeGeometry(0.045, 0.14, 4); c.translate(Math.cos(a) * 0.2, 0.12, Math.sin(a) * 0.2); crownGeos.push(c); }
+    }
+    const crown = new THREE.Group();
+    const cm = new THREE.Mesh(mergeGeometries(crownGeos.map((g) => g.index ? g.toNonIndexed() : g)), goldMat.clone()); cm.castShadow = true; crown.add(cm);
+    const pearlMat = new THREE.MeshPhysicalMaterial({ color: '#f4ece0', roughness: 0.25, sheen: 1, sheenColor: new THREE.Color('#ffd8f0') });
+    const pearls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 10, 8), pearlMat, 8);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; _v.set(Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2); _q.identity(); _s.setScalar(1); pearls.setMatrixAt(i, _m.compose(_v, _q, _s)); }
+    crown.add(pearls);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; const g = new THREE.Mesh(gemGeometry(0.035), this.gemMats[(i + 1) % this.gemMats.length]); g.position.set(Math.cos(a) * 0.205, 0, Math.sin(a) * 0.205); g.lookAt(Math.cos(a) * 2, 0, Math.sin(a) * 2); g.rotateX(Math.PI / 2); crown.add(g); }
     crown.position.set(P.hoard.x - 0.5, f + 0.62, P.hoard.z - 0.2); crown.rotation.set(0.4, 0, 0.2);
     group.add(crown);
     // collected treasure gets piled on top
