@@ -3,7 +3,7 @@ import { RoomWorld } from '../common/RoomWorld.js';
 import { rockGeometry, vineGeometry, Foliage } from '../common/plants.js';
 import { stoneTextures, canvas, toTex, soilSectionCanvas } from '../common/tex.js';
 import { swayMaterial } from '../common/sway.js';
-import { Motes } from '../common/Particles.js';
+import { Motes, buildShafts } from '../common/Particles.js';
 import { Ambience } from '../common/Ambience.js';
 import { mulberry32, fbmField } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
@@ -72,6 +72,10 @@ export class GlowmoonWorld extends RoomWorld {
     this._buildPool(group, f, rnd);
     this._buildCrab(group, f);
     this._buildLeaper(group, f);
+    // faint moonbeams slanting down from the big moon through the cave mouth
+    this.moonShafts = buildShafts(3, { from: new THREE.Vector3(0.12 * W, H * 0.3, -D + 1.0), spread: new THREE.Vector3(1.4, 0, 0.4), length: 14, width: 1.3, color: '#b8c8ff', seed: 21 });
+    this.moonShafts.children.forEach((m, i) => { m.rotation.set(-0.75, 0.15 * (i - 1), 0.32 + (i - 1) * 0.06, 'YXZ'); m.renderOrder = 6; });
+    group.add(this.moonShafts);
     this._buildIslands(group, W, H, D, f, rnd);
     this._buildPlants(group, W, H, D, f, rnd);
     this._buildCrystal(group, W, D, f);
@@ -819,6 +823,7 @@ export class GlowmoonWorld extends RoomWorld {
     }
     // crystal hums; rings orbit
     this.crystalHum = Math.max(0, this.crystalHum - dt * 0.8);
+    if (this.moonShafts) { const U = this.moonShafts.userData.uniforms; U.uTime.value = t; U.uI.value = 0.12 + (this.lighting?.glow ?? 1) * 0.08; }
     if (this.waveU) { const W = this.waveU.uWave.value, age = t - (this._waveT0 ?? -99);
       W.z = age; W.w = age < 4 ? (1 - age / 4) * (0.5 + (this.lighting?.glow ?? 1) * 0.5) : 0;
       if (t > (this._waveNext ??= t + 40 + Math.random() * 40)) { this._waveNext = t + 50 + Math.random() * 60; this._wave(t); this.crystalHum = Math.max(this.crystalHum, 0.5); } }
