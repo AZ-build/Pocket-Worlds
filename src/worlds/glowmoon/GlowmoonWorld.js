@@ -502,7 +502,7 @@ export class GlowmoonWorld extends RoomWorld {
     // bioluminescent grass: dark roots, glowing tips, in drifts of cyan and violet
     const detail = this.engine?.quality?.detail ?? 1;
     this.glowGrass = [['#0a0620', '#3ae8ff', 41], ['#0a0620', '#a07aff', 42]].map(([root, tip, seed]) => grassField(group, this.sway, {
-      count: [90, 220, 340][detail], seed, size: [0.16, 0.38], root, tip, unlit: true, hueVar: 0.06, lightVar: 0.3,
+      count: [90, 220, 340][detail], seed, size: [0.3, 0.62], root, tip, unlit: true, hueVar: 0.06, lightVar: 0.3,
       place: (r) => {
         const x = (r() - 0.5) * (W - 0.4), z = -0.5 - r() * (D - 1.0);
         const drift = Math.sin(x * 0.9 + z * 0.35 + seed) * Math.cos(z * 0.5 - x * 0.3);
