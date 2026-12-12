@@ -89,6 +89,7 @@ export class JungleWorld extends RoomWorld {
     this._buildPlants(group, P, W, H, D, rnd);
     this._buildRope(group);
     this._buildBall(group, P);
+    this._buildRain(group, W, H, D);
 
     // light shafts slanting through the canopy toward the sun spot
     this.shafts = buildShafts(6, { from: new THREE.Vector3(-0.15 * W, H / 2, -7), spread: new THREE.Vector3(W * 0.6, 0, 6), length: H * 1.25, width: 1.5, color: '#fff3cf', seed: 4 });
@@ -849,7 +850,42 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _buildRain(group, W, H, D) {
+    // a passing tropical shower every few minutes: slanting streaks in two depth sheets, rings on the pool
+    this.rainU = { uTime: { value: 0 }, uI: { value: 0 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.rainU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime, uI; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float streaks(vec2 uv, float cols, float sp, float len){
+          uv.x += uv.y * 0.08; vec2 g = vec2(uv.x * cols, uv.y * cols * 0.12 + uTime * sp);
+          vec2 id = floor(g), f = fract(g); float r = h(id);
+          if (r > 0.35) return 0.0;
+          float x = abs(f.x - 0.5 - (h(id + 1.7) - 0.5) * 0.6);
+          return smoothstep(0.06, 0.0, x) * smoothstep(0.0, len, f.y) * smoothstep(1.0, 1.0 - len * 0.2, f.y); }
+        void main(){
+          if (uI < 0.01) discard;
+          float a = streaks(vUv, 90.0, 2.6, 0.7) * 0.6 + streaks(vUv + 0.31, 55.0, 2.0, 0.8);
+          gl_FragColor = vec4(vec3(0.75, 0.85, 0.9) * a * 0.32 * uI, 1.0);
+        }`,
+    });
+    for (const z of [-2.5, -7.5]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.1, H * 1.1), mat);
+      m.position.set(0, 0, z); m.userData.noShadow = true; m.renderOrder = 5; m.frustumCulled = false;
+      group.add(m);
+    }
+    this.rain = { next: 90 + Math.random() * 120, until: 0, k: 0 };
+  }
+
   tick(dt, t) {
+    if (this.rainU) { // passing showers: fade in, rain ~40 s, fade out; pool gets rain rings
+      const R = this.rain; this.rainU.uTime.value = t;
+      if (t > R.next && t > R.until) { R.until = t + 35 + Math.random() * 20; R.next = R.until + 150 + Math.random() * 200; }
+      const want = t < R.until ? 1 : 0; R.k += (want - R.k) * Math.min(1, dt * 0.4);
+      this.rainU.uI.value = R.k;
+      if (R.k > 0.3 && Math.random() < dt * 6 * R.k) { const P = this.places.pool, a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * this.places.poolR * 0.9; this.addRipple(P.x + Math.cos(a) * rr, P.z + Math.sin(a) * rr); }
+    }
     if (this.hangFruit) { const gust = 1 + (this.sway?.uGust.value || 0); for (const h of this.hangFruit) { h.piv.rotation.z = Math.sin(t * h.f + h.ph) * 0.06 * gust; h.piv.rotation.x = Math.sin(t * h.f * 0.8 + h.ph * 1.3) * 0.04 * gust; } }
     const L = this.lighting;
     if (this.motes) { this.motes.update(t); this.flies.update(t); }
