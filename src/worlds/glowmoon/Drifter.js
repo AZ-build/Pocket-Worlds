@@ -424,6 +424,12 @@ export class Drifter {
       const d = _v.set(this.pos.x - bp.x, this.pos.y - (bp.y - 0.3), this.pos.z - bp.z), min = 0.35 + this.size * 0.55, l = d.length();
       if (l < min && l > 1e-3) this.pos.addScaledVector(d, (min - l) / l);
     }
+    for (const st of w.stalactites || []) {
+      // hanging stalactites: keep the bell clear of the cone (treated as a vertical post down to its tip)
+      if (this.pos.y + this.size * 0.5 < st.bottom) continue;
+      const dx = this.pos.x - st.x, dz = this.pos.z - st.z, l = Math.hypot(dx, dz), min = st.r + 0.3 + this.size * 0.55;
+      if (l < min && l > 1e-3) { this.pos.x += dx / l * (min - l); this.pos.z += dz / l * (min - l); }
+    }
     if (w.crystal) {
       const d = _v.subVectors(this.pos, w.crystal.position), min = 1.0 + this.size * 0.5, l = d.length();
       if (l < min && l > 1e-3) this.pos.addScaledVector(d, (min - l) / l);

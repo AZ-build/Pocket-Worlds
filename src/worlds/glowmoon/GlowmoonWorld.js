@@ -472,6 +472,19 @@ export class GlowmoonWorld extends RoomWorld {
     group.add(cr);
     this.crystal = cr;
     this.crystalTop = new THREE.Vector3(x, f + 3.4, z);
+    { // stalactites hanging from the cave roof, each tipped with a small glowing crystal
+      const H = this.H, g = new THREE.Group();
+      const rockM = new THREE.MeshStandardMaterial({ color: '#2a2246', roughness: 0.85, emissive: '#2a1a5a', emissiveIntensity: 0.6 });
+      let rs = 91; const r = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+      this.stalactites = [];
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 ? 1 : -1, sx = side * (W / 2) * (0.45 + r() * 0.5), sz = -1.5 - r() * 11, len = 0.8 + r() * 1.8, rad = 0.12 + r() * 0.18;
+        const st = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 7), rockM); st.rotation.x = Math.PI; st.position.set(sx, H / 2 - len / 2 + 0.05, sz); g.add(st);
+        const tip = new THREE.Mesh(crystalGeometry(rad * 0.45, len * 0.35, true), this.crystalMat); tip.position.set(sx, H / 2 - len - len * 0.1, sz); g.add(tip);
+        this.stalactites.push({ x: sx, z: sz, bottom: H / 2 - len * 1.3, r: rad + 0.1 });
+      }
+      group.add(g); bakeGroup(g);
+    }
     // orbiting rings
     this.rings = [];
     // rings of drifting light: bright motes trailing fading tails, like dust caught in orbit
