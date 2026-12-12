@@ -484,7 +484,7 @@ export class Dragon {
         this.rig.flap = 1; this.rig.flapPhase = (this.rig.flapPhase || 0) + dt * 15 * beat;
         if (Math.random() < dt * 4) w.audio?.whoosh({ freq: 300, dur: 0.25, gain: 0.04 });
         this._lookIdle();
-        if (k >= 1) { done = true; this.alt = s.alt; this.surface = this.alt > 0.05 ? 'perch' : 'floor'; if (this.alt < 0.05) haptic(5); }
+        if (k >= 1) { done = true; this.alt = s.alt; this.surface = this.alt > 0.05 ? 'perch' : 'floor'; if (this.alt < 0.05) haptic(5); if (!s.short || this.alt < 0.05) this.plan.splice(1, 0, { type: 'pose', pose: 'land', dur: 0.28 }); }
         break;
       }
       case 'breathe': {
