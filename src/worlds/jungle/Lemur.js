@@ -267,7 +267,7 @@ export class Lemur {
       // rain: dash up to the deck and huddle under the hut's thatch eaves until it passes
       this.cool.shelter = t + 30;
       const h = n.hut, spot = new THREE.Vector3(h.x + 0.15, n.deck.y, h.z + 1.05);
-      P.push(...this.route('deck', spot), { type: 'face', yaw: 0 }, { type: 'pose', pose: 'sit', dur: 25 + Math.random() * 15, look: 'around' });
+      P.push(...this.route('deck', spot), { type: 'face', yaw: 0 }, { type: 'pose', pose: 'sit', dur: 25 + Math.random() * 15, look: 'around' }, { type: 'pose', pose: 'stand', dur: 1.3, look: null, shake: true });
     } else if (kind === 'sunbathe') {
       this.cool.sun = t + 90;
       const s = n.sun.clone(); s.y = n.floorAt(s.x, s.z);
@@ -459,6 +459,11 @@ export class Lemur {
         if (step.drink && step.el > 0.6) {
           step.lap = (step.lap || 0) + dt;
           if (step.lap > 0.55) { step.lap = 0; const m = this.rig.head.localToWorld(_v.set(0, -0.05, 0.42)); this.world.addRipple?.(m.x, m.z); }
+        }
+        if (step.shake) { // a quick wet-dog shake from the head back, flinging droplets
+          const k = Math.min(1, step.el * 3) * Math.max(0, 1 - (step.el - step.dur + 0.3) / 0.3);
+          this.rig.target = { ...LEMUR_POSES.stand, headYaw: Math.sin(step.el * 30) * 0.7 * k, headRoll: Math.sin(step.el * 30 + 1) * 0.35 * k, ears: -0.3 };
+          if (Math.random() < dt * 40 * k) { const a = Math.random() * 6.28; this.world.sparks?.spawn(_v.copy(this.pos).add(_v2.set(0, 0.55 + Math.random() * 0.3, 0)), _v2.set(Math.cos(a) * 2.2, 0.6 + Math.random(), Math.sin(a) * 2.2), { life: 0.5, size: 0.07, color: '#d8ecff', alpha: 0.85, gravity: 7, drag: 0.4 }); }
         }
         if (step.pose === 'groom') this.rig.target = { ...LEMUR_POSES.groom, fEL: -2.2 + Math.sin(step.el * 9) * 0.3, headPitch: -1.2 + Math.sin(step.el * 9 + 1) * 0.08 };
         if (step.el > step.dur) done = true;
