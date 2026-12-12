@@ -782,12 +782,18 @@ export class DenWorld extends RoomWorld {
       for (const y of bands) { sp.fillStyle = 'rgba(255,236,170,0.9)'; sp.fillRect(x0 + 6, y, 52, 4); sp.fillStyle = 'rgba(0,0,0,0.3)'; sp.fillRect(x0 + 6, y + 4, 52, 2); }
       if (d !== 3) { sp.fillStyle = d === 1 ? 'rgba(20,14,10,0.75)' : 'rgba(255,240,200,0.85)'; sp.fillRect(x0 + 14, 96, 36, 60); sp.fillStyle = d === 1 ? 'rgba(240,220,160,0.8)' : 'rgba(40,24,14,0.7)'; for (let k = 0; k < 4; k++) sp.fillRect(x0 + 19, 104 + k * 12, 26 - (k % 2) * 8, 3); }
     }
+    { /* cover column (x 256-320): a tooled border, corner pieces and a small gilt emblem, for the covers that face you */
+      const x0 = 256; sp.strokeStyle = 'rgba(255,236,170,0.75)'; sp.lineWidth = 2; sp.strokeRect(x0 + 8, 10, 48, 236);
+      sp.strokeStyle = 'rgba(0,0,0,0.25)'; sp.strokeRect(x0 + 12, 14, 40, 228);
+      sp.fillStyle = 'rgba(255,236,170,0.7)'; for (const [cx, cy] of [[x0 + 8, 10], [x0 + 56, 10], [x0 + 8, 246], [x0 + 56, 246]]) sp.fillRect(cx - 4, cy - 4, 8, 8);
+      sp.beginPath(); sp.ellipse(x0 + 32, 128, 9, 16, 0, 0, Math.PI * 2); sp.fill(); sp.fillStyle = 'rgba(0,0,0,0.35)'; sp.beginPath(); sp.ellipse(x0 + 32, 128, 4, 9, 0, 0, Math.PI * 2); sp.fill();
+    }
     const spineTex = toTex(spC, { repeat: false });
     const bookMats = bookCols.map((c) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(1.25), map: spineTex, roughness: 0.7 }));
     const bookGeo = (w, h, t, design) => {
       const g = new THREE.BoxGeometry(w, h, t), uv = g.attributes.uv;
       // only the +x face (the spine, facing into the room) shows a design; the rest use the plain column
-      for (let i = 0; i < uv.count; i++) { if (i < 4) uv.setX(i, design * 0.2 + uv.getX(i) * 0.2); else uv.setXY(i, 0.9, 0.5); }
+      for (let i = 0; i < uv.count; i++) { if (i < 4) uv.setX(i, design * 0.2 + uv.getX(i) * 0.2); else if (i >= 16) uv.setX(i, 0.8 + uv.getX(i) * 0.2); /* covers */ else uv.setXY(i, 0.81, 0.5); /* plain cloth, left of the cover border */ }
       return g;
     };
     const shelfGroup = new THREE.Group(); const outer = group; group = shelfGroup;
