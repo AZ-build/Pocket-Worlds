@@ -91,6 +91,7 @@ export class JungleWorld extends RoomWorld {
     this._buildBall(group, P);
     this._buildRain(group, W, H, D);
     this._buildGlowShrooms(group);
+    this._buildFrog(group);
 
     // light shafts slanting through the canopy toward the sun spot
     this.shafts = buildShafts(6, { from: new THREE.Vector3(-0.15 * W, H / 2, -7), spread: new THREE.Vector3(W * 0.6, 0, 6), length: H * 1.25, width: 1.5, color: '#fff3cf', seed: 4 });
@@ -879,6 +880,62 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _buildFrog(group) {
+    // a little tree frog on the pool's front stones: throat pumping, croaks at night and in the rain, plops into the water if Mango comes close
+    const P = this.places, f = this.floorY;
+    const skin = new THREE.MeshPhysicalMaterial({ color: '#4fae3a', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.3 });
+    const belly = new THREE.MeshStandardMaterial({ color: '#e8e0a8', roughness: 0.5 });
+    const F = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), skin); body.scale.set(1, 0.7, 1.25); body.position.set(0, 0.09, -0.02); body.rotation.x = -0.35; F.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), skin); head.scale.set(1.25, 0.75, 1); head.position.set(0, 0.13, 0.09); F.add(head);
+    const throat = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), belly); throat.position.set(0, 0.075, 0.12); F.add(throat);
+    const eyeM = new THREE.MeshStandardMaterial({ color: '#e04a1a', roughness: 0.1 }), pupM = new THREE.MeshBasicMaterial({ color: '#000' });
+    for (const sx of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), eyeM); e.position.set(sx * 0.065, 0.185, 0.1); F.add(e);
+      const pp = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), pupM); pp.scale.set(1, 0.5, 1); pp.position.set(sx * 0.075, 0.19, 0.135); F.add(pp);
+      const thigh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), skin); thigh.scale.set(0.7, 0.6, 1.5); thigh.position.set(sx * 0.11, 0.05, -0.06); thigh.rotation.y = sx * 0.4; F.add(thigh);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.09, 6), skin); arm.position.set(sx * 0.07, 0.04, 0.12); arm.rotation.z = sx * 0.2; F.add(arm);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 5), belly); toe.position.set(sx * 0.08, 0.005, 0.14); F.add(toe);
+    }
+    F.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    F.scale.setScalar(1.7);
+    group.add(F);
+    const a = Math.PI * 0.62, rr = P.poolR + 0.12;
+    const rock = new THREE.Vector3(P.pool.x + Math.cos(a) * rr, 0, P.pool.z + Math.sin(a) * rr); rock.y = this.floorAt(rock.x, rock.z) + 0.1;
+    F.position.copy(rock);
+    this.frog = { F, throat, rock, state: 'sit', t: 0, wait: 8, croak: 0, hop: null, yaw: Math.atan2(-Math.cos(a), 1.2) * 0.4 };
+  }
+
+  _updateFrog(dt, t) {
+    const g = this.frog; if (!g) return;
+    const P = this.places, l = this.lemur;
+    const near = l && Math.hypot(l.pos.x - g.rock.x, l.pos.z - g.rock.z) < 1.9;
+    g.wait -= dt;
+    const water = (dx, dz) => new THREE.Vector3(P.pool.x + dx, this.floorY - 0.05, P.pool.z + dz);
+    if (g.state === 'sit') {
+      // a croak now and then: more at night and in the rain
+      const chorus = (this.lighting?.night || 0) * 0.6 + (this.rain?.k || 0);
+      if (g.croak <= 0 && Math.random() < dt * (0.03 + chorus * 0.25)) { g.croak = 1.2; this.audio?.voice?.({ base: 180, slide: 0.7, dur: 0.12, gain: 0.03, type: 'square', count: 2 }); }
+      if (near || g.wait < -40 - Math.random() * 60) { g.state = 'hop'; g.hop = { from: g.F.position.clone(), to: water(-0.3, 0.2), k: 0, into: true }; }
+    } else if (g.state === 'hop') {
+      const h = g.hop; h.k = Math.min(1, h.k + dt / 0.45);
+      g.F.position.lerpVectors(h.from, h.to, h.k); g.F.position.y += Math.sin(h.k * Math.PI) * 0.45;
+      g.F.rotation.x = (h.into ? 0.5 : -0.3) * Math.sin(h.k * Math.PI);
+      if (h.k >= 1) {
+        if (h.into) { this.addRipple(h.to.x, h.to.z); this.audio?.tap?.(520); g.F.visible = false; g.state = 'swim'; g.wait = 12 + Math.random() * 15; }
+        else { g.state = 'sit'; g.wait = 0; g.F.rotation.x = 0; }
+      }
+      return;
+    } else if (g.state === 'swim') {
+      if (g.wait < 0 && !near) { const from = water(-0.2, 0.3); this.addRipple(from.x, from.z); g.F.visible = true; g.state = 'hop'; g.hop = { from, to: g.rock.clone(), k: 0, into: false }; }
+      return;
+    }
+    g.croak = Math.max(0, g.croak - dt);
+    const sac = g.croak > 0 ? Math.abs(Math.sin(g.croak * Math.PI * 2.5)) : 0;
+    g.throat.scale.setScalar(1 + Math.sin(t * 5) * 0.08 + sac * 0.9);
+    g.F.position.copy(g.rock); g.F.rotation.set(0, g.yaw, 0);
+  }
+
   _buildGlowShrooms(group) {
     // little clusters of glowing fungi at the tree roots and the edges: pale by day, they light the floor at night
     const f = this.floorY, rnd = mulberry32(77), stems = [], caps = [];
@@ -938,6 +995,7 @@ export class JungleWorld extends RoomWorld {
   }
 
   tick(dt, t) {
+    this._updateFrog(dt, t);
     if (this.rainU) { // passing showers: fade in, rain ~40 s, fade out; pool gets rain rings
       const R = this.rain; this.rainU.uTime.value = t;
       if (t > R.next && t > R.until) { R.until = t + 35 + Math.random() * 20; R.next = R.until + 150 + Math.random() * 200; }
