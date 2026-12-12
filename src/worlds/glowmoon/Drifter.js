@@ -150,6 +150,15 @@ export class Drifter {
 
     // tentacles
     this.tentMat = new THREE.MeshBasicMaterial({ color: this.color.clone().multiplyScalar(1.1), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+    // a bead of light runs from the bell down every tentacle with each swim stroke
+    this.tentU = { uPh: { value: 0 } };
+    this.tentMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uPh = this.tentU.uPh;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAlong;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlong = uv.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAlong; uniform float uPh;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 0.75 + 1.6 * pow(max(0.0, sin(vAlong * 7.0 - uPh)), 10.0) * (1.0 - vAlong * 0.6);');
+    };
+    this.tentMat.customProgramCacheKey = () => 'tentBead';
     this.tents = [];
     const n = 14;
     for (let i = 0; i < n; i++) {
@@ -449,7 +458,7 @@ export class Drifter {
 
     // bell squeeze animation + glow
     const amp = 0.2 * (0.35 + swim * 0.65);
-    for (const m of [this.bellMat, this.innerMat]) { m.uniforms.uPhase.value = this.pulse; m.uniforms.uAmp.value = amp; m.uniforms.uTime.value = t; m.uniforms.uGlow.value = this.glow * (0.75 + 0.25 * Math.sin(this.pulse)); m.uniforms.uFlash.value = this.flash; }
+    this.tentU.uPh.value = this.pulse; for (const m of [this.bellMat, this.innerMat]) { m.uniforms.uPhase.value = this.pulse; m.uniforms.uAmp.value = amp; m.uniforms.uTime.value = t; m.uniforms.uGlow.value = this.glow * (0.75 + 0.25 * Math.sin(this.pulse)); m.uniforms.uFlash.value = this.flash; }
     this.organMat.color.copy(this.accent).multiplyScalar((0.7 + this.glow * 0.9) * (1 + this.flash));
     this.group.position.copy(this.pos);
     const restDim = this.activity === 'rest' && swim < 0.5 ? 0.45 : 1;
