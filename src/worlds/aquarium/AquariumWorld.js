@@ -67,10 +67,10 @@ export class AquariumWorld {
 
     // the camera look for this world (shared PostFX, see core/PostFX.js)
     const g = engine.grade;
-    g.contrast = 1.1; g.saturation = 1.14; g.vignette = 0.7; g.aberration = 0.005; g.grain = 0.01;
+    g.contrast = 1.1; g.saturation = 1.18; g.vignette = 0.55; g.aberration = 0.005; g.grain = 0.01;
     g.vignetteColor.set('#02121c');
     g.lift.setRGB(0.0, 0.012, 0.02);
-    g.gain.setRGB(1.0, 1.0, 1.0);
+    g.gain.setRGB(1.03, 1.0, 0.96);   // a touch warm, like the mockups' sunlit water
     g.dof.focus = 2; g.dof.range = this.D * 0.75; g.dof.far = 10; g.dof.amount = 0.8;
 
     this.bubbles = new Bubbles(260);
