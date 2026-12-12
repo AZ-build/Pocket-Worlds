@@ -141,12 +141,14 @@ export class DenWorld extends RoomWorld {
     group.add(ceil);
     const beamMat = new THREE.MeshStandardMaterial({ map: planks.map, color: '#8a6040', roughness: 0.85, emissiveMap: planks.map, emissive: '#000000' });
     this.beamMat = beamMat;
+    /* long beams: tile the grain along the length instead of stretching one plank texture across the whole room */
+    const longBox = (w, h, d) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) if (i >= 8) uv.setX(i, uv.getX(i) * w / 5); return g; }; /* faces 0-7 are the end caps (±x) */
     for (const z of [-3, -7.6, -11.5]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, 0.5), beamMat);
+      const b = new THREE.Mesh(longBox(W, 0.55, 0.5), beamMat);
       b.position.set(0, H / 2 - 0.3, z); b.castShadow = true; group.add(b);
     }
     // the perch beam the dragon likes to sit on
-    const perch = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.45, 0.55), beamMat);
+    const perch = new THREE.Mesh(longBox(W + 0.2, 0.45, 0.55), beamMat);
     perch.position.set(0, this.places.beam.y, this.places.beam.z); perch.castShadow = true;
     group.add(perch);
     for (const s of [-1, 1]) {
