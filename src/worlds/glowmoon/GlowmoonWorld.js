@@ -622,6 +622,7 @@ export class GlowmoonWorld extends RoomWorld {
         const edge = S.W / 2 + 2.4 - Math.abs(S.x);
         this.whaleU.uA.value = Math.min(1, edge / 1.5) * (0.55 + (this.lighting?.stars ?? 1) * 0.45);
         this.whale.position.x = S.x; this.whale.position.y = S.y + Math.sin(t * 0.25) * 0.25; this.whale.rotation.z = Math.sin(t * 0.25 + 1) * 0.04 * S.dir;
+        if (Math.random() < dt * 0.08 && Math.abs(S.x) < S.W / 2) this.audio?.song?.({ base: 110 + Math.random() * 60, dur: 2.6 + Math.random() * 1.5 });
         for (const c of this.creatures || []) if (c.activity !== 'rest' && Math.random() < dt * 0.15) { c.lookAt = this.whale.position; c.lookUntil = c.t + 2.5; }
         if (Math.abs(S.x) > S.W / 2 + 2.5) { this.whale.visible = false; S.next = t + 120 + Math.random() * 120; }
       }

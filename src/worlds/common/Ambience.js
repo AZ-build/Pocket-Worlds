@@ -136,6 +136,18 @@ export class Ambience {
     }
   }
 
+  /** a long, slow, gliding call (a sky-whale's song): soft attack, pitch bends up then sighs down */
+  song({ base = 140, dur = 3.2, gain = 0.035 } = {}) {
+    if (!this.ctx || !this.enabled) return;
+    const t0 = this.ctx.currentTime;
+    for (const [mul, gm] of [[1, 1], [2.01, 0.35], [3.02, 0.12]]) {
+      const o = this.ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(base * mul, t0); o.frequency.exponentialRampToValueAtTime(base * mul * 1.5, t0 + dur * 0.45); o.frequency.exponentialRampToValueAtTime(base * mul * 0.8, t0 + dur);
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain * gm, t0 + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+  }
+
   /** soft noise whoosh (flame, splash, wind) */
   whoosh({ freq = 900, dur = 0.6, gain = 0.12, type = 'bandpass' } = {}) {
     if (!this.ctx || !this.enabled) return;

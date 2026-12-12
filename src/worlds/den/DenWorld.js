@@ -953,11 +953,12 @@ export class DenWorld extends RoomWorld {
     if (this.snowU) this.snowU.uTime.value = t;
     if (this.owl) {
       const O = this.owlS, night = this.lighting?.night ?? 0;
-      if (O.stay <= 0 && t > O.next && night > 0.5) { O.stay = 25 + Math.random() * 35; this.owl.visible = true; }
+      if (O.stay <= 0 && t > O.next && night > 0.5) { O.stay = 25 + Math.random() * 35; this.owl.visible = true; O.hoot = 3; }
       O.stay -= dt; O.on += ((O.stay > 0 ? 1 : 0) - O.on) * Math.min(1, dt * 2.5);
       this.owlMat.opacity = O.on;
       if (O.on < 0.01 && O.stay <= 0) { if (this.owl.visible) { this.owl.visible = false; O.next = t + 90 + Math.random() * 120; } }
       else {
+        O.hoot = (O.hoot ?? 99) - dt; if (O.hoot < 0) { O.hoot = 12 + Math.random() * 14; this.audio?.voice?.({ base: 360, slide: 0.88, dur: 0.38, type: 'sine', gain: 0.03, count: 2 }); }
         O.blink -= dt; if (O.blink < -3 - Math.random() * 4) O.blink = 0.18;
         O.look -= dt; if (O.look < -6) O.look = 1.5 + Math.random() * 1.5;
         this.owlMat.map.offset.x = (O.blink > 0 ? 1 : O.look > 0 ? 2 : 0) / 3;
