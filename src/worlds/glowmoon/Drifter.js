@@ -356,7 +356,12 @@ export class Drifter {
         const P = w.pool; this.poolAng += dt * 0.25;
         tgt.set(P.x + Math.cos(this.poolAng) * P.r * 0.5, w.floorY + 1.1 + this.size * 0.6 + Math.sin(t * 0.9 + this.id) * 0.2, P.z + Math.sin(this.poolAng) * P.r * 0.4);
         this.lookAt = _pool.set(P.x, w.floorY, P.z); this.lookUntil = t + 0.5; speed = 0.6;
-        if (this.pos.distanceTo(tgt) < 0.8) swim = 0.3;
+        if (this.pos.distanceTo(tgt) < 0.8) {
+          swim = 0.3;
+          /* trailing tentacle tips brush the water now and then: a ring spreads under it */
+          const U = w.poolU;
+          if (U && w._poolUV && t > (this._dipT || 0)) { this._dipT = t + 3 + Math.random() * 4; if (U.uTime.value - U.uDrip.value.z > 2.5) { const [u, v] = w._poolUV(this.pos.x, this.pos.z); U.uDrip.value.set(u, v, U.uTime.value); } }
+        }
         break;
       }
       case 'lantern': {
