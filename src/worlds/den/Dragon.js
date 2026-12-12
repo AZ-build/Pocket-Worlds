@@ -559,7 +559,7 @@ export class Dragon {
         if (!s.hic && s.el > 0.35) { s.hic = true; this._voice('hic'); }
         if (!s.did && s.el > 0.9) { s.did = true; const m = this._mouth(), d = this._headDir();
           for (let i = 0; i < 14; i++) w.sparks.spawn(m, _v.copy(d).multiplyScalar(1.2 + Math.random() * 1.5).add(_v2.set((Math.random() - 0.5) * 1.2, Math.random() * 0.6, (Math.random() - 0.5) * 1.2)), { life: 0.5 + Math.random() * 0.4, size: 0.07, color: w.sneezeColor || '#ffc060', alpha: 1, drag: 1.5 });
-          w.smoke(m, 3); w.audio?.whoosh({ freq: 1400, dur: 0.25, gain: 0.08 }); if (w.mouse && w.mouse.state !== 'in' && w.mouse.state !== 'flee') w.mouse.state = 'flee'; if (w._candleGust !== undefined) w._candleGust = 0.6; }
+          w.smoke(m, 3); w.audio?.whoosh({ freq: 1400, dur: 0.25, gain: 0.08 }); if (w.mouse && w.mouse.state !== 'in' && w.mouse.state !== 'flee' && w.mouse.state !== 'home') w.mouse.state = 'flee'; if (w._candleGust !== undefined) w._candleGust = 0.6; }
         if (s.el > 1.6) done = true;
         break;
       }
