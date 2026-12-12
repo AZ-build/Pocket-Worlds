@@ -497,7 +497,7 @@ export class GrottoWorld extends RoomWorld {
         hangGeos.push(taperedRoot(rp, r0 * 0.35, 8).geo);
       }
       for (let k = 2; k < 8; k += 2) fo.leaf('fern', curve.getPointAt(k / 8), rnd() * 6.3, Math.PI * 0.6, 0.3 + rnd() * 0.2, '#7a9a4a');
-      if (i % 2 === 0) for (let k = 1; k <= 5; k++) bulbs.push(curve.getPointAt(k / 5.5).clone());
+      if (i % 2 === 0) for (let k = 1; k <= 5; k++) { const bp = curve.getPoint(k / 5.5).clone(); bp.bend = k / 5.5; bulbs.push(bp); }
     }
     // one draw call for all the hanging roots (they share a material and the sway attributes)
     const hm = mergeGeometries(hangGeos.map((g) => (g.index ? g.toNonIndexed() : g)), false);
@@ -515,8 +515,11 @@ export class GrottoWorld extends RoomWorld {
     }
     group.add(new THREE.Mesh(mergeGeometries(wireGeos, false), new THREE.MeshBasicMaterial({ color: '#2a2a1a' })));
     const bulbCols = ['#ffd890', '#ffb8a0', '#c8e8ff', '#ffe8b0', '#d8c0ff'];
-    this.fairyMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
-    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6), this.fairyMat, bulbs.length);
+    // bulbs strung on the hanging roots sway with them (same wind as the roots, per-bulb bend); garland bulbs stay put
+    this.fairyMat = swayMaterial(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), this.sway, { amount: 0.8, freq: 0.5, useAttr: true });
+    const bulbGeo = new THREE.SphereGeometry(0.06, 8, 6);
+    bulbGeo.setAttribute('aBend', new THREE.InstancedBufferAttribute(new Float32Array(bulbs.map((p) => p.bend || 0)), 1));
+    const im = new THREE.InstancedMesh(bulbGeo, this.fairyMat, bulbs.length);
     this.fairyBase = [];
     bulbs.forEach((p, i) => {
       im.setMatrixAt(i, _m.makeTranslation(p.x, p.y, p.z));
