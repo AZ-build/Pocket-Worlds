@@ -1147,6 +1147,7 @@ export class JungleWorld extends RoomWorld {
       const bowWant = t < (R.bowUntil || 0) ? Math.max(0, 1 - (this.lighting?.night || 0) * 2) : 0;
       R.bow = (R.bow || 0) + (bowWant - (R.bow || 0)) * Math.min(1, dt * 0.25);
       if (this.bowU) this.bowU.uI.value = R.bow;
+      if (this.glass) this.glass.uniforms.uRain.value = R.k; // drops bead and run down the front glass
       if (this.sprayBowU) this.sprayBowU.uI.value = Math.max(0, 1 - (this.lighting?.night || 0) * 2) * (1 - R.k);
       this.rainU.uI.value = R.k;
       this.audio?.setRain(R.k);

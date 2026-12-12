@@ -18,14 +18,14 @@ export class Glass {
     this.uniforms = {
       uRipples: { value: this.ripples }, uTime: { value: 0 }, uSize: { value: new THREE.Vector2(8, 16) },
       uEye: { value: new THREE.Vector2() }, uVignette: { value: vignette }, uTint: { value: tint },
-      uFog: { value: this.fogTex }, uFogColor: { value: new THREE.Color(0.75, 0.72, 0.7) },
+      uFog: { value: this.fogTex }, uFogColor: { value: new THREE.Color(0.75, 0.72, 0.7) }, uRain: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform vec4 uRipples[6]; uniform float uTime, uVignette; uniform vec2 uSize, uEye; uniform vec3 uTint, uFogColor;
+        uniform vec4 uRipples[6]; uniform float uTime, uVignette, uRain; uniform vec2 uSize, uEye; uniform vec3 uTint, uFogColor;
         uniform sampler2D uFog;
         varying vec2 vUv;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -50,8 +50,23 @@ export class Glass {
           float vig = smoothstep(0.3, 0.74, length(v * vec2(1.05, 0.8))) * uVignette;
           float fog = texture2D(uFog, vUv).r;
           fog *= 0.75 + 0.25 * hash(floor(vUv * vec2(180.0, 360.0)));
-          vec3 col = uTint * (ring + sheen) + uFogColor * fog * 0.42;
-          gl_FragColor = vec4(col, clamp(vig + dark + fog * 0.35, 0.0, 0.95));
+          // rain on the pane: still beads plus a few drops that run down in fits and starts, each with a bright rim and a darker lens
+          float rb = 0.0, rd = 0.0;
+          if (uRain > 0.01) {
+            vec2 g = vUv * vec2(22.0, 22.0 * uSize.y / uSize.x); vec2 id = floor(g), f = fract(g) - 0.5;
+            float h1 = hash(id), h2 = hash(id + 7.3);
+            if (h1 < 0.3 * uRain) { vec2 o = vec2(h2 - 0.5, hash(id + 3.1) - 0.5) * 0.6; float r = 0.07 + 0.16 * h2 * h2; float d = length((f - o) * vec2(1.0, 0.85)) / r;
+              vec2 q = (f - o) / r; float spec = exp(-dot(q - vec2(-0.32, 0.36), q - vec2(-0.32, 0.36)) * 22.0);
+              float lower = smoothstep(0.6, 0.95, d) * smoothstep(1.0, 0.9, d) * smoothstep(0.1, -0.6, q.y);
+              rb += (spec * 0.9 + lower * 0.25) * step(d, 1.0); rd += smoothstep(1.0, 0.7, d) * 0.1; }
+            vec2 g2 = vUv * vec2(9.0, 1.0); float col2 = floor(g2.x), hx = hash(vec2(col2, 4.0));
+            if (hx < 0.6 * uRain) { float sp = 0.06 + hx * 0.08; float y = 1.0 - fract(uTime * sp + hx * 13.0 + floor(uTime * sp * 0.0)); y += sin(uTime * 3.0 + hx * 20.0) * 0.004;
+              float x = (col2 + 0.3 + 0.4 * hash(vec2(col2, 9.0))) / 9.0; vec2 dd = (vUv - vec2(x, y)) * vec2(uSize.x, uSize.y); float d = length(dd * vec2(1.0, 0.8)) / 0.09;
+              vec2 q2 = dd / 0.09; rb += exp(-dot(q2 - vec2(-0.3, 0.35), q2 - vec2(-0.3, 0.35)) * 14.0) * 1.1 + smoothstep(0.7, 0.95, d) * smoothstep(1.0, 0.9, d) * 0.3; rd += smoothstep(1.0, 0.5, d) * 0.15;
+              float trail = smoothstep(0.03, 0.0, abs(dd.x)) * step(0.0, dd.y) * exp(-dd.y * 1.6); rb += trail * 0.12; }
+          }
+          vec3 col = uTint * (ring + sheen + rb * uRain) + uFogColor * fog * 0.42;
+          gl_FragColor = vec4(col, clamp(vig + dark + fog * 0.35 + rd * uRain, 0.0, 0.95));
         }`,
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
