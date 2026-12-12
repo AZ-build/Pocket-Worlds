@@ -59,6 +59,7 @@ export class DenWorld extends RoomWorld {
     this._buildShell(W, H, D, group, f);
     this._buildFireplace(group, P, f, D);
     this._buildHoard(group, P, f, rnd);
+    this._buildGlints(group, P);
     this._buildFurniture(group, P, W, H, D, f, rnd);
 
     // window light from the right wall
@@ -493,6 +494,47 @@ export class DenWorld extends RoomWorld {
     this._rebuildPile();
   }
 
+  _buildGlints(group, P) {
+    // star-shaped glints that wink on the gold now and then, brighter when the fire is high
+    const c = canvas(64, 64), g = c.getContext('2d');
+    const rg = g.createRadialGradient(32, 32, 0, 32, 32, 10); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,240,200,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+    for (const [w, h] of [[30, 1.6], [1.6, 30]]) { const lg = g.createRadialGradient(32, 32, 0, 32, 32, 30); lg.addColorStop(0, 'rgba(255,250,230,1)'); lg.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = lg; g.beginPath(); g.ellipse(32, 32, w, h, 0, 0, Math.PI * 2); g.fill(); }
+    const map = toTex(c, { repeat: false });
+    this.glints = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.SpriteMaterial({ map, color: '#ffe6b0', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false });
+      m.color.setRGB(3.2, 2.7, 1.9); // HDR so the bloom catches it
+      const sp = new THREE.Sprite(m); sp.visible = false; sp.renderOrder = 6; sp.userData.noShadow = true;
+      group.add(sp); this.glints.push({ sp, t: 1, dur: 0.6 });
+    }
+    this.glintNext = 1;
+  }
+
+  _updateGlints(dt) {
+    if (!this.glints) return;
+    const P = this.places, R = P.hoardR;
+    this.glintNext -= dt * (0.4 + this.fire * 1.2);
+    if (this.glintNext < 0) {
+      this.glintNext = 0.4 + Math.random() * 1.2;
+      const G = this.glints.find((q) => q.t >= 1);
+      if (G) {
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R * 0.95;
+        const ledgeY = P.ledge.y + 0.1; // the mound sits on the ledge
+        const hy = Math.sqrt(Math.max(0, 1 - (r / R) ** 2)) * R * 0.45;
+        G.sp.position.set(P.hoard.x + Math.cos(a) * r, ledgeY + hy + 0.08, P.hoard.z + Math.sin(a) * r + 0.1);
+        G.t = 0; G.dur = 0.45 + Math.random() * 0.4; G.size = 0.6 + Math.random() * 0.4; G.sp.material.rotation = Math.random() * 0.6;
+      }
+    }
+    for (const G of this.glints) {
+      if (G.t >= 1) { G.sp.visible = false; continue; }
+      G.t = Math.min(1, G.t + dt / G.dur);
+      const k = Math.sin(G.t * Math.PI) ** 2;
+      G.sp.visible = true; G.sp.scale.setScalar(G.size * (0.3 + k * 0.7));
+      G.sp.material.opacity = k * (0.5 + this.fire * 0.5); G.sp.material.rotation += dt * 0.6;
+    }
+  }
+
   _rebuildPile() {
     if (!this.pileGroup) return;
     this.pileGroup.clear();
@@ -873,6 +915,7 @@ export class DenWorld extends RoomWorld {
     if (this.embers) this.embers.uniforms.uLight.value = this.fire;
     this._updateYarn(dt);
     this._updateItems(dt);
+    this._updateGlints(dt);
     if (this.fire > 0.3 && Math.random() < dt * 4 * this.fire) {
       const fp = this.firePos;
       this.sparks.spawn(_v.set(fp.x + (Math.random() - 0.5) * 1.2, fp.y + 0.6, fp.z), _v2.set((Math.random() - 0.5) * 0.3, 1.2 + Math.random(), 0.2), { life: 1.6, size: 0.06, color: '#ffb050', alpha: 1, drag: 0.4 });
