@@ -1023,6 +1023,7 @@ export class GrottoWorld extends RoomWorld {
       if (t > R.next && t > R.until) { R.until = t + 40 + Math.random() * 20; R.next = R.until + 180 + Math.random() * 240; }
       R.k += ((t < R.until ? 1 : 0) - R.k) * Math.min(1, dt * 0.35);
       this.doorMat.uniforms.uRain.value = R.k;
+      this.audio?.setRain(R.k * 0.6); // muffled: it's outside
     }
     this.fire = Math.max(0.12, this.fire - dt / 300);
     const L = this.lighting;

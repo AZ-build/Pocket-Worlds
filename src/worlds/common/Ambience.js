@@ -149,6 +149,21 @@ export class Ambience {
     s.connect(f); f.connect(g); g.connect(this.master); s.start();
   }
 
+  /** a hiss of rain on leaves, faded by k (0..1); built the first time it's needed */
+  setRain(k) {
+    if (!this.ctx) return;
+    if (!this._rainG) {
+      const ctx = this.ctx, len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.002 ? 3 : 0.5); // fine hiss with the odd louder drop
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.35;
+      this._rainG = ctx.createGain(); this._rainG.gain.value = 0; this._rainK = 0;
+      src.connect(f); f.connect(this._rainG); this._rainG.connect(this.master); src.start();
+    }
+    if (Math.abs(k - this._rainK) < 0.03) return;
+    this._rainK = k; this._rainG.gain.setTargetAtTime(k * 0.22, this.ctx.currentTime, 0.4);
+  }
+
   dispose() {
     this._timers.forEach(clearTimeout); this._timers = [];
     this.enabled = false;
