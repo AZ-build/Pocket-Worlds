@@ -98,7 +98,7 @@ function eyeMask(g, w, H, u, color = 'rgba(0,0,0,0.3)') {
 /* ---------------------------------------------------------------- species */
 export const SPECIES = {
   clown: {
-    id: 'clown', size: 1.85,
+    id: 'clown', size: 1.85, glint: 0.4, scaleEdge: 0.1,
     profile: [[0, 0.02, 0.018, -0.01], [0.03, 0.11, 0.075, -0.005], [0.1, 0.2, 0.115, 0.005], [0.28, 0.265, 0.14, 0.0], [0.48, 0.25, 0.128, -0.005], [0.68, 0.18, 0.088, 0.0], [0.85, 0.105, 0.05, 0.0], [1.0, 0.09, 0.035, 0.0]],
     belly: 1.05,
     eye: { t: 0.11, y: 0.05, r: 0.058, iris: '#e8902a', ring: '#3a1c06' },
@@ -134,7 +134,7 @@ export const SPECIES = {
   },
 
   betta: {
-    id: 'betta', size: 1.55,
+    id: 'betta', size: 1.55, glint: 1.0, scaleEdge: 0.16,
     profile: [[0, 0.015, 0.015], [0.04, 0.09, 0.07], [0.14, 0.16, 0.1], [0.34, 0.2, 0.105], [0.6, 0.18, 0.085], [0.8, 0.13, 0.055], [1.0, 0.1, 0.03]],
     eye: { t: 0.1, y: 0.035, r: 0.05, iris: '#3a4bb8', ring: '#0c0f2a' },
     pectoralHz: 6, finFlow: 0.11, roughness: 0.3, metalness: 0.0, clearcoat: 0.7, iridescence: 0.75, finIridescence: 0.6,
@@ -173,7 +173,7 @@ export const SPECIES = {
   },
 
   angel: {
-    id: 'angel', size: 1.6,
+    id: 'angel', size: 1.6, glint: 0.8, scaleEdge: 0.12,
     profile: [[0, 0.02, 0.015, -0.01], [0.05, 0.13, 0.045, 0.0], [0.18, 0.27, 0.065, 0.02], [0.38, 0.33, 0.07, 0.0], [0.58, 0.28, 0.06, -0.01], [0.78, 0.17, 0.042, 0.0], [1.0, 0.09, 0.022, 0.0]],
     eye: { t: 0.12, y: 0.05, r: 0.05, iris: '#c23a2a', ring: '#2a0a06', forward: 0.15 },
     pectoralHz: 5, finFlow: 0.05, roughness: 0.25, metalness: 0.25, clearcoat: 0.6, iridescence: 0.5, finIridescence: 0.2,
@@ -207,7 +207,7 @@ export const SPECIES = {
   },
 
   puffer: {
-    id: 'puffer', size: 1.45,
+    id: 'puffer', size: 1.45, glint: 0.12, scaleEdge: 0.02,
     profile: [[0, 0.04, 0.04, -0.02], [0.05, 0.15, 0.14, -0.01], [0.18, 0.27, 0.26, 0.0], [0.38, 0.31, 0.29, -0.01], [0.58, 0.26, 0.23, 0.0], [0.8, 0.14, 0.11, 0.02], [1.0, 0.075, 0.045, 0.02]],
     belly: 1.12,
     eye: { t: 0.15, y: 0.1, r: 0.085, iris: '#2fa36a', ring: '#06301b', forward: 0.35, scale: 1.12 },
@@ -241,7 +241,7 @@ export const SPECIES = {
   },
 
   neon: {
-    id: 'neon', size: 0.7,
+    id: 'neon', size: 0.7, glint: 0.9, scaleEdge: 0.08,
     profile: [[0, 0.015, 0.015], [0.05, 0.09, 0.06], [0.22, 0.16, 0.08], [0.5, 0.155, 0.075], [0.75, 0.1, 0.05], [1.0, 0.065, 0.025]],
     eye: { t: 0.1, y: 0.03, r: 0.06, iris: '#9ab8c8', ring: '#1a2a33', scale: 1.18 },
     pectoralHz: 12, finFlow: 0.02, roughness: 0.3, clearcoat: 0.5, iridescence: 0.6, scaleRepeat: [14, 6],

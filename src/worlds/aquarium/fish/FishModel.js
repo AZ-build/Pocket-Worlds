@@ -227,8 +227,9 @@ function paintAnatomy(g, w, h, sp) {
       g.strokeStyle = color; g.lineWidth = lw; g.beginPath();
       g.moveTo(u + dx, H * 0.1); g.quadraticCurveTo(u + dx + w * 0.045, H * 0.55, u + dx - w * 0.01, H * 0.98); g.stroke();
     };
-    arc(0, 'rgba(0,0,0,0.22)', 4);
-    arc(4, 'rgba(255,255,255,0.12)', 3);
+    arc(0, 'rgba(0,0,0,0.07)', 12);   // soft shadowed groove, not a hard seam
+    arc(0, 'rgba(0,0,0,0.14)', 4);
+    arc(5, 'rgba(255,255,255,0.1)', 4);
     g.restore();
   }
   // darker lips at the very nose
@@ -243,7 +244,7 @@ function paintAnatomy(g, w, h, sp) {
  *  - wrap: soft terminator, like light scattering just under the skin
  *  - trans: fins glow when the sun is behind them
  */
-function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '#ffffff', belly = 0 } = {}) {
+function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '#ffffff', belly = 0, glint = 0, edge = 0 } = {}) {
   const prev = material.onBeforeCompile;
   const skin = (material.userData.skin = { value: new THREE.Vector3(rim, wrap, trans) });
   const bellyU = { value: belly };
@@ -253,8 +254,19 @@ function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '
     shader.uniforms.uSkin = skin;
     shader.uniforms.uTransColor = { value: new THREE.Color(transColor) };
     shader.uniforms.uBelly = bellyU;
+    shader.uniforms.uGlint = { value: new THREE.Vector2(glint, edge) };
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor, uSkin, uTransColor;\nuniform float uBelly;')
+      .replace('#include <common>', `#include <common>
+      uniform vec3 uRimColor, uSkin, uTransColor;
+      uniform float uBelly;
+      uniform vec2 uGlint;
+      float scaleHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef USE_NORMALMAP
+        // scale rims read in the colour too, not only in the highlights
+        float scaleTilt = 1.0 - texture2D(normalMap, vNormalMapUv).z;
+        diffuseColor.rgb *= 1.0 - clamp(scaleTilt * 3.0, 0.0, 1.0) * uGlint.y;
+      #endif`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
         vec3 V = normalize(vViewPosition);
@@ -271,6 +283,18 @@ function patchSkin(material, { rim = 0.5, wrap = 0.25, trans = 0, transColor = '
           reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * (w - max(ndl, 0.0)) * uSkin.y;
           float through = max(0.0, -ndl) + pow(max(0.0, dot(V, L)), 4.0) * 0.6;
           reflectedLight.directDiffuse += diffuseColor.rgb * uTransColor * directionalLights[0].color * through * uSkin.z;
+          #ifdef USE_NORMALMAP
+            // glitter: every scale is a tiny mirror with its own tilt, so a few flash as the fish turns
+            vec2 cell = vNormalMapUv * 8.0;
+            cell.x -= mod(floor(cell.y), 2.0) * 0.5;
+            vec2 id = floor(cell);
+            vec3 tilt = vec3(scaleHash(id), scaleHash(id + 17.3), scaleHash(id + 41.9)) * 2.0 - 1.0;
+            vec3 gn = normalize(normal + tilt * 0.45);
+            vec2 f = fract(cell) - 0.5;
+            float round_ = 1.0 - smoothstep(0.12, 0.42, length(f));
+            float g = pow(max(dot(reflect(-L, gn), V), 0.0), 28.0) * step(0.0, ndl) * round_ * round_ * 0.6;
+            reflectedLight.directSpecular += directionalLights[0].color * g * uGlint.x * mix(vec3(1.0), diffuseColor.rgb * 1.6 + 0.2, 0.35);
+          #endif
         #endif
       }`);
   };
@@ -323,7 +347,7 @@ export class FishModel {
     });
     scaleN.repeat.set(sp.scaleRepeat?.[0] ?? 22, sp.scaleRepeat?.[1] ?? 9);
     underwater(bodyMat, { causticAmount: 0.6, sideCaustics: 0.5 });
-    patchSkin(bodyMat, { rim: sp.rim ?? 0.45, wrap: 0.45, trans: 0.12, transColor: sp.glowColor || '#ffb080', belly: sp.bellySheen ?? 0.35 });
+    patchSkin(bodyMat, { rim: sp.rim ?? 0.45, wrap: 0.45, trans: 0.12, transColor: sp.glowColor || '#ffb080', belly: sp.bellySheen ?? 0.35, glint: sp.glint ?? 0.6, edge: sp.scaleEdge ?? 0.12 });
     patchSwim(bodyMat, this.uniforms, 'body');
     this.body = new THREE.Mesh(sculpt.ready ? sculpt.body : buildBodyCached(sp), bodyMat);
     this.body.castShadow = true;
