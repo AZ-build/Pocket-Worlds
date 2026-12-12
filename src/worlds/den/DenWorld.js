@@ -1011,6 +1011,11 @@ export class DenWorld extends RoomWorld {
       headVisit(this.moths, this.dragon, this._mVisit || (this._mVisit = {}), dt, { lift: 0.45, fwd: 0.05, rate: 0.02 });
       this.moths.update(dt, t);
       if (this.moths.group.visible) watchNearby(this.moths.list, this.dragon, dt);
+      if (this.moths.group.visible && this.dragon && Math.random() < dt * 0.25) { // ...and sometimes snaps at one that strays too close
+        const d = this.dragon; d.rig.head.getWorldPosition(_v);
+        const m = this.moths.list.find((b) => !b.perch && b.pos.distanceTo(_v) < 1.1);
+        if (m && d.alt < 0.05 && d.plan[0]?.type !== 'sleep' && d.plan[0]?.type !== 'snapAt' && d._interruptible()) { d.plan.unshift({ type: 'snapAt', target: m.pos }); m.restT = 0.5; }
+      }
     }
     if (this.snowU) this.snowU.uTime.value = t;
     if (this.cloudU) this.cloudU.uTime.value = t;

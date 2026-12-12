@@ -550,6 +550,17 @@ export class Dragon {
         if (s.el > 0.9) done = true;
         break;
       }
+      case 'snapAt': {
+        // a moth flutters too close: a quick lunge and clap of the jaws (always misses)
+        s.el = (s.el || 0) + dt;
+        const base = this.poses[this.alt > 0.05 ? 'sit' : 'stand'];
+        const k = s.el < 0.25 ? s.el / 0.25 : Math.max(0, 1 - (s.el - 0.25) / 0.4);
+        this.rig.setPose({ ...base, jaw: s.el < 0.22 ? 0.9 : 0.05, headPitch: (base.headPitch || 0) + 0.35 * k, neckPitch: (base.neckPitch || 0) - 0.25 * k });
+        if (s.target) { this.lookAt = s.target; this.lookUntil = this.t + 0.5; }
+        if (!s.did && s.el > 0.22) { s.did = true; w.audio?.tap?.(260); }
+        if (s.el > 0.8) done = true;
+        break;
+      }
       case 'sneeze': {
         // coin dust tickles: head lifts with a few hitching breaths... then snaps down in a sneeze of sparks and smoke
         s.el = (s.el || 0) + dt;
