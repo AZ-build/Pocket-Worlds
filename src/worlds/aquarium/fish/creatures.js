@@ -111,7 +111,8 @@ export class Mover {
     this.avoid(_force, avoidAhead);
     _desired.copy(desiredVel);
     // burst and coast: real fish swim in pulses of a few tail beats, then glide
-    this._cycle = (this._cycle ?? Math.random() * 10) + dt * (this.cfg.pulse ?? 0.55) * (0.8 + 0.4 * Math.sin(this._cycle * 0.37));
+    if (!Number.isFinite(this._cycle)) this._cycle = Math.random() * 10;
+    this._cycle += dt * (this.cfg.pulse ?? 0.55) * (0.8 + 0.4 * Math.sin(this._cycle * 0.37));
     const pulse = Math.pow(0.5 + 0.5 * Math.sin(this._cycle * Math.PI * 2), 2);
     this.coast = 1 - pulse;
     _desired.multiplyScalar(0.72 + 0.5 * pulse).add(_force);
@@ -123,6 +124,7 @@ export class Mover {
     const gaining = _desired.lengthSq() > this.vel.lengthSq();
     this.vel.lerp(_desired, 1 - Math.exp(-accel * dt * (gaining ? 1 : 0.55)));
     this.pos.addScaledVector(this.vel, dt);
+    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z + this.vel.x + this.vel.y + this.vel.z)) { const b = this.ctx.bounds; this.pos.set(0, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2); this.vel.set(0.5, 0, 0); }
     this.hardClamp();
     const prevSpeed = this.speed;
     this.speed = this.vel.length();
