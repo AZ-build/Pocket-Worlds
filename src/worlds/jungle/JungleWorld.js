@@ -18,6 +18,21 @@ import { Flutterers, FallingLeaves } from '../common/Flutter.js';
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 const _moonTint = new THREE.Color('#7fa4e0');
+let _fruitTex = null;
+/** a ripe mango skin: green at the stem shading through gold to a red blush, with fine lenticel dots */
+function fruitTexture() {
+  if (_fruitTex) return _fruitTex;
+  const c = canvas(128, 128), g = c.getContext('2d'), r = mulberry32(321);
+  const grd = g.createLinearGradient(0, 0, 0, 128); // sphere v: 0 at the bottom pole, 1 at the stem (canvas top)
+  grd.addColorStop(0, '#6a9a2a'); grd.addColorStop(0.22, '#c8b030'); grd.addColorStop(0.55, '#ffb030'); grd.addColorStop(1, '#ff8a2a');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const bl = g.createRadialGradient(40, 80, 4, 40, 80, 60); bl.addColorStop(0, 'rgba(220,50,40,0.75)'); bl.addColorStop(1, 'rgba(220,50,40,0)');
+  g.fillStyle = bl; g.fillRect(0, 0, 128, 128); g.save(); g.translate(128, 0); g.fillRect(-128, 0, 128, 128); g.restore();
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,240,180,${0.25 + r() * 0.35})`; g.fillRect(r() * 128, r() * 128, 1, 1); }
+  _fruitTex = toTex(c);
+  return _fruitTex;
+}
+
 export class JungleWorld extends RoomWorld {
   setup() {
     this.audio = new Ambience({
@@ -640,7 +655,7 @@ export class JungleWorld extends RoomWorld {
     group.add(vf.build({ amount: 1.3 }));
 
     // fruit hanging in the canopy (decor) + mushrooms by the tree
-    const fruitMat = new THREE.MeshStandardMaterial({ color: '#ff9a2e', roughness: 0.45 });
+    const fruitMat = new THREE.MeshPhysicalMaterial({ map: fruitTexture(), roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.35, sheen: 0.3 });
     for (let i = 0; i < 5; i++) {
       const pt = this.branchCurve.getPointAt(0.2 + i * 0.15);
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), fruitMat);
@@ -818,12 +833,14 @@ export class JungleWorld extends RoomWorld {
   onFeed(x, z) {
     if (this.fruits.length >= 3) { this.engine.ui?.toast(`${this.lemur.name} has plenty for now`); return; }
     if (x === undefined) { x = (Math.random() - 0.5) * this.W * 0.6; z = -2.5 - Math.random() * 5; }
-    const colors = ['#ffb02e', '#ff7a2e', '#ffd23f', '#f2563a'];
-    const mat = new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)], roughness: 0.45 });
+    const tints = ['#ffffff', '#ffe8d0', '#fff4c0', '#ffd8c8'];
+    const mat = new THREE.MeshPhysicalMaterial({ map: fruitTexture(), color: tints[Math.floor(Math.random() * tints.length)], roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.35 });
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), mat); body.scale.set(1, 1.25, 0.95);
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 5), new THREE.MeshStandardMaterial({ color: '#4f8a2a' })); leaf.position.y = 0.22; leaf.rotation.z = 0.5;
-    g.add(body, leaf); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const leafMat = this._fruitLeafMat || (this._fruitLeafMat = new THREE.MeshStandardMaterial({ color: '#4f8a2a', roughness: 0.6, side: THREE.DoubleSide }));
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4), leafMat); leaf.scale.set(0.035, 0.008, 0.11); leaf.position.set(0.04, 0.215, 0.05); leaf.rotation.set(0.4, 0.6, 0.3);
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.07, 5), new THREE.MeshStandardMaterial({ color: '#5a4020', roughness: 0.9 })); stalk.position.y = 0.23;
+    g.add(body, leaf, stalk); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const fr = { mesh: g, pos: new THREE.Vector3(x, this.H / 2 - 0.4, z), vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, 0), spin: (Math.random() - 0.5) * 6, landed: false, held: false, bites: 0, id: Math.random() };
     g.position.copy(fr.pos);
     this.root.add(g);
