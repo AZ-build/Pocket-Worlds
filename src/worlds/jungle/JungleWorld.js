@@ -90,6 +90,7 @@ export class JungleWorld extends RoomWorld {
     this._buildRope(group);
     this._buildBall(group, P);
     this._buildRain(group, W, H, D);
+    this._buildGlowShrooms(group);
 
     // light shafts slanting through the canopy toward the sun spot
     this.shafts = buildShafts(6, { from: new THREE.Vector3(-0.15 * W, H / 2, -7), spread: new THREE.Vector3(W * 0.6, 0, 6), length: H * 1.25, width: 1.5, color: '#fff3cf', seed: 4 });
@@ -140,6 +141,7 @@ export class JungleWorld extends RoomWorld {
         new THREE.Vector3(P.deck.x - 1.25, P.deck.y, P.deck.z + 0.55),
       ],
     };
+    this.nav.obstacles.push({ x: -0.9, z: -3.4, r: 0.55 }); // the front glow-mushroom cluster: walk round, not through
   }
 
   relayout() { this.lemur?.relayout(this.nav); }
@@ -877,6 +879,36 @@ export class JungleWorld extends RoomWorld {
     return (this.ropeMat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, color: '#e8d8c0', roughness: 0.9 }));
   }
 
+  _buildGlowShrooms(group) {
+    // little clusters of glowing fungi at the tree roots and the edges: pale by day, they light the floor at night
+    const f = this.floorY, rnd = mulberry32(77), stems = [], caps = [];
+    const T = this.places.trunk;
+    const spots = [[T.x + 0.85, T.z + 0.55, 6], [T.x - 0.7, T.z + 0.75, 4], [-3.05, -4.6, 5], [3.1, -8.4, 5], [-0.9, -3.4, 3]];
+    for (const [cx, cz, n] of spots) {
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.28, rr = rnd() * 0.45, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+        const h = 0.3 + rnd() * 0.45, cr = 0.13 + rnd() * 0.15, lean = (rnd() - 0.5) * 0.35;
+        const st = new THREE.CylinderGeometry(cr * 0.22, cr * 0.3, h, 6, 1, true); st.translate(0, h / 2, 0); st.rotateZ(lean); st.translate(x, f, z); stems.push(st);
+        const cp = new THREE.SphereGeometry(cr, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2); cp.scale(1, 0.55, 1);
+        cp.translate(-Math.sin(lean) * h, Math.cos(lean) * h - cr * 0.05, 0); cp.translate(x, f, z); caps.push(cp);
+      }
+    }
+    this.shroomStemMat = new THREE.MeshStandardMaterial({ color: '#d8e0c8', roughness: 0.7, emissive: '#3affb0', emissiveIntensity: 0 });
+    this.shroomCapMat = new THREE.MeshStandardMaterial({ color: '#b8d8b0', roughness: 0.5, emissive: '#5affd0', emissiveIntensity: 0, side: THREE.DoubleSide });
+    const sm = new THREE.Mesh(mergeGeometries(stems), this.shroomStemMat), cm = new THREE.Mesh(mergeGeometries(caps), this.shroomCapMat);
+    sm.castShadow = cm.castShadow = false; sm.receiveShadow = cm.receiveShadow = true;
+    group.add(sm, cm);
+    // a soft pool of their light on the ground under each cluster
+    const c = canvas(64, 64), g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, 'rgba(120,255,210,0.9)'); rg.addColorStop(1, 'rgba(120,255,210,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+    this.shroomPoolMat = new THREE.MeshBasicMaterial({ map: toTex(c, { repeat: false }), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    for (const [cx, cz, n] of spots) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.shroomPoolMat); const sz = 0.9 + n * 0.12;
+      m.scale.set(sz, sz, 1); m.rotation.x = -Math.PI / 2; m.position.set(cx, f + 0.03, cz); m.userData.noShadow = true; m.renderOrder = 2;
+      group.add(m);
+    }
+  }
+
   _buildRain(group, W, H, D) {
     // a passing tropical shower every few minutes: slanting streaks in two depth sheets, rings on the pool
     this.rainU = { uTime: { value: 0 }, uI: { value: 0 } };
@@ -954,6 +986,7 @@ export class JungleWorld extends RoomWorld {
     if (this.sway.uTrans) this.sway.uTrans.value = 0.7 * (1 - L.night);
     if (this.shafts) { const u = this.shafts.userData.uniforms; u.uI.value = (L.shafts * 0.16 + L.night * 0.07) * (1 - rk * 0.85); u.uColor.value.set('#fff3cf').lerp(_moonTint, L.night); }
     if (this.motes) { this.motes.uniforms.uLight.value = L.motes; this.flies.uniforms.uLight.value = L.fireflies; }
+    if (this.shroomCapMat) { const k = L.night; this.shroomCapMat.emissiveIntensity = 0.05 + k * 2.6; this.shroomStemMat.emissiveIntensity = k * 0.5; this.shroomPoolMat.opacity = k * 0.35; }
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
     if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
     if (this.windowMat) this.windowMat.emissiveIntensity = L.lantern * 1.6;
