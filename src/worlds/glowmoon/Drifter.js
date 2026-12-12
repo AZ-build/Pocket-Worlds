@@ -352,7 +352,7 @@ export class Drifter {
     // solid things: never overlap a friend, an island or the crystal; slide off them instead
     for (const o of w.creatures) {
       if (o === this) continue;
-      const d = _v.subVectors(this.pos, o.pos), l = d.length(), min = (this.size + o.size) * 0.85;
+      const d = _v.subVectors(this.pos, o.pos), l = d.length(), min = (this.size + o.size) * 1.02;
       if (l < min && l > 1e-3) { const k = (min - l) * 0.5 / l; this.pos.addScaledVector(d, k); o.pos.addScaledVector(d, -k); const vn = this.vel.dot(d) / l; if (vn < 0) this.vel.addScaledVector(d, -vn / l); }
     }
     for (const isl of w.islands || []) {
@@ -421,7 +421,21 @@ export class Drifter {
         _v2.copy(P[i - 1]).addScaledVector(down, seg).add(_v2.set(0, 0, 0));
         const target = P[i - 1].clone().addScaledVector(down, seg);
         target.x += Math.cos(T.a + 1.57) * w; target.z += Math.sin(T.a + 1.57) * w;
+        // water drag: tentacles stream out behind when the bell swims
+        target.addScaledVector(this.vel, -seg * 0.55 * (i / P.length));
         P[i].lerp(target, Math.min(1, dt * (6 - i * 0.5)));
+        // tentacles drape around friends rather than through their bells
+        for (const o of this.world.creatures) {
+          if (o === this) continue;
+          const dd = _v2.subVectors(P[i], o.pos), ll = dd.length(), mn = o.size * 0.95;
+          if (ll < mn && ll > 1e-4) P[i].addScaledVector(dd, (mn - ll) / ll);
+        }
+        // and over the islands (when resting on top they drape over the edge)
+        for (const isl of this.world.islands || []) {
+          const c = isl.group.position, R = isl.r * 0.88, cy = c.y - isl.r * 0.25;
+          const dx = P[i].x - c.x, dy = (P[i].y - cy) * 1.7, dz = P[i].z - c.z, ll = Math.hypot(dx, dy, dz);
+          if (ll < R && ll > 1e-4) { const k = (R - ll) / ll; P[i].x += dx * k; P[i].y += dy * k / 1.7; P[i].z += dz * k; }
+        }
         const d = _v2.subVectors(P[i], P[i - 1]); const l = d.length() || 1e-4;
         P[i].copy(P[i - 1]).addScaledVector(d, seg / l);
       }
