@@ -144,3 +144,21 @@ export class FallingLeaves {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+/**
+ * When a creature has sat still for a while, one of the flutterers may come and rest on its head;
+ * it lifts off again as soon as the creature moves. Call every frame; `st` is a little state object kept by the caller.
+ */
+export function headVisit(F, c, st, dt, { lift = 0.3, fwd = 0, after = 6, rate = 0.03 } = {}) {
+  if (!F || !c?.rig?.head) return;
+  const hp = st.p || (st.p = new THREE.Vector3());
+  c.rig.head.getWorldPosition(hp); hp.y += lift; hp.z += fwd;
+  const still = (c.speed || 0) < 0.08 && c.surface !== 'climb' && c.surface !== 'air';
+  st.still = still ? (st.still || 0) + dt : 0;
+  const on = F.list.find((b) => b.perch === hp);
+  if (on && !still) { on.perch = null; on.restT = 10 + Math.random() * 10; }
+  else if (!on && st.still > after && F.group.visible && Math.random() < dt * rate) {
+    const b = F.list.find((b) => !b.perch); if (b) { b.perch = hp; b.rest = 6 + Math.random() * 8; }
+  }
+  return on;
+}

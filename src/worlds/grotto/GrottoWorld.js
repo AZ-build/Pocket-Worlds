@@ -12,7 +12,7 @@ import { makePip } from './Pip.js';
 import { bakeGroup } from '../common/bake.js';
 import { addMossTop } from '../common/detail.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Flutterers } from '../common/Flutter.js';
+import { Flutterers, headVisit } from '../common/Flutter.js';
 import { grassField, leafLitter } from '../common/groundcover.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
@@ -1172,6 +1172,7 @@ export class GrottoWorld extends RoomWorld {
     if (this.mushLight) this.mushLight.intensity = (L.mush * 3 + this.mushTaps[0].kick * 6 + this.mushTaps[1].kick * 3) * pulse;
     this.flash.intensity *= Math.exp(-dt * 5);
     this.flies?.update(t); this.spores?.update(t); this.dust?.update(t);
+    headVisit(this.moths, this.pip, this._mVisit || (this._mVisit = {}), dt, { lift: 0.62, fwd: 0.1 });
     this.moths?.update(dt, t);
     if (this.flies) this.flies.uniforms.uLight.value = 0.25 + L.night * 0.75;
     this._updateYarn(dt);
