@@ -242,6 +242,8 @@ export class Lemur {
       // now and then a stretch on arrival or a yawn before settling, so idle time isn't just sitting
       const r = Math.random();
       if (r < 0.16) P.push({ type: 'pose', pose: 'stretch', dur: 2.2, look: 'none' }, { type: 'pose', pose: 'stand', dur: 0.5 });
+      // lemurs often rear up on their hind legs to scan around like a sentry
+      if (r >= 0.16 && r < 0.3) P.push({ type: 'pose', pose: 'upright', dur: 2.5 + Math.random() * 2, look: 'around' });
       P.push({ type: 'pose', pose: Math.random() < 0.6 ? 'sit' : 'stand', dur: 2 + Math.random() * 4, look: Math.random() < 0.5 ? 'eye' : 'around' });
       if (r > 0.84 || (r > 0.7 && this.energy < 0.4)) P.push({ type: 'pose', pose: 'yawn', dur: 1.7, look: 'none' }, { type: 'pose', pose: 'sit', dur: 1.5 });
     } else if (kind === 'lookout') {
