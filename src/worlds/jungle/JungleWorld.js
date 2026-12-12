@@ -666,6 +666,25 @@ export class JungleWorld extends RoomWorld {
       m.renderOrder = 4;
       group.add(m);
     }
+    // a little spray-bow in the mist by day: a short shimmering arc of colour that comes and goes with the spray
+    this.sprayBowU = { uTime: this.fallUniforms.uTime, uI: { value: 0 } };
+    const sb = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.0), new THREE.ShaderMaterial({
+      uniforms: this.sprayBowU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime, uI; varying vec2 vUv;
+        void main(){
+          if (uI < 0.005) discard;
+          vec2 p = (vUv - vec2(0.5, 0.0)) * vec2(1.0, 0.75);
+          float b = (length(p) / 0.62 - 0.8) / 0.14;
+          if (b < 0.0 || b > 1.0) discard;
+          vec3 c = clamp(vec3(abs(b * 6.0 - 3.0) - 1.0, 2.0 - abs(b * 6.0 - 2.0), 2.0 - abs(b * 6.0 - 4.0)), 0.0, 1.0);
+          float edge = smoothstep(0.0, 0.3, b) * smoothstep(1.0, 0.7, b);
+          float arc = smoothstep(0.02, 0.3, vUv.x) * smoothstep(0.98, 0.7, vUv.x) * smoothstep(0.0, 0.2, vUv.y); // only part of the arc shows, where the spray is
+          float shimmer = 0.55 + 0.45 * sin(uTime * 1.3 + vUv.x * 7.0) * sin(uTime * 0.7 - vUv.y * 5.0);
+          gl_FragColor = vec4(c * edge * arc * shimmer * uI * 0.32, 1.0);
+        }`,
+    }));
+    sb.position.set(bottom.x - 0.5, f + 0.75, bottom.z + 0.9); sb.renderOrder = 5; sb.userData.noShadow = true; group.add(sb);
     // wet, glistening rock right behind the curtain
     const sheen = new THREE.Mesh(rockGeometry(31, { lumpy: 0.15, flat: 0.6 }), new THREE.MeshPhysicalMaterial({ map: stone.map, normalMap: stone.normal, color: '#6f7a72', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }));
     sheen.position.set((top.x + bottom.x) / 2 + 0.05, (top.y + bottom.y) / 2, top.z - 0.45);
@@ -1118,6 +1137,7 @@ export class JungleWorld extends RoomWorld {
       const bowWant = t < (R.bowUntil || 0) ? Math.max(0, 1 - (this.lighting?.night || 0) * 2) : 0;
       R.bow = (R.bow || 0) + (bowWant - (R.bow || 0)) * Math.min(1, dt * 0.25);
       if (this.bowU) this.bowU.uI.value = R.bow;
+      if (this.sprayBowU) this.sprayBowU.uI.value = Math.max(0, 1 - (this.lighting?.night || 0) * 2) * (1 - R.k);
       this.rainU.uI.value = R.k;
       this.audio?.setRain(R.k);
       // things stay wet for a while after the shower: glossier and a touch darker, then slowly dry
