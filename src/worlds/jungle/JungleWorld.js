@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { bumpBall } from '../common/Collide.js';
 import { RoomWorld } from '../common/RoomWorld.js';
 import { Foliage, rockGeometry, trunkGeometry, vineGeometry } from '../common/plants.js';
-import { barkTextures, plankTextures, stoneTextures, soilTextures, leafAtlas, canvas, toTex } from '../common/tex.js';
+import { barkTextures, plankTextures, stoneTextures, soilTextures, leafAtlas, canvas, toTex, soilSectionCanvas } from '../common/tex.js';
 import { swayMaterial } from '../common/sway.js';
 import { Motes, buildShafts } from '../common/Particles.js';
 import { TubeChain } from '../common/Chain.js';
@@ -161,14 +161,20 @@ export class JungleWorld extends RoomWorld {
     const eg = new THREE.PlaneGeometry(W, edgeH, 40, 1);
     const ep = eg.attributes.position;
     for (let i = 0; i < ep.count; i++) { const x = ep.getX(i); const top = ep.getY(i) > 0; ep.setY(i, top ? this.floorAt(x, -0.2) : f - edgeH); ep.setZ(i, -0.2); }
-    const edgeTex = canvas(256, 64); {
-      const g = edgeTex.getContext('2d');
-      const grd = g.createLinearGradient(0, 0, 0, 64); grd.addColorStop(0, '#4e6b2a'); grd.addColorStop(0.12, '#3d2a1c'); grd.addColorStop(1, '#22160e');
-      g.fillStyle = grd; g.fillRect(0, 0, 256, 64);
-      const r = mulberry32(4);
-      for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(${150 + r() * 60},${130 + r() * 50},${110 + r() * 40},${0.3 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, 10 + r() * 54, 1 + r() * 4, 1 + r() * 3, r() * 3, 0, 7); g.fill(); }
-    }
-    group.add(new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: toTex(edgeTex, { repeat: false }), roughness: 1 })));
+    // rainforest soil: a thick layer of fallen leaves on top, red-brown earth below, roots and a shiny beetle
+    const edgeTex = soilSectionCanvas({
+      pal: [[0, '#2a1a10'], [0.25, '#4a2a18'], [0.55, '#5a3420'], [0.85, '#4a2c1c'], [1, '#2a1a10']], worm: true,
+      extra: (g, EW) => {
+        for (let i = 0; i < 700; i++) { const x = Math.random() * EW, y = 6 + Math.random() * 34 * Math.random(); const hue = Math.random();
+          g.fillStyle = hue < 0.4 ? `rgb(${150 + Math.random() * 60 | 0},${80 + Math.random() * 40 | 0},${30})` : hue < 0.75 ? `rgb(${90 + Math.random() * 40 | 0},${55 + Math.random() * 20 | 0},${25})` : `rgb(${60},${80 + Math.random() * 30 | 0},${30})`;
+          g.beginPath(); g.ellipse(x, y, 3 + Math.random() * 6, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 0.8, 0, 7); g.fill(); }
+        const bx = 300, by = 120; g.fillStyle = '#10301e'; g.beginPath(); g.ellipse(bx, by, 9, 6, 0.2, 0, 7); g.fill();
+        g.fillStyle = 'rgba(120,255,180,0.5)'; g.beginPath(); g.ellipse(bx - 2, by - 2, 4, 2, 0.2, 0, 7); g.fill();
+        g.strokeStyle = '#0a1a10'; g.lineWidth = 1; for (const d of [-5, 0, 5]) { g.beginPath(); g.moveTo(bx + d, by + 4); g.lineTo(bx + d * 1.4, by + 10); g.stroke(); }
+      },
+    });
+    const edgeMap = toTex(edgeTex, { repeat: false });
+    group.add(new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: edgeMap, roughness: 1, emissiveMap: edgeMap, emissive: '#4a3a2a' })));
 
     // the rainforest beyond: a hazy sky and four layers of foliage at real depths, so
     // tilting the phone shows true parallax between near and far trees

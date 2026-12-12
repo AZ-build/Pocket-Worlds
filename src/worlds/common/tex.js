@@ -368,3 +368,51 @@ export function gradientTex(stops, { w = 4, h = 128, horizontal = false } = {}) 
 }
 
 export { canvas, toTex };
+
+/**
+ * A terrarium-style soil cross-section (1024x256 canvas): strata, shaded pebbles, roots with
+ * rootlets, a grassy lip. Options add a worm tunnel, buried treasures or custom drawing.
+ */
+export function soilSectionCanvas({ pal = [[0, '#2c2014'], [0.3, '#3a2a1a'], [0.55, '#4a3a26'], [0.8, '#3e2e20'], [1, '#2a1c12']], worm = true, treasure = false, extra = null } = {}) {
+    // drawn like a terrarium side view: grassy lip, dark topsoil full of fine rootlets, sandy middle with
+    // shaded pebbles, clay at the bottom, a worm tunnel and a few things Pip would love to dig up
+  const EW = 1024, EH = 256, ec = canvas(EW, EH), g = ec.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, EH);
+    pal.forEach(([o, c]) => grd.addColorStop(o, c));
+    g.fillStyle = grd; g.fillRect(0, 0, EW, EH);
+    for (let i = 0; i < 9000; i++) { const y = Math.random() * EH; g.fillStyle = `rgba(${90 + Math.random() * 90 | 0},${70 + Math.random() * 60 | 0},${50 + Math.random() * 40 | 0},${0.15 + Math.random() * 0.3})`; g.fillRect(Math.random() * EW, y, 1 + Math.random() * 2, 1 + Math.random() * 1.5); }
+    // wavy strata lines
+    for (let k = 0; k < 5; k++) { const y0 = 50 + k * 42 + Math.random() * 10; g.strokeStyle = `rgba(${k % 2 ? 150 : 40},${k % 2 ? 120 : 28},${k % 2 ? 80 : 18},0.25)`; g.lineWidth = 2 + Math.random() * 3; g.beginPath(); for (let x = 0; x <= EW; x += 16) g.lineTo(x, y0 + Math.sin(x * 0.01 + k) * 5 + Math.sin(x * 0.037 + k * 2) * 2); g.stroke(); }
+    // pebbles: lit from above, a dark contact shadow below
+    for (let i = 0; i < 100; i++) {
+      const x = Math.random() * EW, y = 70 + Math.random() * 180, rx = 3 + Math.random() * 12, ry = rx * (0.55 + Math.random() * 0.3), l = 110 + Math.random() * 90;
+      g.fillStyle = 'rgba(10,6,2,0.5)'; g.beginPath(); g.ellipse(x + 1, y + ry * 0.5, rx, ry * 0.8, 0, 0, 7); g.fill();
+      const pg = g.createRadialGradient(x - rx * 0.3, y - ry * 0.4, 1, x, y, rx);
+      const tr = 0.9 + Math.random() * 0.25, tb = 0.6 + Math.random() * 0.25; pg.addColorStop(0, `rgb(${l * tr | 0},${l * 0.88 | 0},${l * tb | 0})`); pg.addColorStop(0.6, `rgb(${l * tr * 0.7 | 0},${l * 0.6 | 0},${l * tb * 0.65 | 0})`); pg.addColorStop(1, `rgb(${l * 0.35 | 0},${l * 0.3 | 0},${l * 0.22 | 0})`);
+      g.fillStyle = pg; g.beginPath(); g.ellipse(x, y, rx, ry, (Math.random() - 0.5) * 0.6, 0, 7); g.fill();
+    }
+    // roots: thick ones tapering down, with hair rootlets
+    for (let i = 0; i < 18; i++) {
+      let x = Math.random() * EW, y = 0, w = 2 + Math.random() * 4;
+      for (let k = 0; k < 14 && w > 0.4; k++) {
+        const nx = x + (Math.random() - 0.5) * 30, ny = y + 10 + Math.random() * 14;
+        g.strokeStyle = 'rgba(190,150,100,0.75)'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+        if (Math.random() < 0.5) { g.strokeStyle = 'rgba(200,170,120,0.35)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + (Math.random() - 0.5) * 24, ny + 6 + Math.random() * 10); g.stroke(); }
+        x = nx; y = ny; w *= 0.86;
+      }
+    }
+    // a worm tunnel and its worm
+    if (worm) { g.strokeStyle = 'rgba(20,12,6,0.7)'; g.lineWidth = 7; g.beginPath(); g.moveTo(600, 90); g.bezierCurveTo(660, 120, 620, 170, 700, 190); g.stroke();
+      g.strokeStyle = '#c87a6a'; g.lineWidth = 4.5; g.beginPath(); g.moveTo(655, 150); g.bezierCurveTo(650, 165, 665, 180, 690, 186); g.stroke(); }
+    // buried treasures: an acorn, a brass button, a blue marble
+    if (treasure) { const ac = (x, y) => { g.fillStyle = '#8a5a2a'; g.beginPath(); g.ellipse(x, y + 4, 6, 8, 0, 0, 7); g.fill(); g.fillStyle = '#5a3a1a'; g.beginPath(); g.ellipse(x, y - 2, 7, 4, 0, 0, 7); g.fill(); };
+      ac(180, 150); ac(860, 205);
+      const bt = g.createRadialGradient(408, 196, 1, 410, 200, 8); bt.addColorStop(0, '#fff0b0'); bt.addColorStop(1, '#a87a2a'); g.fillStyle = bt; g.beginPath(); g.arc(410, 200, 8, 0, 7); g.fill();
+      g.fillStyle = '#5a3a10'; for (const [dx, dy] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { g.beginPath(); g.arc(410 + dx, 200 + dy, 1, 0, 7); g.fill(); }
+      const mb = g.createRadialGradient(948, 128, 1, 950, 131, 7); mb.addColorStop(0, '#d8f0ff'); mb.addColorStop(1, '#2a5aa8'); g.fillStyle = mb; g.beginPath(); g.arc(950, 131, 7, 0, 7); g.fill(); }
+    if (extra) extra(g, EW, EH);
+    // grass and moss lip hanging over the top edge
+    g.fillStyle = '#3a5a1c'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= EW; x += 8) g.lineTo(x, 5 + Math.sin(x * 0.05) * 2 + Math.random() * 4); g.lineTo(EW, 0); g.fill();
+    for (let i = 0; i < 600; i++) { const x = Math.random() * EW; g.strokeStyle = `rgba(${70 + Math.random() * 40 | 0},${110 + Math.random() * 50 | 0},${30},0.8)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 3); g.lineTo(x + (Math.random() - 0.5) * 4, 6 + Math.random() * 10); g.stroke(); }
+  return ec;
+}
