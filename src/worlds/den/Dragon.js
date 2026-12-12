@@ -588,6 +588,23 @@ export class Dragon {
     const a = pts[pts.length - 1], b = pts[pts.length - 2];
     if (!this.spade.parent && this.rig.group.parent) this.rig.group.parent.add(this.spade);
     this.spade.position.copy(a);
+    if (this.spade.userData.glow) {
+      // the tail-light breathes: a slow pulse, brighter when awake, with a soft halo
+      const S = this.spade;
+      if (!S.userData.base) {
+        S.userData.base = S.material.color.clone();
+        const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+        const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,236,170,0.9)'); rg.addColorStop(0.3, 'rgba(255,220,140,0.35)'); rg.addColorStop(1, 'rgba(255,200,120,0)');
+        g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+        S.userData.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        S.userData.halo.scale.setScalar(0.9); S.add(S.userData.halo);
+      }
+      const asleep = this.rig.cur.eyesOpen < 0.3;
+      const p = 0.75 + 0.25 * Math.sin(this.rig.breath * (asleep ? 0.6 : 1.0));
+      S.material.color.copy(S.userData.base).multiplyScalar((asleep ? 0.6 : 1) * p);
+      S.userData.halo.material.opacity = (asleep ? 0.45 : 0.75) * p;
+      S.userData.halo.scale.setScalar(0.75 + 0.25 * p);
+    }
     this.spade.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _v2.subVectors(a, b).normalize());
   }
 
