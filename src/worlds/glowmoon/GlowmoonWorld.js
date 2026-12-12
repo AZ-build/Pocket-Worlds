@@ -171,6 +171,28 @@ export class GlowmoonWorld extends RoomWorld {
       this.whale.position.set(0, 0, -D + 0.08); this.whale.userData.noShadow = true; this.whale.visible = false; group.add(this.whale);
       this.whaleS = { next: 25 + Math.random() * 40, x: 0, dir: 1, y: 0, W, H };
     }
+    { // every so often a soft aurora unrolls across the painted sky, ripples for a minute, then fades
+      this.auroraU = { uTime: { value: 0 }, uA: { value: 0 } };
+      const am = new THREE.ShaderMaterial({ uniforms: this.auroraU, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uTime, uA; varying vec2 vUv;
+          float h(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+          float n(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h(i), h(i + 1.), f); }
+          void main(){
+            if (uA < 0.005) discard;
+            float x = vUv.x, t = uTime;
+            float band = 0.35 + 0.12 * sin(x * 4.0 + t * 0.12) + 0.06 * sin(x * 9.0 - t * 0.2);
+            float d = vUv.y - band;
+            float curtain = smoothstep(-0.06, 0.0, d) * exp(-max(d, 0.0) * 4.5); // sharp lower hem, long soft rise
+            float rays = 0.45 + 0.55 * n(x * 38.0 + t * 0.35) * n(x * 13.0 - t * 0.2 + 5.0);
+            vec3 col = mix(vec3(0.25, 1.0, 0.6), vec3(0.6, 0.35, 1.0), smoothstep(0.0, 0.35, d));
+            float edges = smoothstep(0.0, 0.18, x) * smoothstep(1.0, 0.82, x);
+            gl_FragColor = vec4(col * curtain * rays * edges * uA * 0.8, 1.0);
+          }` });
+      this.aurora = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.1, H * 0.42), am);
+      this.aurora.position.set(0, H * 0.31, -D + 0.06); this.aurora.userData.noShadow = true; this.aurora.renderOrder = -1; this.aurora.visible = false; group.add(this.aurora);
+      this.auroraS = { next: 60 + Math.random() * 90, until: 0 };
+    }
     // dark rock walls with crystal seams
     const rock = stoneTextures({ key: 'moonRock', lo: '#2e2648', hi: '#7a6aa8' });
     // walls glow faintly with reflected garden light (rock at low strength) plus bright veins on top
@@ -687,6 +709,13 @@ export class GlowmoonWorld extends RoomWorld {
   tick(dt, t) {
     this._updateCrab(dt, t);
     this._updateLeaper(dt, t);
+    if (this.aurora) {
+      const A = this.auroraS; this.auroraU.uTime.value = t;
+      if (t > A.next && !this.aurora.visible) { A.until = t + 50 + Math.random() * 30; A.next = A.until + 150 + Math.random() * 150; this.aurora.visible = true; }
+      const want = t < A.until ? 1 : 0, u = this.auroraU.uA;
+      u.value += (want - u.value) * Math.min(1, dt * 0.25);
+      if (!want && u.value < 0.01) { u.value = 0; this.aurora.visible = false; }
+    }
     if (this.whale) {
       const S = this.whaleS; this.whaleU.uTime.value = t;
       if (!this.whale.visible && t > S.next) { S.dir = Math.random() < 0.5 ? 1 : -1; S.x = -S.dir * (S.W / 2 + 2.4); S.y = S.H * (0.29 + Math.random() * 0.07); this.whale.visible = true; this.whale.scale.x = S.dir; }
