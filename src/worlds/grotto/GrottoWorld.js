@@ -221,6 +221,7 @@ export class GrottoWorld extends RoomWorld {
     this._buildGlowMoss(group, W, H, D, f, rnd);
     this._buildRoots(group, W, H, D, f, rnd);
     this._buildMushrooms(group, P, W, D, f, rnd);
+    this._buildSnail(group);
     this._buildBrackets(group, W, D, f, rnd);
     this._buildStump(group, P, f, rnd);
     this._buildLantern(group, P, f);
@@ -600,7 +601,7 @@ export class GrottoWorld extends RoomWorld {
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08), u * h)); }
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
     const lean = (rnd() - 0.5) * 0.12; stem.rotation.z = lean;
-    g.add(stem);
+    g.add(stem); g.userData.lean = lean;
     if (h > 2.2) {
       // tall ones get a drooping skirt (annulus) under the cap and a bulb at the foot
       const r0 = capR * 0.22 * 1.06, sk = [];
@@ -656,6 +657,7 @@ export class GrottoWorld extends RoomWorld {
     const big = [[P.mush1, '#c85a8a', '#ff7ad8'], [P.mush2, '#4a8ac8', '#5ae8ff']];
     for (const [m, col, glow] of big) {
       const g = this._mushroom(m.r, m.h, col, glow, rnd);
+      if (m === P.mush1) this.snailStem = { x: m.x, z: m.z, capR: m.r, h: m.h, lean: g.userData.lean };
       g.position.set(m.x, f, m.z); group.add(g);
       this.mushTaps.push({ pos: new THREE.Vector3(m.x, f + m.h, m.z), r: m.r + 0.3, glow, kick: 0 });
     }
@@ -1016,7 +1018,56 @@ export class GrottoWorld extends RoomWorld {
   serializeExtra() { return { hoard: this.hoardCount }; }
   resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.pip?.dispose(); }
 
+  _buildSnail(group) {
+    // a garden snail slowly working its way up and down the big pink mushroom's stem
+    if (!this.snailStem) return;
+    const S = new THREE.Group(), body = new THREE.Group(); S.add(body);
+    const skin = new THREE.MeshPhysicalMaterial({ color: '#c9b48c', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.2, sheen: 0.3 });
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.3, 4, 10), skin); foot.scale.z = 0.55; foot.position.z = 0.03; body.add(foot);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), skin); head.scale.set(0.9, 1.1, 0.8); head.position.set(0, 0.19, 0.05); body.add(head);
+    const stalks = [];
+    for (const sx of [-1, 1]) {
+      const st = new THREE.Group(); st.position.set(sx * 0.025, 0.22, 0.07); st.rotation.set(0.5, 0, -sx * 0.35);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.013, 0.12, 6), skin); c.position.y = 0.06; st.add(c);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), new THREE.MeshStandardMaterial({ color: '#2a2018', roughness: 0.3 })); e.position.y = 0.125; st.add(e);
+      body.add(st); stalks.push(st);
+    }
+    // the shell: two whorls and a tip, spiral face turned to the viewer, with growth bands from a canvas
+    const c = canvas(128, 32), g = c.getContext('2d');
+    g.fillStyle = '#8a5530'; g.fillRect(0, 0, 128, 32);
+    for (let i = 0; i < 128; i += 6) { g.fillStyle = i % 18 === 0 ? 'rgba(240,210,150,0.55)' : 'rgba(60,30,15,0.35)'; g.fillRect(i, 0, 2, 32); }
+    const shellMat = new THREE.MeshPhysicalMaterial({ map: toTex(c, { repeat: false }), roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.25 });
+    const shell = new THREE.Group(); shell.position.set(0, -0.03, 0.1);
+    const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.05, 10, 24), shellMat); shell.add(w1);
+    const w2 = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.032, 8, 18), shellMat); w2.position.set(0.012, 0.012, 0.035); shell.add(w2);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), shellMat); tip.position.set(0.018, 0.018, 0.055); shell.add(tip);
+    shell.rotation.y = 0.35; body.add(shell);
+    S.scale.setScalar(1.4); S.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    group.add(S);
+    this.snail = { S, body, stalks, y: 2.4, dir: 1, ang: 0, pause: 0, t: 0 };
+  }
+
+  _updateSnail(dt, t) {
+    const n = this.snail; if (!n) return;
+    const M = this.snailStem, f = this.floorY;
+    if (n.pause > 0) n.pause -= dt;
+    else {
+      n.y += n.dir * dt * 0.045;
+      if (Math.random() < dt * 0.03) n.pause = 4 + Math.random() * 8; // stops for a look about
+      if (n.y > 3.7 || n.y < 1.7) { n.dir = -n.dir; n.y = THREE.MathUtils.clamp(n.y, 1.7, 3.7); n.pause = 3; }
+    }
+    const want = n.dir > 0 ? 0 : Math.PI;
+    n.ang += (want - n.ang) * Math.min(1, dt * 0.6);
+    const u = n.y / M.h, rad = M.capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08);
+    n.S.position.set(M.x - Math.sin(M.lean) * n.y, f + n.y * Math.cos(M.lean), M.z + rad + 0.015);
+    n.S.rotation.z = M.lean + n.ang + Math.sin(t * 0.3) * 0.08;
+    const moving = n.pause > 0 ? 0 : 1;
+    n.body.scale.y = 1 + Math.sin(t * 3.2) * 0.04 * moving; // ripples along the foot
+    n.stalks.forEach((st, i) => { st.rotation.x = 0.5 + Math.sin(t * 1.3 + i * 1.7) * 0.18; st.rotation.z = (i ? -1 : 1) * (0.35 + Math.sin(t * 0.9 + i) * 0.12); });
+  }
+
   tick(dt, t) {
+    this._updateSnail(dt, t);
     if (this.pondU) this.pondU.uTime.value = t;
     if (this.doorMat) this.doorMat.uniforms.uTime.value = t;
     if (this.doorMat) { // now and then a shower passes outside the doorway
