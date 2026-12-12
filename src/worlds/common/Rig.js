@@ -277,16 +277,23 @@ export class Rig {
       _axis.set(1, 0, 0).applyQuaternion(_q);
       _dir.applyAxisAngle(_axis, c.tailCurl * (0.4 + u) * 0.35);
       _axis.set(0, 1, 0).applyQuaternion(_q);
-      _dir.applyAxisAngle(_axis, (c.tailSide + Math.sin(tw + u * 3) * 0.04) * (0.3 + u) * 0.3);
+      // a walking swish in time with the stride, travelling down the tail
+      const swish = Math.sin((this.gait?.phase || 0) - u * 1.6) * 0.9 * (this.gait?.amp || 0);
+      _dir.applyAxisAngle(_axis, (c.tailSide + swish + Math.sin(tw + u * 3) * 0.04) * (0.3 + u) * 0.3);
       _dir.y -= c.tailDroop * u * 0.12; _dir.normalize();
       T[i].copy(T[i - 1]).addScaledVector(_dir, seg);
     }
-    if (!this._tailInit) { for (let i = 0; i < n; i++) P[i].copy(T[i]); this._tailInit = true; }
+    if (!this._tailInit) { for (let i = 0; i < n; i++) P[i].copy(T[i]); this._tailV = P.map(() => new THREE.Vector3()); this._tailInit = true; }
     P[0].copy(T[0]);
-    const stiff = this.spec.tail.stiffness || 10;
+    // springy follow-through: each segment chases its target with a little momentum, so the tail
+    // keeps swinging and settles after a stop or a turn instead of tracking rigidly
+    const stiff = this.spec.tail.stiffness || 10, V = this._tailV, h = Math.min(dt, 1 / 30);
     for (let i = 1; i < n; i++) {
-      const kk = 1 - Math.exp(-dt * stiff * (1 - (i / n) * 0.75));
-      P[i].lerp(T[i], kk);
+      const k = stiff * (1 - (i / n) * 0.7), kSpring = k * k * 0.9, damp = 2 * k * 0.55;
+      _v.subVectors(T[i], P[i]).multiplyScalar(kSpring).addScaledVector(V[i], -damp);
+      V[i].addScaledVector(_v, h);
+      P[i].addScaledVector(V[i], h);
+      if (P[i].distanceToSquared(T[i]) > 4) { P[i].copy(T[i]); V[i].set(0, 0, 0); }
     }
     // keep segment lengths, stay above the ground
     for (let i = 1; i < n; i++) {
