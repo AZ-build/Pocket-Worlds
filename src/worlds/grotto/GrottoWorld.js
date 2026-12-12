@@ -247,11 +247,12 @@ export class GrottoWorld extends RoomWorld {
         { x: P.pond.x, z: P.pond.z, r: P.pondR + 0.1 },
         { x: m1.x, z: m1.z, r: 0.5 }, { x: m2.x, z: m2.z, r: 0.4 },
         { x: P.lantern.x - 0.35, z: P.lantern.z, r: 0.35 },
+        { x: P.cup.x, z: P.cup.z, r: 1.4 },
       ],
       hearthFront: new THREE.Vector3(P.lantern.x + 0.35, f, P.lantern.z + 1.5),
       hoardTop: new THREE.Vector3(P.stump.x - 0.15, f + P.stumpH + 0.1, P.stump.z + 0.15),
       hoardEdge: new THREE.Vector3(P.stump.x - 0.6, f, P.stump.z + P.stumpR + 0.7),
-      cushion: P.cup.clone().setY(f + 0.22),
+      cushion: P.cup.clone().setY(f + 0.22), cushionR: 1.75,
       beam: [new THREE.Vector3(m1.x, f + m1.h + 0.38, m1.z + 0.1), new THREE.Vector3(m2.x, f + m2.h + 0.3, m2.z + 0.05)],
     };
   }

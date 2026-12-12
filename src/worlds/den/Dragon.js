@@ -303,7 +303,12 @@ export class Dragon {
     } else if (kind === 'sleep') {
       Pn.push(...this._down(n.hoardEdge.clone()), { type: 'walk', to: n.hoardEdge.clone() }, { type: 'fly', to: new THREE.Vector3(n.hoardTop.x, n.f, n.hoardTop.z), alt: n.hoardTop.y - n.f, short: true }, { type: 'sleep' });
     } else if (kind === 'nap') {
-      Pn.push(...this._down(), { type: 'walk', to: new THREE.Vector3(n.cushion.x, n.f, n.cushion.z) }, { type: 'hop', alt: n.cushion.y - n.f }, { type: 'sleep', nap: true });
+      if (n.cushionR) {
+        // a cushion with sides (Pip's teacup): walk up to the rim, then flutter in over it
+        const a = Math.atan2(this.pos.z - n.cushion.z, this.pos.x - n.cushion.x);
+        const edge = new THREE.Vector3(n.cushion.x + Math.cos(a) * n.cushionR, n.f, n.cushion.z + Math.sin(a) * n.cushionR);
+        Pn.push(...this._down(edge.clone()), { type: 'walk', to: edge }, { type: 'face', target: n.cushion.clone() }, { type: 'fly', to: new THREE.Vector3(n.cushion.x, n.f, n.cushion.z), alt: n.cushion.y - n.f, short: true }, { type: 'sleep', nap: true });
+      } else Pn.push(...this._down(), { type: 'walk', to: new THREE.Vector3(n.cushion.x, n.f, n.cushion.z) }, { type: 'hop', alt: n.cushion.y - n.f }, { type: 'sleep', nap: true });
     } else if (kind === 'follow') {
       Pn.push(...this._down(), { type: 'follow' });
     }
