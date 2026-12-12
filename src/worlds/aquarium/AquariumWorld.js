@@ -11,6 +11,7 @@ import { Bubbles, Motes, Food, GlassOverlay } from './particles.js';
 import { FishModel } from './fish/FishModel.js';
 import { SPECIES } from './fish/species.js';
 import { preloadSculpts } from './fish/sculpts.js';
+import { resolveOverlaps, resolveSurfaces, SurfaceField } from './fish/collide.js';
 import { Fish, School, TRAIT_WORDS } from './fish/creatures.js';
 import { AquariumAudio } from './audio.js';
 
@@ -205,6 +206,10 @@ export class AquariumWorld {
     }
     if (!spots.rest.length) spots.rest.push(new THREE.Vector3(0, -this.H / 4, -D / 2));
     if (!spots.peck.length) spots.peck.push(new THREE.Vector3(0, -this.H / 4, -D / 2));
+    // the real shapes of the hard decor, so fish never clip into stone or coral
+    const SOLID = new Set(['rock', 'rockArch', 'staghorn', 'bushCoral', 'tableCoral', 'brainCoral', 'zoanthids']);
+    ctx.surfaces = new SurfaceField(0.5);
+    for (const d of this.decor) if (SOLID.has(d.def.type)) ctx.surfaces.addObject(d.object);
   }
 
   _spawnCreatures() {
@@ -213,7 +218,13 @@ export class AquariumWorld {
     const list = valid ? saved.creatures : this.config.roster.map((r, i) => ({ id: i + 1, species: r.species, name: r.name, count: r.count }));
     for (const s of list) this._addCreature(s, valid ? s : null);
     this.ctx.fish = this.creatures.filter((c) => c instanceof Fish);
+    this._collectMovers();
     if (valid) this._welcomeBack(saved);
+  }
+
+  /** every individual body (schools contribute each member) for collisions */
+  _collectMovers() {
+    this.ctx.movers = this.creatures.flatMap((c) => (c instanceof School ? c.members : [c]));
   }
 
   _addCreature(def, saved) {
@@ -342,6 +353,7 @@ export class AquariumWorld {
     }
 
     for (const c of this.creatures) c.update(dt);
+    if (this.ctx.movers) { resolveOverlaps(this.ctx.movers, this.ctx.colliders); resolveSurfaces(this.ctx.movers, this.ctx.surfaces); }
     this.bubbles.update(dt, t, this.H / 2);
     this.food.update(dt, t, this.sandHeight, this.H / 2, { x: -j.x * 0.6 });
 

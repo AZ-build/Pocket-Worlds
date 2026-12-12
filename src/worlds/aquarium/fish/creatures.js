@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { avoidFish } from './collide.js';
 
 /**
  * Creature behaviour: a small utility-based brain on top of steering.
@@ -85,6 +86,7 @@ export class Mover {
         p.copy(this.pos).addScaledVector(this.vel, ahead);
       }
     }
+    if (this.ctx.movers) avoidFish(this, this.ctx.movers, out);
     return out;
   }
 
@@ -107,15 +109,24 @@ export class Mover {
   steer(dt, desiredVel, { accel = 3, turn = this.cfg.turn, avoidAhead = 0.7 } = {}) {
     _force.set(0, 0, 0);
     this.avoid(_force, avoidAhead);
-    _desired.copy(desiredVel).add(_force);
+    _desired.copy(desiredVel);
+    // burst and coast: real fish swim in pulses of a few tail beats, then glide
+    this._cycle = (this._cycle ?? Math.random() * 10) + dt * (this.cfg.pulse ?? 0.55) * (0.8 + 0.4 * Math.sin(this._cycle * 0.37));
+    const pulse = Math.pow(0.5 + 0.5 * Math.sin(this._cycle * Math.PI * 2), 2);
+    this.coast = 1 - pulse;
+    _desired.multiplyScalar(0.72 + 0.5 * pulse).add(_force);
     // fish rarely swim steeply
     _desired.y *= 0.65;
     const maxSpd = this.cfg.max;
     if (_desired.length() > maxSpd) _desired.setLength(maxSpd);
-    this.vel.lerp(_desired, 1 - Math.exp(-accel * dt));
+    // gliding fish lose speed slowly (water drag), thrusting fish gain it quickly
+    const gaining = _desired.lengthSq() > this.vel.lengthSq();
+    this.vel.lerp(_desired, 1 - Math.exp(-accel * dt * (gaining ? 1 : 0.55)));
     this.pos.addScaledVector(this.vel, dt);
     this.hardClamp();
+    const prevSpeed = this.speed;
     this.speed = this.vel.length();
+    this.thrust = THREE.MathUtils.lerp(this.thrust ?? 0, (this.speed - prevSpeed) / Math.max(dt, 1e-3), 0.12);
 
     // heading follows velocity when moving, or lookDir when hovering
     let target = _a.copy(this.vel);
@@ -139,7 +150,7 @@ export class Mover {
     const g = this.model.group;
     g.position.copy(this.pos);
     g.rotation.set(this.roll, yaw, pitch, 'YZX');
-    this.model.animate(dt, { speed: this.speed / this.size, turn: this.yawRate, pitch: 0, wiggle: this.cfg.wiggle, inflate: this.inflate });
+    this.model.animate(dt, { speed: this.speed / this.size, turn: this.yawRate, pitch: 0, wiggle: this.cfg.wiggle, inflate: this.inflate, thrust: this.thrust / this.size, coast: this.coast ?? 0 });
   }
 }
 
@@ -455,7 +466,10 @@ export class School {
 
     const cruise = cfg.cruise * (1 - night * 0.6);
     const scatter = now < this.scatterUntil;
+    // the school surges and glides together, with a ripple from fish to fish
+    this._cyc = (this._cyc ?? Math.random() * 10) + dt * (cfg.pulse ?? 0.9);
     for (const m of this.members) {
+      m._cycle = this._cyc - (m.phase % 1) * 0.12;
       const sep = new THREE.Vector3(), ali = new THREE.Vector3(), coh = new THREE.Vector3();
       let n = 0;
       for (const o of this.members) {
@@ -471,7 +485,7 @@ export class School {
       const des = _desired.set(0, 0, 0);
       if (n) {
         ali.multiplyScalar(1 / n); coh.multiplyScalar(1 / n).sub(m.pos);
-        des.addScaledVector(ali, 0.6).addScaledVector(coh, 0.6 * (night > 0.5 ? 0.4 : 1));
+        des.addScaledVector(ali, 0.85).addScaledVector(coh, 0.55 * (night > 0.5 ? 0.4 : 1));   // polarized: neighbours face the same way
       }
       des.add(sep);
       _a.subVectors(goal, m.pos);

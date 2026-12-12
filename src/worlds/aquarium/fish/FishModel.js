@@ -367,15 +367,22 @@ export class FishModel {
   }
 
   /** speed in body lengths / s drives tail beat; turn in rad/s drives bend */
-  animate(dt, { speed = 0.5, turn = 0, pitch = 0, wiggle = 1, inflate = 0 }) {
+  animate(dt, { speed = 0.5, turn = 0, pitch = 0, wiggle = 1, inflate = 0, thrust = 0, coast = 0 }) {
     const u = this.uniforms;
-    const beatHz = (1.2 + speed * 1.6) * wiggle;
+    // tail beats harder while speeding up and almost stops while gliding,
+    // instead of a constant metronome wag
+    const effort = THREE.MathUtils.clamp(0.55 + thrust * 0.9 - coast * 0.35, 0.18, 1.6);
+    const beatHz = (0.9 + speed * 1.5) * wiggle * (0.65 + 0.35 * effort);
     u.uPhase.value += dt * beatHz * Math.PI * 2;
-    const ampTarget = 0.035 + Math.min(speed, 3) * 0.035;
-    u.uAmp.value += (ampTarget - u.uAmp.value) * Math.min(1, dt * 4);
-    u.uBend.value += (THREE.MathUtils.clamp(-turn * 0.12, -0.35, 0.35) - u.uBend.value) * Math.min(1, dt * 5);
+    const ampTarget = (0.02 + Math.min(speed, 3) * 0.035) * effort;
+    u.uAmp.value += (ampTarget - u.uAmp.value) * Math.min(1, dt * 3);
+    // turns: the body curves into a C, front leading
+    u.uBend.value += (THREE.MathUtils.clamp(-turn * 0.14, -0.4, 0.4) - u.uBend.value) * Math.min(1, dt * 4);
     u.uPitchBend.value += (THREE.MathUtils.clamp(pitch * 0.05, -0.1, 0.1) - u.uPitchBend.value) * Math.min(1, dt * 4);
-    u.uFlutter.value = this.sp.pectoralHz ?? 7;
+    // pectorals scull faster when hovering (that's how fish hold position)
+    const hover = 1 - THREE.MathUtils.smoothstep(speed, 0.15, 0.8);
+    u.uFlutter.value = (this.sp.pectoralHz ?? 7) * (0.75 + 0.5 * hover);
+    u.uFinFlow.value = (this.sp.finFlow ?? 0.02) * (1 + coast * 0.6);
     u.uInflate.value += (inflate - u.uInflate.value) * Math.min(1, dt * (inflate > u.uInflate.value ? 7 : 1.5));
   }
 

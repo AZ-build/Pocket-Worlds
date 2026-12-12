@@ -23,7 +23,7 @@ const finalFrag = /* glsl */ `
 precision highp float;
 uniform sampler2D tColor, tBlur, tDepth;
 uniform vec2 uRes;
-uniform float uExposure, uContrast, uSaturation, uVignette, uAberration, uGrain, uTime;
+uniform float uExposure, uContrast, uSaturation, uVignette, uAberration, uGrain, uTime, uSharpen;
 uniform float uNear, uFar, uEyeZ, uFocus, uRange, uFarBlur, uDof;
 uniform vec3 uLift, uGamma, uGain, uTint, uVigColor;
 varying vec2 vUv;
@@ -55,6 +55,18 @@ void main(){
   col.r = texture2D(tColor, uv - ca).r;
   col.g = texture2D(tColor, uv).g;
   col.b = texture2D(tColor, uv + ca).b;
+
+  // sharpening (contrast-adaptive, 4 taps): recovers crispness lost to the
+  // lower render resolution phones need, clamped to the local range so edges
+  // don't ring. Nearly free, so the whole scene reads as higher definition.
+  if (uSharpen > 0.0) {
+    vec2 px = 1.0 / uRes;
+    vec3 n1 = texture2D(tColor, uv + vec2(px.x, 0.0)).rgb, n2 = texture2D(tColor, uv - vec2(px.x, 0.0)).rgb;
+    vec3 n3 = texture2D(tColor, uv + vec2(0.0, px.y)).rgb, n4 = texture2D(tColor, uv - vec2(0.0, px.y)).rgb;
+    vec3 mn = min(col, min(min(n1, n2), min(n3, n4))), mx = max(col, max(max(n1, n2), max(n3, n4)));
+    vec3 sharp = col + (col - 0.25 * (n1 + n2 + n3 + n4)) * uSharpen;
+    col = clamp(sharp, mn, mx);
+  }
 
   #ifdef USE_DOF
   {
@@ -101,7 +113,7 @@ void main(){
 const vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 export const DEFAULT_GRADE = {
-  contrast: 1.06, saturation: 1.08, vignette: 0.55, aberration: 0.005, grain: 0.012,
+  contrast: 1.06, saturation: 1.08, vignette: 0.55, aberration: 0.005, grain: 0.012, sharpen: 0.7,
   lift: new THREE.Color(0, 0, 0), gamma: new THREE.Color(1, 1, 1), gain: new THREE.Color(1, 1, 1),
   tint: new THREE.Color(1, 1, 1), vignetteColor: new THREE.Color(0.05, 0.08, 0.12),
   dof: { focus: 4, range: 9, far: 8, amount: 0.85 },
@@ -135,7 +147,7 @@ export class PostFX {
         tColor: { value: this.target.texture }, tBlur: { value: this.blurB.texture }, tDepth: { value: this.target.depthTexture },
         uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
         uExposure: { value: 1 }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uVignette: { value: 0.5 },
-        uAberration: { value: 0 }, uGrain: { value: 0 },
+        uAberration: { value: 0 }, uGrain: { value: 0 }, uSharpen: { value: 0 },
         uLift: { value: new THREE.Color() }, uGamma: { value: new THREE.Color() }, uGain: { value: new THREE.Color() },
         uTint: { value: new THREE.Color() }, uVigColor: { value: new THREE.Color() },
         uNear: { value: 0.5 }, uFar: { value: 200 }, uEyeZ: { value: 34 },
@@ -186,7 +198,7 @@ export class PostFX {
     u.uTime.value = time;
     u.uExposure.value = r.toneMappingExposure;
     u.uContrast.value = g.contrast; u.uSaturation.value = g.saturation; u.uVignette.value = g.vignette;
-    u.uAberration.value = g.aberration; u.uGrain.value = g.grain;
+    u.uAberration.value = g.aberration; u.uGrain.value = g.grain; u.uSharpen.value = g.sharpen ?? 0.7;
     u.uLift.value.copy(g.lift); u.uGamma.value.copy(g.gamma); u.uGain.value.copy(g.gain);
     u.uTint.value.copy(g.tint); u.uVigColor.value.copy(g.vignetteColor);
     u.uNear.value = camera.near; u.uFar.value = camera.far; u.uEyeZ.value = eyeZ;

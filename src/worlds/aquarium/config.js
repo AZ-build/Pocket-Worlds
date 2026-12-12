@@ -60,11 +60,11 @@ export const aquariumConfig = {
 
   // Behaviour tuning per species. Geometry and colouring live in fish/species.js
   species: {
-    clown: { label: 'Clownfish', cruise: 1.5, max: 4.2, turn: 2.6, zone: [0.05, 0.55], home: 'anemone', wiggle: 1.25 },
-    betta: { label: 'Veiltail betta', cruise: 0.9, max: 3.0, turn: 1.6, zone: [0.35, 0.95], wiggle: 0.8, surfaceBreather: true },
-    angel: { label: 'Silver angelfish', cruise: 1.1, max: 3.4, turn: 1.8, zone: [0.25, 0.85], wiggle: 0.7 },
-    puffer: { label: 'Spotted puffer', cruise: 0.9, max: 2.6, turn: 2.2, zone: [0.03, 0.4], wiggle: 1.6, puffs: true },
-    neon: { label: 'Neon tetra', cruise: 2.0, max: 5.0, turn: 4.0, zone: [0.3, 0.8], wiggle: 1.8, school: true },
+    clown: { label: 'Clownfish', cruise: 1.5, max: 4.2, turn: 2.6, zone: [0.05, 0.55], home: 'anemone', wiggle: 1.25, pulse: 0.7 },
+    betta: { label: 'Veiltail betta', cruise: 0.9, max: 3.0, turn: 1.6, zone: [0.35, 0.95], wiggle: 0.8, surfaceBreather: true, pulse: 0.3 },
+    angel: { label: 'Silver angelfish', cruise: 1.1, max: 3.4, turn: 1.8, zone: [0.25, 0.85], wiggle: 0.7, pulse: 0.35 },
+    puffer: { label: 'Spotted puffer', cruise: 0.9, max: 2.6, turn: 2.2, zone: [0.03, 0.4], wiggle: 1.6, puffs: true, pulse: 0.6 },
+    neon: { label: 'Neon tetra', cruise: 2.0, max: 5.0, turn: 4.0, zone: [0.3, 0.8], wiggle: 1.8, school: true, pulse: 0.9 },
   },
 
   roster: [
