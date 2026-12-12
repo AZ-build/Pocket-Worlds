@@ -444,7 +444,7 @@ export class GrottoWorld extends RoomWorld {
 
   _mushroom(capR, h, color, glow, rnd) {
     const g = new THREE.Group();
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#efe4d0', map: mushroomTextures().stem, roughness: 0.7, emissive: glow, emissiveIntensity: 0 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#efe4d0', map: mushroomTextures().stem, bumpMap: mushroomTextures().stem, bumpScale: 1.2, roughness: 0.7, emissive: glow, emissiveIntensity: 0 });
     const pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(capR * 0.22 * (1 + (1 - u) * 0.6 + Math.sin(u * 3) * 0.08), u * h)); }
     const stem = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), stemMat); stem.castShadow = true;
@@ -462,11 +462,22 @@ export class GrottoWorld extends RoomWorld {
       bulb.scale.y = 0.55; bulb.position.y = 0.02; g.add(bulb);
     }
     const { cap: capTex, gills: gillTex } = mushroomTextures();
-    const capMat = new THREE.MeshPhysicalMaterial({ color, map: capTex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, emissive: glow, emissiveMap: capTex, emissiveIntensity: 0.4, sheen: 0.6, sheenColor: new THREE.Color(glow) });
+    const capMat = new THREE.MeshPhysicalMaterial({ color, map: capTex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, emissive: glow, emissiveMap: capTex, emissiveIntensity: 0.4, sheen: 0.6, sheenColor: new THREE.Color(glow), bumpMap: capTex, bumpScale: 1.6 });
     const cp = [];
     for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI / 2; cp.push(new THREE.Vector2(Math.sin(a) * capR * (1 + 0.06 * Math.sin(a * 6)), Math.cos(a) * capR * 0.55)); }
     cp.push(new THREE.Vector2(capR * 0.95, -0.05)); cp.push(new THREE.Vector2(capR * 0.2, -0.02));
-    const cap = new THREE.Mesh(new THREE.LatheGeometry(cp.reverse(), 32), capMat);
+    const capGeo = new THREE.LatheGeometry(cp.reverse(), 32);
+    {
+      // real caps are never perfect: a lumpy, slightly lopsided rim and crown
+      const P = capGeo.attributes.position, ph = rnd() * 6, ph2 = rnd() * 6, tilt = (rnd() - 0.5) * 0.12;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), rr = Math.hypot(x, z);
+        const k = 1 + Math.sin(a * 3 + ph) * 0.04 + Math.sin(a * 7 + ph2) * 0.02;
+        P.setXYZ(i, x * k, y + Math.sin(a * 5 + ph) * 0.02 * capR * (rr / capR) + x * tilt, z * k);
+      }
+      capGeo.computeVertexNormals();
+    }
+    const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.set(-Math.sin(lean) * h, h * Math.cos(lean) - 0.05, 0); cap.castShadow = true;
     g.add(cap);
     // gills underneath glow most
