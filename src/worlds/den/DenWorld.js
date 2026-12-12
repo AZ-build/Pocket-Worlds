@@ -975,6 +975,11 @@ export class DenWorld extends RoomWorld {
   resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.dragon?.dispose(); }
 
   tick(dt, t) {
+    this._updateRings(dt, t);
+    { // now and then, while settled, Cinder blows a smoke ring just for fun
+      const d = this.dragon;
+      if (d && (d.speed || 0) < 0.05 && d.alt < 0.05 && d.plan[0]?.type !== 'sleep' && d._interruptible() && Math.random() < dt * 0.008) d.plan.unshift({ type: 'puff' });
+    }
     if (this.moths) {
       this.moths.group.visible = (this.lighting?.night ?? 0) > 0.5;
       headVisit(this.moths, this.dragon, this._mVisit || (this._mVisit = {}), dt, { lift: 0.45, fwd: 0.05, rate: 0.02 });
@@ -1079,6 +1084,38 @@ export class DenWorld extends RoomWorld {
     this.flash.intensity = 6 * power;
     this.audio?.whoosh({ freq: 500, dur: 0.6, gain: 0.18 * power, type: 'lowpass' });
     haptic(12);
+  }
+
+  /** a real smoke ring: a soft torus that drifts out of Cinder's mouth, widens, wobbles and fades */
+  smokeRing(from, dir) {
+    if (!this.rings) {
+      this.rings = [];
+      const geo = new THREE.TorusGeometry(0.22, 0.07, 10, 32);
+      for (let i = 0; i < 2; i++) {
+        const u = { uA: { value: 0 }, uC: { value: new THREE.Color('#e0d6cc') } };
+        const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+          vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+          fragmentShader: 'uniform float uA; uniform vec3 uC; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC * (0.7 + 0.3 * f), pow(f, 1.6) * uA); }' });
+        const r = new THREE.Mesh(geo, m); r.visible = false; r.frustumCulled = false; this.root.add(r);
+        this.rings.push({ r, u, age: 9, v: new THREE.Vector3(), q: new THREE.Quaternion() });
+      }
+    }
+    const R = this.rings.find((x) => x.age > 3) || this.rings[0];
+    R.age = 0; R.r.visible = true; R.r.position.copy(from).addScaledVector(dir, 0.3);
+    R.v.copy(dir).setY(Math.max(dir.y, 0) * 0.5).normalize().multiplyScalar(0.8); R.v.y += 0.12;
+    R.r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), _v.copy(R.v).normalize()); R.q.copy(R.r.quaternion);
+  }
+
+  _updateRings(dt, t) {
+    for (const R of this.rings || []) {
+      if (R.age > 3) { R.r.visible = false; continue; }
+      R.age += dt; const k = R.age / 3;
+      R.v.multiplyScalar(Math.exp(-dt * 0.7)); R.v.y += dt * 0.06; // slows, then rises with the warm air
+      R.r.position.addScaledVector(R.v, dt);
+      const s = 0.8 + k * 2.2; R.r.scale.set(s * (1 + Math.sin(t * 3.1) * 0.05), s * (1 + Math.cos(t * 2.7) * 0.05), s);
+      R.r.quaternion.copy(R.q); R.r.rotateX(Math.sin(R.age * 1.7) * 0.15 + k * 0.4);
+      R.u.uA.value = Math.min(1, R.age * 6) * (1 - k) * (1 - k) * 0.8;
+    }
   }
 
   smoke(from, n = 2) {

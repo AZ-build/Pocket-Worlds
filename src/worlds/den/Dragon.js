@@ -546,7 +546,7 @@ export class Dragon {
         // a happy little smoke ring + spark
         s.el = (s.el || 0) + dt;
         this.rig.setPose({ ...this.poses[this.alt > 0.05 ? 'sit' : 'stand'], jaw: 0.6, wing: 0.6 });
-        if (!s.did && s.el > 0.3) { s.did = true; w.smoke(this._mouth(), 4); w.sparks.spawn(this._mouth(), this._headDir().multiplyScalar(1.5), { life: 0.6, size: 0.2, color: '#ffb040', alpha: 0.8, drag: 2 }); }
+        if (!s.did && s.el > 0.3) { s.did = true; if (w.smokeRing) { w.smokeRing(this._mouth(), this._headDir()); w.smoke(this._mouth(), 1); } else w.smoke(this._mouth(), 4); w.sparks.spawn(this._mouth(), this._headDir().multiplyScalar(1.5), { life: 0.6, size: 0.2, color: '#ffb040', alpha: 0.8, drag: 2 }); }
         if (s.el > 0.9) done = true;
         break;
       }
