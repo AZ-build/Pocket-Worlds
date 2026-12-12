@@ -171,6 +171,7 @@ export class JungleWorld extends RoomWorld {
     const floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: soil.map, normalMap: soil.normal, roughness: 0.95, color: '#c9c0a8' }));
     floor.receiveShadow = true;
     group.add(floor);
+    (this.wetMats ||= []).push([floor.material, 0.95]);
     // the cut edge of the ground at the glass (soil cross-section, like a terrarium)
     const edgeH = f + H / 2 + 0.05;
     const eg = new THREE.PlaneGeometry(W, edgeH, 40, 1);
@@ -1153,7 +1154,7 @@ export class JungleWorld extends RoomWorld {
       this.audio?.setRain(R.k);
       // things stay wet for a while after the shower: glossier and a touch darker, then slowly dry
       R.wet = Math.max(R.k, (R.wet || 0) - dt / 90);
-      if (this.wetMats && Math.abs((R.wetShown ?? -1) - R.wet) > 0.01) { R.wetShown = R.wet; for (const [m, r0] of this.wetMats) { m.roughness = r0 - R.wet * 0.5; } }
+      if (this.wetMats && Math.abs((R.wetShown ?? -1) - R.wet) > 0.01) { R.wetShown = R.wet; for (const e of this.wetMats) { const m = e[0]; e[2] ||= m.color.clone(); m.roughness = e[1] - R.wet * 0.5; m.color.copy(e[2]).multiplyScalar(1 - R.wet * 0.28); } }
       // raindrops splashing on the ground and the deck
       if (R.k > 0.25) for (let i = 0, n = Math.floor(dt * 14 * R.k + Math.random()); i < n; i++) {
         const onDeck = Math.random() < 0.25, P = this.places;
