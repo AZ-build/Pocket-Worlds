@@ -9,6 +9,7 @@ import { mulberry32 } from '../../core/textures.js';
 import { haptic } from '../../core/haptics.js';
 import { Dragon } from './Dragon.js';
 import { bakeGroup } from '../common/bake.js';
+import { Flutterers, headVisit } from '../common/Flutter.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
@@ -790,6 +791,10 @@ export class DenWorld extends RoomWorld {
     const cmat = flameMaterial(this.candleU, { boost: 2.6 });
     const spots = [[P.hearth.x - 1.2, this.mantelY, this.mantelZ, 0.42], [P.hearth.x - 0.9, this.mantelY, this.mantelZ, 0.3], [P.hearth.x + 1.1, this.mantelY, this.mantelZ, 0.36],
       [-W / 2 + 0.4, f + 4.25, -5.9, 0.3], [P.hoard.x - 1.15, P.ledge.y + 0.1, P.ledge.z0 - 0.35, 0.55], [P.hoard.x - 0.85, P.ledge.y + 0.1, P.ledge.z0 - 0.25, 0.38], [this.W / 2 - 0.4, P.ledge.y + 0.1, P.ledge.z0 - 0.3, 0.3]];
+    // a couple of moths drawn to the candle flames at night: they flutter about and rest beside the mantel candles
+    const mp = spots.slice(0, 5).map(([x, y, z, h]) => new THREE.Vector3(x + 0.12, y + h + 0.05, z + 0.12));
+    this.moths = new Flutterers(2, new THREE.Box3(new THREE.Vector3(-W / 2 + 1, f + 2, -D + 1.5), new THREE.Vector3(W / 2 - 1, f + 6, -2.5)), { kind: 'moth', size: 0.24, speed: 0.9, perches: mp, seed: 11 });
+    outer.add(this.moths.group);
     this.candleLights = [];
     // all the candles and sconces are static: merged into a few draws once built (see bakeGroup)
     const candleG = new THREE.Group(); group.add(candleG);
@@ -970,6 +975,11 @@ export class DenWorld extends RoomWorld {
   resetExtra() { this.hoardCount = 0; this._rebuildPile(); for (const it of [...this.items]) this.removeItem(it); this.dragon?.dispose(); }
 
   tick(dt, t) {
+    if (this.moths) {
+      this.moths.group.visible = (this.lighting?.night ?? 0) > 0.5;
+      headVisit(this.moths, this.dragon, this._mVisit || (this._mVisit = {}), dt, { lift: 0.45, fwd: 0.05, rate: 0.02 });
+      this.moths.update(dt, t);
+    }
     if (this.snowU) this.snowU.uTime.value = t;
     if (this.owl) {
       const O = this.owlS, night = this.lighting?.night ?? 0;
