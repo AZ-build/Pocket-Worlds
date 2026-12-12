@@ -347,12 +347,12 @@ export class GlowmoonWorld extends RoomWorld {
   /** a small still moon-pool: dark water that mirrors the moon, rings from drips, a rim of glowing pebbles */
   _buildPool(group, f, rnd) {
     const P = this.pool;
-    this.poolU = { uTime: { value: 0 }, uGlow: { value: 1 }, uDrip: { value: new THREE.Vector3(0, 0, -10) } };
+    this.poolU = { uTime: { value: 0 }, uGlow: { value: 1 }, uDrip: { value: new THREE.Vector3(0, 0, -10) }, uRefl: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uReflC: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] } };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.poolU, transparent: true, depthWrite: false,
       vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `
-        uniform float uTime, uGlow; uniform vec3 uDrip; varying vec2 vUv; varying vec3 vW;
+        uniform float uTime, uGlow; uniform vec3 uDrip; uniform vec4 uRefl[4]; uniform vec3 uReflC[4]; varying vec2 vUv; varying vec3 vW;
         float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         void main(){
           vec2 p = vUv * 2. - 1.; float r = length(p);
@@ -367,6 +367,8 @@ export class GlowmoonWorld extends RoomWorld {
           // the moon, smeared into a soft vertical streak
           float moon = exp(-pow((q.x - 0.15) * 5., 2.) - pow((q.y - 0.4) * 2.2, 2.));
           col += vec3(0.75, 0.8, 1.0) * moon * 0.9 * (0.4 + 0.6 * uGlow);
+          // drifters overhead mirrored in the water: soft rippling smears of their colour
+          for (int i = 0; i < 4; i++) { vec4 R = uRefl[i]; if (R.w <= 0.) continue; vec2 d = (q - R.xy) / vec2(R.z, R.z * 2.2); d.x += sin(q.y * 30. + uTime * 2.) * 0.12; col += uReflC[i] * exp(-dot(d, d)) * R.w; }
           // cyan glints that come and go
           vec2 g = floor(q * 22.); float tw = h(g); tw = smoothstep(0.985, 1., tw) * (0.5 + 0.5 * sin(uTime * 3. + tw * 50.));
           col += vec3(0.4, 0.9, 1.) * tw * 1.4;
@@ -789,6 +791,16 @@ export class GlowmoonWorld extends RoomWorld {
     this.veinMat.emissiveIntensity = (0.6 + Math.sin(t * 0.6) * 0.25) * L.veins;
     if (this.poolU) {
       this.poolU.uTime.value = t; this.poolU.uGlow.value = L.glow ?? 1;
+      { // where each drifter's mirror image meets the water, as seen from the camera
+        const P = this.pool, f = this.floorY + 0.03, cam = this.engine.view.camera.position, R = this.poolU.uRefl.value, C = this.poolU.uReflC.value; let n = 0;
+        for (const c of this.creatures || []) { if (n >= 4 || !c.pos) continue;
+          const hgt = c.pos.y - f; if (hgt <= 0) continue;
+          const k = (cam.y - f) / (cam.y - f + hgt); // camera -> mirror point (x, f - hgt, z) crosses the surface at this fraction
+          const x = cam.x + (c.pos.x - cam.x) * k, z = cam.z + (c.pos.z - cam.z) * k;
+          const [u, v] = this._poolUV(x, z); if (u * u + v * v > 1.3) continue;
+          R[n].set(u, v, 0.16 + (c.size || 1) * 0.1, 1.6 / (1 + hgt * 0.2)); C[n].copy(c.color); n++; }
+        for (; n < 4; n++) R[n].w = 0;
+      }
       for (const l of this.lilies || []) { const aa = l.a + Math.sin(t * 0.05 + l.ph) * 0.25; l.g.position.set(this.pool.x + Math.cos(aa) * l.rr, l.base.y + Math.sin(t * 1.1 + l.ph) * 0.008, this.pool.z + Math.sin(aa) * l.rr / 1.15); l.g.rotation.y = Math.sin(t * 0.07 + l.ph) * 0.6; }
       if (t > this._nextDrip) { this.poolU.uDrip.value.set(Math.random() * 1.2 - 0.6, Math.random() * 1.2 - 0.6, t); this._nextDrip = t + 4 + Math.random() * 5; }
     }
