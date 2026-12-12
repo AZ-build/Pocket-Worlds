@@ -272,12 +272,37 @@ export class DenWorld extends RoomWorld {
     const breast = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.6, 30, 0.8), breastMat);
     breast.position.set(x, f + fh + 1 + 15, z + 0.4); g.add(breast);
     // the dark firebox and soot-stained back
-    const box = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ color: '#120a06', roughness: 1 }));
+    // firebrick back: small bricks, soot thickening toward the top, and a glow map so the fire lights it from below
+    const fbc = canvas(256, 256), fbx = fbc.getContext('2d'), frr = mulberry32(17);
+    fbx.fillStyle = '#1a0e08'; fbx.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 16; row++) for (let col = -1; col < 9; col++) {
+      const bx = col * 32 + (row % 2) * 16, by = row * 16, l = 40 + frr() * 30;
+      fbx.fillStyle = `rgb(${l * 1.5 | 0},${l * 0.85 | 0},${l * 0.55 | 0})`; fbx.fillRect(bx + 1, by + 1, 30, 14);
+    }
+    const soot = fbx.createLinearGradient(0, 0, 0, 256); soot.addColorStop(0, 'rgba(5,3,2,0.92)'); soot.addColorStop(0.55, 'rgba(5,3,2,0.55)'); soot.addColorStop(1, 'rgba(5,3,2,0.1)');
+    fbx.fillStyle = soot; fbx.fillRect(0, 0, 256, 256);
+    const fbt = toTex(fbc, { repeat: false });
+    const glc = canvas(64, 64), glx = glc.getContext('2d'), gg = glx.createRadialGradient(32, 64, 0, 32, 64, 60);
+    gg.addColorStop(0, '#ffb070'); gg.addColorStop(0.45, '#803818'); gg.addColorStop(1, '#000000'); glx.fillStyle = gg; glx.fillRect(0, 0, 64, 64);
+    this.fireBackMat = new THREE.MeshStandardMaterial({ map: fbt, roughness: 1, emissiveMap: toTex(glc, { repeat: false }), emissive: '#ff8a40', emissiveIntensity: 0.6 });
+    const box = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), this.fireBackMat);
     box.position.set(x, f + fh / 2, z + 0.02); g.add(box);
+    // angled cheek walls so the firebox has depth
+    for (const sd of [-1, 1]) {
+      const ch = new THREE.Mesh(new THREE.PlaneGeometry(depth, fh), this.fireBackMat);
+      ch.position.set(x + sd * (fw / 2 - 0.02), f + fh / 2, z + depth / 2); ch.rotation.y = -sd * Math.PI / 2; g.add(ch);
+    }
     const hearthSlab = new THREE.Mesh(new THREE.BoxGeometry(fw + pillarW * 2 + 0.6, 0.14, 1.8), mat);
     hearthSlab.position.set(x, f + 0.07, z + 1.1); g.add(hearthSlab);
     // logs + coals
-    const logMat = new THREE.MeshStandardMaterial({ color: '#3a2416', roughness: 0.95 });
+    // charred logs: blackened bark split by glowing fissures (the glow flickers with the coals)
+    const lc = canvas(128, 256), lx = lc.getContext('2d'), lr = mulberry32(23);
+    lx.fillStyle = '#000'; lx.fillRect(0, 0, 128, 256);
+    lx.strokeStyle = '#ff7a20'; for (let i = 0; i < 26; i++) { let px = lr() * 128, py = lr() * 256; lx.lineWidth = 1 + lr() * 2.5; lx.beginPath(); lx.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (lr() - 0.5) * 18; py += 8 + lr() * 16; lx.lineTo(px, py); } lx.stroke(); }
+    for (let i = 0; i < 40; i++) { lx.fillStyle = `rgba(255,${80 + lr() * 80 | 0},20,${0.3 + lr() * 0.5})`; lx.fillRect(lr() * 128, lr() * 256, 2 + lr() * 6, 1 + lr() * 3); }
+    const crack = toTex(lc);
+    const logMat = new THREE.MeshStandardMaterial({ color: '#2a1a12', roughness: 0.95, emissiveMap: crack, emissive: '#ff6a1a', emissiveIntensity: 1 });
+    this.logMat = logMat;
     for (const [lx, ly, lz, rz, ry] of [[-0.3, 0.22, 0.6, 0.1, 0.3], [0.35, 0.22, 0.55, -0.1, -0.35], [0, 0.48, 0.55, 0, 0.05]]) {
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, fw * 0.6, 10), logMat);
       log.rotation.set(0, ry, Math.PI / 2 + rz); log.position.set(x + lx, f + ly, z + lz); g.add(log);
@@ -746,6 +771,8 @@ export class DenWorld extends RoomWorld {
     // light from the fire glows through the dragon's thin wing membranes
     if (this.dragon?.rig.wingMat) this.dragon.rig.wingMat.emissiveIntensity = 0.18 + this.fire * flick * 0.3;
     this.coalMat.emissiveIntensity = 0.6 + this.fire * 1.4 * flick;
+    if (this.logMat) this.logMat.emissiveIntensity = (0.2 + this.fire * 0.75) * flick;
+    if (this.fireBackMat) this.fireBackMat.emissiveIntensity = (0.1 + this.fire * 0.45) * flick;
     if (this.floorGlowMat) this.floorGlowMat.opacity = (0.18 + this.fire * 0.4) * flick;
     // firelight bouncing around the stone room (a hemisphere light can't do this)
     if (this.wallMats) { const b = (L.bounce ?? 0.15) + this.fire * flick * 0.12; for (const m of this.wallMats) m.emissive.setRGB(1.0, 0.74, 0.52).multiplyScalar(b); }
