@@ -248,7 +248,13 @@ export class GrottoWorld extends RoomWorld {
     // ivy climbing the back wall: wandering stems with heart-shaped leaves, so the big trunk wall isn't bare
     { const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.bezierCurveTo(0.09, 0.03, 0.12, 0.12, 0, 0.2); leafShape.bezierCurveTo(-0.12, 0.12, -0.09, 0.03, 0, 0);
       const leafG = new THREE.ShapeGeometry(leafShape, 4);
-      const ivyMat = new THREE.MeshStandardMaterial({ color: '#5a8a3a', roughness: 0.55, side: THREE.DoubleSide, emissive: '#1e3412' });
+      // leaf texture: midrib and side veins, a lighter edge; uvs of the shape are in leaf units, so scale them onto the canvas
+      const lc = canvas(64, 64), lx = lc.getContext('2d');
+      lx.fillStyle = '#ffffff'; lx.fillRect(0, 0, 64, 64);
+      lx.strokeStyle = 'rgba(200,230,170,0.9)'; lx.lineWidth = 2.2; lx.beginPath(); lx.moveTo(32, 64); lx.lineTo(32, 4); lx.stroke();
+      lx.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const y = 54 - i * 12; for (const sx of [-1, 1]) { lx.beginPath(); lx.moveTo(32, y); lx.quadraticCurveTo(32 + sx * 12, y - 6, 32 + sx * 24, y - 14); lx.stroke(); } }
+      const leafTex = toTex(lc, { repeat: false }); leafTex.repeat.set(1 / 0.26, 1 / 0.21); leafTex.offset.set(0.5, 0);
+      const ivyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: leafTex, roughness: 0.5, side: THREE.DoubleSide, emissive: '#1e3412' });
       const stemMat = new THREE.MeshStandardMaterial({ color: '#5a4a32', roughness: 0.9, emissive: '#1a140c' });
       const stems = [], leaves = [];
       for (const [x0, top, seed] of [[0.06 * W, f + 8.5, 1], [-0.42 * W, f + 6.5, 2], [0.42 * W, f + 9.5, 3]]) {
@@ -263,6 +269,7 @@ export class GrottoWorld extends RoomWorld {
       const ivy = new THREE.InstancedMesh(leafG, ivyMat, leaves.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
       leaves.forEach((L, i) => { e.set(-0.35 + rnd() * 0.3, (rnd() - 0.5) * 0.6, L.side * (0.6 + rnd() * 0.9)); q.setFromEuler(e); sc.setScalar(L.s * 1.3); m4.compose(L.p.clone().add(new THREE.Vector3(L.side * (0.03 + rnd() * 0.14), (rnd() - 0.5) * 0.1, 0.03)), q, sc); ivy.setMatrixAt(i, m4); });
+      { const ic = new THREE.Color(); for (let i = 0; i < leaves.length; i++) ivy.setColorAt(i, ic.set(['#5a8a3a', '#4a7a30', '#6a9a40', '#3e6a2a', '#7aa04a'][i % 5])); }
       ivy.castShadow = true; group.add(ivy); }
     this.holeShafts = buildShafts(2, { from: new THREE.Vector3(0.12 * W, H / 2 - 0.1, -6.8), spread: new THREE.Vector3(0.4, 0, 0.3), length: H - 2.4, width: 0.9, color: '#fff6d8', seed: 12 });
     this.holeShafts.children.forEach((m) => { m.rotation.set(-0.08, (Math.random() - 0.5) * 0.4, 0.05, 'YXZ'); });
