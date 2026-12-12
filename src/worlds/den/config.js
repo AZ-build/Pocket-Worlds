@@ -32,6 +32,7 @@ export const denConfig = {
     { id: 'feed', text: 'Tap the top to drop something shiny' },
     { id: 'drag', text: 'Hold and drag. Someone may follow.' },
     { id: 'fog', text: 'If the glass fogs up, wipe it with a finger' },
+    { id: 'mouse', text: 'Watch the little hole under the treasure' },
   ],
   arrival: 'Cinder lives here. Drop something shiny from the top.',
   dragon: { name: 'Cinder' },

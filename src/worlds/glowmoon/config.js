@@ -31,6 +31,7 @@ export const glowmoonConfig = {
     { id: 'drag', text: 'Hold your finger still. They love light.' },
     { id: 'feed', text: 'Tap the top to drift some glow-spores down' },
     { id: 'crystal', text: 'Tap the crystal' },
+    { id: 'crab', text: 'A crab lives behind the pool. It is shy.' },
   ],
   arrival: 'Lumi, Wisp and Nim drift here. They love a still finger.',
   roster: [

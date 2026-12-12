@@ -33,6 +33,7 @@ export const grottoConfig = {
     { id: 'feed', text: 'Tap the top to drop a little treasure' },
     { id: 'drag', text: 'Hold and drag. Pip loves to follow.' },
     { id: 'lantern', text: 'Tap the moon lantern or the mushrooms' },
+    { id: 'snail', text: 'Someone small is climbing the pink mushroom' },
   ],
   arrival: 'Pip lives here. Drop a treasure from the top.',
   pip: { name: 'Pip' },

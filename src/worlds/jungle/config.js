@@ -37,6 +37,7 @@ export const jungleConfig = {
     { id: 'feed', text: 'Tap the leaves at the top to drop a fruit' },
     { id: 'drag', text: 'Hold and drag. Someone is curious.' },
     { id: 'ball', text: 'Tap the ball or the rope' },
+    { id: 'frog', text: 'Listen for the frog by the pool at night' },
   ],
   arrival: 'Mango lives here. Drop a fruit from the canopy.',
   treat: 'fruit',
