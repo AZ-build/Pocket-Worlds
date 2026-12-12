@@ -913,9 +913,11 @@ export class JungleWorld extends RoomWorld {
   }
 
   applyLighting(L) {
-    this.backdropMats?.forEach((m) => m.color.copy(L.backdrop));
+    const rk = this.rain?.k || 0; // a passing shower greys the light and hides the sunbeams
+    this.backdropMats?.forEach((m) => m.color.copy(L.backdrop).multiplyScalar(1 - rk * 0.3));
+    if (rk > 0.001) this.sun.intensity *= 1 - rk * 0.45;
     if (this.sway.uTrans) this.sway.uTrans.value = 0.7 * (1 - L.night);
-    if (this.shafts) { const u = this.shafts.userData.uniforms; u.uI.value = L.shafts * 0.16 + L.night * 0.07; u.uColor.value.set('#fff3cf').lerp(_moonTint, L.night); }
+    if (this.shafts) { const u = this.shafts.userData.uniforms; u.uI.value = (L.shafts * 0.16 + L.night * 0.07) * (1 - rk * 0.85); u.uColor.value.set('#fff3cf').lerp(_moonTint, L.night); }
     if (this.motes) { this.motes.uniforms.uLight.value = L.motes; this.flies.uniforms.uLight.value = L.fireflies; }
     if (this.lanternLight) this.lanternLight.intensity = L.lantern * 6;
     if (this.lanternMat) this.lanternMat.emissiveIntensity = 0.3 + L.lantern * 2.6;
